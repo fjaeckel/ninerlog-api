@@ -3,8 +3,6 @@ package handlers
 import (
 	"context"
 	"errors"
-	"fmt"
-	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -262,38 +260,48 @@ func (h *APIHandler) CreateFlight(c *gin.Context) {
 		return
 	}
 
+	if req.FlightTimeMethod == nil {
+		method := generated.FlightTimeMethodBlock
+		if !isSimulatorCreate(&req) && req.OffBlockTime == nil && req.OnBlockTime == nil && h.authService != nil {
+			user, err := h.authService.GetUserByID(c.Request.Context(), userID)
+			if err != nil {
+				h.sendError(c, http.StatusInternalServerError, "Failed to load flight time preference")
+				return
+			}
+			method = generated.FlightTimeMethod(models.EffectiveFlightTimeMethod(user.DefaultFlightTimeMethod))
+		}
+		req.FlightTimeMethod = &method
+	}
 	if err := validateCreateShape(&req); err != nil {
 		h.sendError(c, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	flight := models.Flight{
-		UserID:       userID,
-		Date:         flightDate,
-		AircraftType: req.AircraftType,
-		IsSimulator:  isSimulatorCreate(&req),
+		UserID:           userID,
+		Date:             flightDate,
+		AircraftType:     req.AircraftType,
+		IsSimulator:      isSimulatorCreate(&req),
+		FlightTimeMethod: string(*req.FlightTimeMethod),
+		HobbsStartTenths: req.HobbsStartTenths,
+		HobbsEndTenths:   req.HobbsEndTenths,
+		ManualTotalTime:  req.ManualTotalTime,
 	}
 
 	if !flight.IsSimulator {
-		// Compute totalTime from off-block and on-block times
-		totalTime, err := calculateBlockTime(*req.OffBlockTime, *req.OnBlockTime)
+		flight.DepartureICAO = req.DepartureIcao
+		flight.ArrivalICAO = req.ArrivalIcao
+		flight.AircraftReg = *req.AircraftReg
+		flight.OffBlockTime = req.OffBlockTime
+		flight.OnBlockTime = req.OnBlockTime
+		flight.DepartureTime = req.DepartureTime
+		flight.ArrivalTime = req.ArrivalTime
+		totalTime, err := selectedFlightMinutes(&flight)
 		if err != nil {
-			h.sendError(c, http.StatusBadRequest, "Invalid block times format")
+			h.sendError(c, http.StatusBadRequest, err.Error())
 			return
 		}
 
-		departureIcao := *req.DepartureIcao
-		arrivalIcao := *req.ArrivalIcao
-		offBlockTime := *req.OffBlockTime
-		onBlockTime := *req.OnBlockTime
-
-		flight.AircraftReg = *req.AircraftReg
-		flight.DepartureICAO = &departureIcao
-		flight.ArrivalICAO = &arrivalIcao
-		flight.OffBlockTime = &offBlockTime
-		flight.OnBlockTime = &onBlockTime
-		flight.DepartureTime = req.DepartureTime
-		flight.ArrivalTime = req.ArrivalTime
 		flight.TotalTime = totalTime
 		flight.AllLandings = *req.Landings
 		flight.IFRTime = getIntOrDefault(req.IfrTime, 0)
@@ -333,6 +341,10 @@ func (h *APIHandler) CreateFlight(c *gin.Context) {
 	// New fields: instructor, comments, advanced times
 	flight.InstructorName = req.InstructorName
 	flight.InstructorComments = req.InstructorComments
+	flight.PICTime = getIntOrDefault(req.OverridePicTime, 0)
+	flight.PICTimeOverride = req.OverridePicTime != nil
+	flight.DualTime = getIntOrDefault(req.OverrideDualTime, 0)
+	flight.DualTimeOverride = req.OverrideDualTime != nil
 	flight.SICTime = getIntOrDefault(req.SicTime, 0)
 	flight.SICTimeOverride = req.SicTime != nil
 	flight.DualGivenTime = getIntOrDefault(req.DualGivenTime, 0)
@@ -497,6 +509,19 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 		return
 	}
 
+	isSession := flight.IsSimulator
+	if req.IsSimulator != nil {
+		isSession = *req.IsSimulator
+	}
+	if isSession && ((req.OverridePicTime.IsSpecified() && !req.OverridePicTime.IsNull()) ||
+		(req.OverrideDualTime.IsSpecified() && !req.OverrideDualTime.IsNull())) {
+		h.sendError(c, http.StatusBadRequest, errSessionFieldsUnused.Error())
+		return
+	}
+	if err := reviewClockRemoval(flight, &req); err != nil {
+		h.sendError(c, http.StatusBadRequest, err.Error())
+		return
+	}
 	// Apply updates
 	if req.Date != nil {
 		flightDate, err := time.Parse("2006-01-02", req.Date.String())
@@ -537,6 +562,8 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 	// New fields
 	applyNullable(&flight.InstructorName, req.InstructorName)
 	applyNullable(&flight.InstructorComments, req.InstructorComments)
+	applyOverride(&flight.PICTime, &flight.PICTimeOverride, req.OverridePicTime)
+	applyOverride(&flight.DualTime, &flight.DualTimeOverride, req.OverrideDualTime)
 	applyOverride(&flight.SICTime, &flight.SICTimeOverride, req.SicTime)
 	if req.DualGivenTime != nil {
 		flight.DualGivenTime = *req.DualGivenTime
@@ -615,27 +642,9 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 		}
 	}
 
-	// Recalculate totalTime from block times if either was updated
-	if req.OffBlockTime.IsSpecified() || req.OnBlockTime.IsSpecified() {
-		offBlock := ""
-		onBlock := ""
-		if flight.OffBlockTime != nil {
-			offBlock = *flight.OffBlockTime
-		}
-		if flight.OnBlockTime != nil {
-			onBlock = *flight.OnBlockTime
-		}
-		if offBlock != "" && onBlock != "" {
-			totalTime, err := calculateBlockTime(offBlock, onBlock)
-			if err != nil {
-				h.sendError(c, http.StatusBadRequest, "Invalid block times format")
-				return
-			}
-			flight.TotalTime = totalTime
-		}
-	} else if req.TotalTime != nil {
-		// Allow direct totalTime override only if block times are not being updated
-		flight.TotalTime = *req.TotalTime
+	if err := applyFlightTimeUpdate(flight, &req); err != nil {
+		h.sendError(c, http.StatusBadRequest, err.Error())
+		return
 	}
 
 	userName := h.getUserNameFromContext(c)
@@ -784,6 +793,7 @@ func withDisplayPICName(gf generated.Flight, f *models.Flight, userName string) 
 }
 
 func convertToGeneratedFlight(f *models.Flight) generated.Flight {
+	method := generated.FlightTimeMethod(models.EffectiveFlightTimeMethod(f.FlightTimeMethod))
 	flight := generated.Flight{
 		Id:               openapi_types.UUID(f.ID),
 		UserId:           openapi_types.UUID(f.UserID),
@@ -793,6 +803,10 @@ func convertToGeneratedFlight(f *models.Flight) generated.Flight {
 		IsSimulator:      f.IsSimulator,
 		IsPassenger:      f.IsPassenger,
 		TotalTime:        f.TotalTime,
+		FlightTimeMethod: &method,
+		HobbsStartTenths: f.HobbsStartTenths,
+		HobbsEndTenths:   f.HobbsEndTenths,
+		ManualTotalTime:  f.ManualTotalTime,
 		IsPic:            f.IsPIC,
 		IsDual:           f.IsDual,
 		PicTime:          f.PICTime,
@@ -816,6 +830,8 @@ func convertToGeneratedFlight(f *models.Flight) generated.Flight {
 		TakeoffsNightOverride:    f.TakeoffsNightOverride,
 		LandingsDayOverride:      f.LandingsDayOverride,
 		LandingsNightOverride:    f.LandingsNightOverride,
+		PicTimeOverride:          &f.PICTimeOverride,
+		DualTimeOverride:         &f.DualTimeOverride,
 		SicTimeOverride:          f.SICTimeOverride,
 		MultiPilotTimeOverride:   f.MultiPilotTimeOverride,
 	}
@@ -929,36 +945,8 @@ func ptrBool(v bool) *bool {
 	return &v
 }
 
-// calculateBlockTime computes total block time in minutes from off-block and on-block time strings (HH:MM:SS).
-// Handles overnight flights (on-block before off-block crosses midnight).
 func calculateBlockTime(offBlock, onBlock string) (int, error) {
-	offT, err := time.Parse("15:04:05", offBlock)
-	if err != nil {
-		// Try HH:MM format as well
-		offT, err = time.Parse("15:04", offBlock)
-		if err != nil {
-			return 0, fmt.Errorf("invalid off-block time format: %s", offBlock)
-		}
-	}
-	onT, err := time.Parse("15:04:05", onBlock)
-	if err != nil {
-		onT, err = time.Parse("15:04", onBlock)
-		if err != nil {
-			return 0, fmt.Errorf("invalid on-block time format: %s", onBlock)
-		}
-	}
-
-	duration := onT.Sub(offT)
-	if duration < 0 {
-		// Overnight: add 24 hours
-		duration += 24 * time.Hour
-	}
-	if duration == 0 {
-		return 0, fmt.Errorf("off-block and on-block times cannot be identical")
-	}
-
-	minutes := int(math.Round(duration.Minutes()))
-	return minutes, nil
+	return flightcalc.CalculateBlockTime(offBlock, onBlock)
 }
 
 // declarePICWhileDual applies the request's isPic declaration ahead of

@@ -954,3 +954,60 @@ history. See [FEATURES.md](./FEATURES.md#cloud-backups).
 > When you add or change an endpoint, update `api-spec/openapi.yaml` first, regenerate,
 > implement the handler/service, add tests, and update this document and
 > [FEATURES.md](./FEATURES.md) if the feature surface changed.
+
+## Flight time source (frontend issue #483)
+
+`User.defaultFlightTimeMethod` and `PATCH /users/me.defaultFlightTimeMethod` accept `block`
+(default), `hobbs`, or `manual`. The preference applies when creating a flight without an explicit method or block timestamps.
+Older clients that send block timestamps and omit `flightTimeMethod` continue to create block
+flights. The preference never changes existing flights, and FSTD creation defaults to block.
+
+Flight responses, creates, updates and backup flights carry `flightTimeMethod`,
+`hobbsStartTenths` and `hobbsEndTenths`. Meter readings are integers in tenths of an hour:
+15234 represents 1523.4 hours. Readings range from 0 to 99999999; both are required when
+calculating a Hobbs duration, and the end must exceed the start. Invalid methods or readings return 400.
+Create totals are calculated by the server. Hobbs total minutes equal `(end - start) * 6`.
+Block timestamps remain optional on Hobbs flights and never replace the meter-based total.
+
+Updates retain an omitted method and omitted readings. Switching to block requires a complete
+pair of block timestamps unless an explicit total is retained. Meter observations remain in the
+record unless explicitly cleared with JSON null. Editing unrelated fields preserves recorded totals.
+Simulator entries reject Hobbs methods/readings; passenger entries retain the readings but log
+zero flight time, following the existing passenger rules.
+
+CSV mapping adds `flightTimeMethod`, `hobbsStart` and `hobbsEnd`. CSV meter readings use decimal
+hours with at most one decimal place (dot or comma), independent of duration parsing. A pair
+of mapped readings implies Hobbs unless a method is explicitly mapped. Legacy imports default
+to block independently of the user's preference. NinerLog Standard CSV recognizes and exports
+these columns. Other templates retain their existing mappings, and can be mapped manually. A conflicting
+mapped total uses the calculated source by default. Set `totalTimePolicy` to `review` to
+reject a conflicting row or `recorded` to retain that row's recorded total.
+
+The Entered source (API enum `manual`) requires a positive `manualTotalTime` in whole
+minutes. Block and Hobbs entries may use the same field to keep a recorded total without
+discarding their optional clocks or meter readings. The recorded total survives edits and
+recalculation until explicitly removed. An older client's `totalTime` echo does not change
+an existing recorded duration. To set it, use `manualTotalTime`; a request that supplies
+both an explicit duration and a conflicting legacy total is rejected.
+
+`overridePicTime` and `overrideDualTime` on create or update are optional independent minute credits.
+Echoed `picTime` and `dualTime` response fields do not change these credits.
+JSON null restores crew derivation, omission preserves the existing setting, and zero is an explicit
+zero. `picTimeOverride` / `dualTimeOverride` describe their state in responses/backups. Each credit
+must fit within the flight duration; explicit PIC/dual may overlap. Other function columns still
+share the remaining duration. Strict downward-only policies still apply. Crew-role booleans retain the existing PIC-while-dual declaration; minute overrides are independent.
+
+Standard CSV adds exact `ManualTotalTime`, `PICEntered`, `DualEntered` H:MM source columns and
+PIC/dual override flags, so decimal display rounding does not change exact minutes on reimport.
+Map these to `manualTotalTime`, `picTime`, `dualTime`, `picTimeOverride`, `dualTimeOverride`.
+The standard TotalTime CSV column uses only decimal values with sufficient precision to
+round-trip the original integer minutes.
+
+### Acceptance scenarios
+
+- C1 (Tom, FAA instrument pilot): log a Hobbs flight or enter recorded duration and independent
+  training credits; the method and exact minutes survive edits and recalculation.
+- C4 (Heinz, migrating pilot): import exact recorded credits from a CSV without inventing
+  clock observations. ForeFlight block-time imports keep the calculated default.
+- G1/G2/G3: legacy clients and new block-default accounts continue to enter block flights.
+  Echoing computed response values does not opt in to a new credit override.

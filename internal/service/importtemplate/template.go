@@ -81,6 +81,7 @@ func register(t *Template) *Template {
 	if _, dup := registry[t.ID]; dup {
 		panic("importtemplate: duplicate template ID " + t.ID)
 	}
+	t.Columns = merge(flightSourceColumns, t.Columns)
 	t.looseCache = buildLooseColumns(t.Columns)
 	registry[t.ID] = t
 	order = append(order, t.ID)
