@@ -113,6 +113,11 @@ func DiffFlightStates(oldSnap json.RawMessage, oldCrew json.RawMessage, newSnap 
 	}
 
 	for _, obj := range []map[string]any{oldObj, newObj} {
+		for _, field := range []string{"pic_time_override", "dual_time_override"} {
+			if obj[field] == nil {
+				obj[field] = false
+			}
+		}
 		if obj["flight_time_method"] == nil {
 			obj["flight_time_method"] = models.FlightTimeBlock
 		}

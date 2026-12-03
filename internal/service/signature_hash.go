@@ -96,14 +96,8 @@ func SignedFieldsHash(f *models.Flight, crew []models.FlightCrewMember) string {
 		PICName:                 f.PICName,
 		Crew:                    models.CrewKeys(crew),
 	}
-	if f.FlightTimeMethod == models.FlightTimeHobbs {
+	if f.FlightTimeMethod == models.FlightTimeHobbs || f.FlightTimeMethod == models.FlightTimeManual {
 		fields.FlightTimeMethod = f.FlightTimeMethod
-		fields.HobbsStartTenths = f.HobbsStartTenths
-		fields.HobbsEndTenths = f.HobbsEndTenths
-	}
-	if f.FlightTimeMethod == models.FlightTimeManual {
-		fields.FlightTimeMethod = f.FlightTimeMethod
-		fields.ManualTotalTime = f.ManualTotalTime
 	}
 	// Optional fields remain omitted for all previously signed records. New
 	// evidence/overrides are included without changing their legacy hash shape.

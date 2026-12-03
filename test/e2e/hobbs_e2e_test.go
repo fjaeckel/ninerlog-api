@@ -29,6 +29,17 @@ func TestHobbsFlightLogging(t *testing.T) {
 	r.MustJSON(t, &profile)
 	assertStr(t, "preference", profile["defaultFlightTimeMethod"], "hobbs")
 	assertInt(t, "H1 historical total", gi(read(oldID), "totalTime"), 83)
+	block["picTime"], block["dualTime"] = 1, 1
+	legacy := c.POST("/flights", block)
+	requireStatus(t, legacy, 201)
+	var legacyFlight map[string]interface{}
+	legacy.MustJSON(t, &legacyFlight)
+	legacyID := legacyFlight["id"].(string)
+	assertStr(t, "legacy blocks win over preference", legacyFlight["flightTimeMethod"], "block")
+	assertInt(t, "echoed PIC ignored on create", gi(read(legacyID), "picTime"), 120)
+	requireStatus(t, c.PUT("/flights/"+legacyID, map[string]interface{}{"picTime": 1, "dualTime": 1, "onBlockTime": "11:00"}), 200)
+	assertInt(t, "echoed PIC ignored on update", gi(read(legacyID), "picTime"), 180)
+	assertInt(t, "echoed dual ignored on update", gi(read(legacyID), "dualTime"), 0)
 	hobbs := map[string]interface{}{"date": today(), "aircraftReg": "N12345", "aircraftType": "C172", "departureIcao": "EDDF", "arrivalIcao": "EDDM", "hobbsStartTenths": 15234, "hobbsEndTenths": 15247, "landings": 1}
 	r = c.POST("/flights", hobbs)
 	requireStatus(t, r, 201)
@@ -60,7 +71,7 @@ func TestManualFlightIndependentCredits(t *testing.T) {
 	c := NewE2EClient(t)
 	registerAndLogin(t, c, uniqueEmail("manualcredit"), "SecurePass123!", "Manual Pilot")
 	requireStatus(t, c.PATCH("/users/me", map[string]interface{}{"defaultFlightTimeMethod": "manual"}), 200)
-	r := c.POST("/flights", map[string]interface{}{"date": today(), "aircraftReg": "N483MC", "aircraftType": "C172", "departureIcao": "KORD", "arrivalIcao": "KORD", "landings": 1, "manualTotalTime": 90, "picTime": 66, "dualTime": 90, "simulatedInstrumentTime": 30})
+	r := c.POST("/flights", map[string]interface{}{"date": today(), "aircraftReg": "N483MC", "aircraftType": "C172", "departureIcao": "KORD", "arrivalIcao": "KORD", "landings": 1, "manualTotalTime": 90, "overridePicTime": 66, "overrideDualTime": 90, "simulatedInstrumentTime": 30})
 	requireStatus(t, r, 201)
 	var f map[string]interface{}
 	r.MustJSON(t, &f)
@@ -82,8 +93,8 @@ func TestManualFlightIndependentCredits(t *testing.T) {
 	requireStatus(t, r, 200)
 	r.MustJSON(t, &f)
 	assertInt(t, "manual overrides clocks", gi(f, "totalTime"), 90)
-	requireStatus(t, c.PUT("/flights/"+id, map[string]interface{}{"picTime": 91}), 400)
-	requireStatus(t, c.PUT("/flights/"+id, map[string]interface{}{"picTime": 0, "dualTime": nil}), 200)
+	requireStatus(t, c.PUT("/flights/"+id, map[string]interface{}{"overridePicTime": 91}), 400)
+	requireStatus(t, c.PUT("/flights/"+id, map[string]interface{}{"overridePicTime": 0, "overrideDualTime": nil}), 200)
 	r = c.GET("/flights/" + id)
 	requireStatus(t, r, 200)
 	r.MustJSON(t, &f)

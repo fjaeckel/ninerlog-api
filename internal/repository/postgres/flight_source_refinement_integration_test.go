@@ -36,12 +36,12 @@ func TestPreservedSourceAndOverridePersistence(t *testing.T) {
 	require.Equal(t, &end, saved.HobbsEndTenths)
 	require.Equal(t, 90, saved.TotalTime)
 	// Downgrade must refuse to erase retained evidence or an expanded override.
-	down, err := os.ReadFile(filepath.Join("..", "..", "..", "db", "migrations", "000081_preserve_flight_time_sources.down.sql"))
+	down, err := os.ReadFile(filepath.Join("..", "..", "..", "db", "migrations", "000082_add_flight_time_sources.down.sql"))
 	require.NoError(t, err)
 	tx, err := db.BeginTx(ctx, nil)
 	require.NoError(t, err)
 	_, err = tx.ExecContext(ctx, string(down))
-	require.ErrorContains(t, err, "Preserved source observations")
+	require.ErrorContains(t, err, "Export Hobbs/manual records")
 	require.NoError(t, tx.Rollback())
 	saved, err = repo.GetByID(ctx, f.ID)
 	require.NoError(t, err)
@@ -61,7 +61,7 @@ func TestSourceConstraintMigrationPreservesLegacyTotals(t *testing.T) {
 	require.NoError(t, err)
 	defer func() { _ = tx.Rollback() }()
 	for _, direction := range []string{"down", "up"} {
-		sql, err := os.ReadFile(filepath.Join("..", "..", "..", "db", "migrations", "000081_preserve_flight_time_sources."+direction+".sql"))
+		sql, err := os.ReadFile(filepath.Join("..", "..", "..", "db", "migrations", "000082_add_flight_time_sources."+direction+".sql"))
 		require.NoError(t, err)
 		_, err = tx.ExecContext(ctx, string(sql))
 		require.NoError(t, err)

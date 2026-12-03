@@ -43,19 +43,10 @@ func ApplyAutoCalculations(flight *models.Flight, userName string, aircraft *fli
 		return
 	}
 
-	// Resolve total time from the saved method.
-	if flight.ManualTotalTime != nil {
-		flight.TotalTime = *flight.ManualTotalTime
-	} else if models.EffectiveFlightTimeMethod(flight.FlightTimeMethod) == models.FlightTimeHobbs {
-		if minutes, err := models.HobbsMinutes(flight.HobbsStartTenths, flight.HobbsEndTenths); err == nil {
+	if flight.ManualTotalTime != nil || models.EffectiveFlightTimeMethod(flight.FlightTimeMethod) != models.FlightTimeBlock || flight.TotalTime == 0 {
+		if minutes, err := ResolveFlightMinutes(flight); err == nil {
 			flight.TotalTime = minutes
 		}
-	} else if flight.FlightTimeMethod == models.FlightTimeManual {
-		if flight.ManualTotalTime != nil {
-			flight.TotalTime = *flight.ManualTotalTime
-		}
-	} else if flight.TotalTime == 0 {
-		flight.TotalTime = blockMinutes(flight)
 	}
 
 	role := determineUserRole(flight, userName, aircraft)
@@ -196,27 +187,6 @@ func applyPassengerCalculations(flight *models.Flight) {
 	calculateDistance(flight)
 }
 
-// blockMinutes returns the off-block to on-block duration in minutes, or 0
-// when either block time is absent or unparseable. Times after midnight are
-// treated as the following day.
-func blockMinutes(flight *models.Flight) int {
-	if flight.OffBlockTime == nil || flight.OnBlockTime == nil {
-		return 0
-	}
-	off, err := parseTimeOfDay(flight.Date, *flight.OffBlockTime)
-	if err != nil {
-		return 0
-	}
-	on, err := parseTimeOfDay(flight.Date, *flight.OnBlockTime)
-	if err != nil {
-		return 0
-	}
-	if !on.After(off) {
-		on = on.Add(24 * time.Hour)
-	}
-	return int(on.Sub(off).Minutes())
-}
-
 // determineUserRole is a thin wrapper over flightrules.DetermineRole.
 func determineUserRole(flight *models.Flight, userName string, aircraft *flightrules.AircraftFacts) userPilotRole {
 	return flightrules.DetermineRole(flight, userName, aircraft)
@@ -245,6 +215,10 @@ func derivedFunctionMinutes(flight *models.Flight) int {
 // only the designated PIC logs PIC time (AMC1 FCL.050). A passenger logs no
 // pilot function time at all. Declared PICUS/SPIC/relief minutes are carved
 // out of the derived column so the function times still decompose TotalTime.
+//
+// A flight that arrives logged as both PIC and dual stays so while the user
+// receives instruction: PIC time then equals dual time (14 CFR
+// §61.51(e)(1)(i)). Any other role clears the declaration.
 func calculatePICDual(flight *models.Flight, role userPilotRole) {
 	pic, dual := flight.PICTime, flight.DualTime
 	defer func() {
@@ -257,10 +231,14 @@ func calculatePICDual(flight *models.Flight, role userPilotRole) {
 	}()
 	switch role {
 	case roleDualReceiving:
-		flight.IsPIC = false
+		picWhileDual := flight.IsPICWhileDual()
+		flight.IsPIC = picWhileDual
 		flight.IsDual = true
 		flight.DualTime = derivedFunctionMinutes(flight)
 		flight.PICTime = 0
+		if picWhileDual {
+			flight.PICTime = flight.DualTime
+		}
 	case roleSIC:
 		flight.IsPIC = false
 		flight.IsDual = false

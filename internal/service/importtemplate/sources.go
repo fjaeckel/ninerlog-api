@@ -1198,6 +1198,8 @@ var genericTemplate = register(&Template{
 // genericExtraColumns are spellings that belong to no single template but show
 // up in hand-kept spreadsheets and one-off exports.
 var genericExtraColumns = map[string]Field{
+	"t/o":               FieldIgnore,
+	"land":              FieldIgnore,
 	"aircraft":          FieldAircraftReg,
 	"aircraft id":       FieldAircraftReg,
 	"aircraftid":        FieldAircraftReg,
@@ -1205,14 +1207,10 @@ var genericExtraColumns = map[string]Field{
 	"tail number":       FieldAircraftReg,
 	"aircrafttype":      FieldAircraftType,
 	"type":              FieldAircraftType,
-	"t/o":               FieldDepartureTime,
-	"land":              FieldArrivalTime,
 	"total time":        FieldTotalTime,
 	"sim instrument":    FieldSimulatedInstrumentTime,
 	"actual instrument": FieldActualInstrumentTime,
-	"pic":               FieldPICTime,
 	"dual received":     FieldDualTime,
-	"dual recieved":     FieldDualTime,
 	"typecode":          FieldAircraftType,
 	"type code":         FieldAircraftType,
 
@@ -1296,4 +1294,18 @@ var _ = []*Template{
 	ninerlogTemplate, logTenTemplate, myFlightbookTemplate, capzlogTemplate,
 	flylogTemplate, waderTemplate, vereinsfliegerTemplate, vereinsfliegerExtendedTemplate,
 	skyDemonTemplate, webLogbookTemplate, easaTemplate, faaTemplate,
+}
+
+// flightSourceColumns are the portable source and credit columns.
+var flightSourceColumns = map[string]Field{
+	"picentered":       FieldPICTime,
+	"dualentered":      FieldDualTime,
+	"manualtotaltime":  FieldManualTotalTime,
+	"pictime":          FieldPICTime,
+	"dualtime":         FieldDualTime,
+	"pictimeoverride":  FieldPICTimeOverride,
+	"dualtimeoverride": FieldDualTimeOverride,
+	"flighttimemethod": FieldFlightTimeMethod,
+	"hobbsstart":       FieldHobbsStart,
+	"hobbsend":         FieldHobbsEnd,
 }

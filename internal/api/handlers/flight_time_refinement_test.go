@@ -65,7 +65,12 @@ func TestImportedConflictingTotalRequiresDecision(t *testing.T) {
 		"Date": {TargetField: "date"}, "Aircraft": {TargetField: "aircraftReg"}, "Type": {TargetField: "aircraftType"}, "Dep": {TargetField: "departureIcao"}, "Arr": {TargetField: "arrivalIcao"},
 		"Start": {TargetField: "hobbsStart"}, "End": {TargetField: "hobbsEnd"}, "Total": {TargetField: "totalTime"},
 	}
-	_, _, errs := mapImportRow(row, mappings, nil, nil)
+	defaultFlight, _, errs := mapImportRow(row, mappings, nil, nil)
+	require.Empty(t, errs)
+	require.Equal(t, 78, *defaultFlight.TotalTime)
+	policyReview := generated.Review
+	mappings["Total"] = generated.ImportColumnMapping{TargetField: "totalTime", TotalTimePolicy: &policyReview}
+	_, _, errs = mapImportRow(row, mappings, nil, nil)
 	require.NotEmpty(t, errs)
 	for _, policy := range []generated.ImportColumnMappingTotalTimePolicy{generated.Recorded, generated.Calculated} {
 		mappings["Total"] = generated.ImportColumnMapping{TargetField: "totalTime", TotalTimePolicy: &policy}
@@ -107,6 +112,7 @@ func TestStandardRecordedDurationPreservesExactMinutes(t *testing.T) {
 			actual, err := parseImportDuration(exported, &unit)
 			require.NoError(t, err)
 			require.Equal(t, minutes, actual, exported)
+			require.Regexp(t, `^[0-9]+[.,][0-9]+$`, exported)
 		}
 	}
 }
@@ -122,4 +128,46 @@ func TestImportDurationRejectsOverflowBeforeParsing(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, 2147483647, minutes)
 	}
+}
+
+func TestBlockWithOverrideRequiresClockRemovalPolicy(t *testing.T) {
+	off, on, duration := "08:00", "09:00", 67
+	f := models.Flight{FlightTimeMethod: models.FlightTimeBlock, OffBlockTime: &off, OnBlockTime: &on, ManualTotalTime: &duration}
+	var req generated.UpdateFlightJSONRequestBody
+	require.NoError(t, json.Unmarshal([]byte(`{"offBlockTime":null}`), &req))
+	require.Error(t, reviewClockRemoval(&f, &req))
+	require.NoError(t, json.Unmarshal([]byte(`{"offBlockTime":null,"clockTimePolicy":"preserve"}`), &req))
+	require.NoError(t, reviewClockRemoval(&f, &req))
+	require.True(t, f.NightTimeOverride)
+}
+
+func TestBlockImportUsesCalculatedTotalByDefault(t *testing.T) {
+	row := map[string]string{"Date": "2026-11-05", "Aircraft": "N483QA", "Type": "C172", "Dep": "KBEC", "Arr": "KBEC", "Off": "10:15", "On": "11:34", "Total": "1.3"}
+	mappings := map[string]generated.ImportColumnMapping{
+		"Date": {TargetField: "date"}, "Aircraft": {TargetField: "aircraftReg"}, "Type": {TargetField: "aircraftType"}, "Dep": {TargetField: "departureIcao"}, "Arr": {TargetField: "arrivalIcao"},
+		"Off": {TargetField: "offBlockTime"}, "On": {TargetField: "onBlockTime"}, "Total": {TargetField: "totalTime"},
+	}
+	mapped, extras, errs := mapImportRow(row, mappings, nil, nil)
+	require.Empty(t, errs)
+	f := buildImportedFlight(uuid.New(), mapped, extras)
+	require.Equal(t, 79, f.TotalTime)
+	require.Nil(t, f.ManualTotalTime)
+}
+
+func TestImportMappingChecksDurationBounds(t *testing.T) {
+	decimal := generated.ImportColumnMappingDurationFormatDecimal
+	minutes := generated.ImportColumnMappingDurationFormatMinutes
+	for _, format := range []*generated.ImportColumnMappingDurationFormat{nil, &decimal, &minutes} {
+		_, err := importDuration("9223372036854775808:00", generated.ImportColumnMapping{DurationFormat: format})
+		require.Error(t, err)
+	}
+}
+
+func TestExplicitRecordedDurationRejectsConflictingLegacyTotal(t *testing.T) {
+	f := models.Flight{FlightTimeMethod: models.FlightTimeBlock, TotalTime: 90}
+	var req generated.UpdateFlightJSONRequestBody
+	require.NoError(t, json.Unmarshal([]byte(`{"manualTotalTime":83,"totalTime":90}`), &req))
+	require.ErrorContains(t, applyFlightTimeUpdate(&f, &req), "totalTime conflicts with manualTotalTime")
+	require.Equal(t, 90, f.TotalTime)
+	require.Nil(t, f.ManualTotalTime)
 }

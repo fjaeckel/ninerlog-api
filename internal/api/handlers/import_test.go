@@ -34,11 +34,11 @@ func isForeFlight(headers []string) bool {
 }
 
 func suggestForeFlight() []generated.ImportColumnMapping {
-	return calculatedFixtureTotals(toGeneratedMappings(importtemplate.ByID("FOREFLIGHT_CSV").Suggest(foreFlightExportColumns)))
+	return toGeneratedMappings(importtemplate.ByID("FOREFLIGHT_CSV").Suggest(foreFlightExportColumns))
 }
 
 func suggestGenericCSV(headers []string) []generated.ImportColumnMapping {
-	return calculatedFixtureTotals(toGeneratedMappings(importtemplate.Suggest(nil, headers)))
+	return toGeneratedMappings(importtemplate.Suggest(nil, headers))
 }
 
 func TestParseCSV_ForeFlightFormat(t *testing.T) {
@@ -247,7 +247,7 @@ func TestMapRowToFlight_MissingRequiredFields(t *testing.T) {
 func TestSuggestGenericCSV_CanonicalFieldAliases(t *testing.T) {
 	headers := []string{
 		"Date", "Aircraft Type", "aircraftReg", "Day Landings", "Night Landings",
-		"PIC", "Total Time", "Departure ICAO", "Arrival ICAO", "Remarks",
+		"PIC", "PICEntered", "T/O", "Land", "Total Time", "Departure ICAO", "Arrival ICAO", "Remarks",
 		"On-Block", "Out-Block",
 	}
 
@@ -263,13 +263,19 @@ func TestSuggestGenericCSV_CanonicalFieldAliases(t *testing.T) {
 		"aircraftReg":    "aircraftReg",
 		"Day Landings":   "landingsDay",
 		"Night Landings": "landingsNight",
-		"PIC":            "picTime",
+		"PIC":            "isPic",
+		"PICEntered":     "picTime",
 		"Total Time":     "totalTime",
 		"Departure ICAO": "departureIcao",
 		"Arrival ICAO":   "arrivalIcao",
 		"Remarks":        "remarks",
 		"On-Block":       "onBlockTime",
 		"Out-Block":      "offBlockTime",
+	}
+	for _, col := range []string{"T/O", "Land"} {
+		if got[col] != "" {
+			t.Errorf("ambiguous column %q must not auto-map", col)
+		}
 	}
 	for src, target := range want {
 		if got[src] != target {
@@ -1272,13 +1278,3 @@ func TestCollectAircraftFromRows_TypeMissingEverywhere(t *testing.T) {
 
 // These fixtures test the pre-existing calculated-clock path after a pilot
 // explicitly chooses calculated totals. Separate tests cover unresolved conflicts.
-func calculatedFixtureTotals(mappings []generated.ImportColumnMapping) []generated.ImportColumnMapping {
-	out := append([]generated.ImportColumnMapping(nil), mappings...)
-	for i := range out {
-		if out[i].TargetField == "totalTime" && out[i].TotalTimePolicy == nil {
-			policy := generated.Calculated
-			out[i].TotalTimePolicy = &policy
-		}
-	}
-	return out
-}

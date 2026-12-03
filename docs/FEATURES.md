@@ -79,7 +79,9 @@ migration and troubleshooting: [OIDC.md](./OIDC.md).
   `ClassType` enum and `ExpiryDate` drive currency and notifications.
 - **Aircraft** (`internal/service/aircraft.go`) — the pilot's aircraft; the aircraft class
   links flights to the correct currency bucket, and an ultralight's kind decides what its
-  flights are credited toward.
+  flights are credited toward. A registration reissued to another airframe gets one fleet
+  entry per airframe, each with its `validFrom`/`validTo` dates; a flight takes its class
+  and fleet facts from the entry valid on its date.
 - **Credentials** (`internal/service/credential.go`) — medicals, language proficiency,
   security clearances, German radio certificates (BZF II / BZF I / AZF); expiry feeds
   notifications.
@@ -177,6 +179,11 @@ rules.
   what keeps a GA pilot from logging co-pilot time they may not log, while an airline
   first officer's line flying is unaffected. See
   [DOMAIN.md](./DOMAIN.md#who-may-log-co-pilot-time).
+- PIC while receiving instruction (FAA): `isPic: true` on a flight with a third-party
+  instructor or examiner logs the same minutes as both PIC and dual received
+  (14 CFR §61.51(e)(1)(i) — flight reviews, IPCs, endorsement training), counted once
+  against total time. JSON restores and CSV imports of FAA logbooks carry it over. See
+  [DOMAIN.md](./DOMAIN.md#pic-while-receiving-instruction-faa).
 - Declared function times: `picusTime` (PIC under supervision, the time an airline first
   officer logs toward unfreezing an ATPL), `spicTime` (student PIC), `examinerTime` and
   `reliefTime` (cruise relief co-pilot). Declared by the pilot, never auto-calculated,
@@ -228,8 +235,10 @@ evaluator-registry engine in `internal/service/currency` (handlers in
 - **Cross-class crediting** — EASA LAPL(A) recency counts flights on every aeroplane class
   and TMG together (FCL.140.A), and accepts a LAPL(A) proficiency check instead; a PPL/CPL/ATPL
   holding both SEP(land) and TMG ratings revalidates both from flights in either class
-  (FCL.740.A(b)(1)). No custom rule is needed. The rating result lists the pooled classes in
-  `countedClasses`. Details in [DOMAIN.md](./DOMAIN.md#credited-classes).
+  (FCL.740.A(b)(1)). FAA §61.57 passenger currency counts every aircraft of the FAA airplane
+  class: an `SEP_LAND` rating counts `SET_LAND` and `SEJ_LAND` flights, an `MEP_SEA` rating
+  counts a Twin Otter on floats (`MET_SEA`). No custom rule is needed. The rating result
+  lists the pooled classes in `countedClasses`. Details in [DOMAIN.md](./DOMAIN.md#credited-classes).
 - **Ultralights** — an `ULTRALIGHT` aircraft or rating carries its kind (three-axis, UL
   motorglider, trike, gyroplane, UL helicopter, powered paraglider, UL sailplane). Three-axis
   UL time and landings count toward EASA SEP/TMG revalidation and LAPL(A) recency, the
@@ -371,6 +380,17 @@ evaluator-registry engine in `internal/service/currency` (handlers in
   created its aircraft. A failure to save an imported flight's crew is reported as a row
   error (`crewMembers`) and makes the import `partial`.
 
+  Each duration column carries a `durationFormat` that decides how a bare number is read:
+  `decimal` (decimal hours, so `2` is 120 minutes and `1.3` is 78), `minutes` (whole
+  minutes; a fraction is a row error) or `auto`. `H:MM` and suffixed values (`1:18`,
+  `1h 18m`, `1.3h`) read the same under every option. Under `auto`, a column whose
+  non-empty cells are all bare numbers with at least one fraction is read as decimal hours
+  across the whole file, so a decimal-hour FAA logbook that writes a two-hour flight as `2`
+  imports it as two hours rather than two minutes; any other column reads a whole number as
+  minutes and a fraction as decimal hours, as before. The inference also covers the SIC and
+  multi-pilot auxiliary columns. Upload suggests `decimal` on each duration mapping whose
+  column has that pattern, and the preview shows every value already converted to minutes.
+
   Adding a logbook means adding a `Template` in `importtemplate/sources.go`, the matching
   `ImportFormat` member in `api-spec/openapi.yaml`, and the value in the `import_format`
   database enum — no handler or service changes.
@@ -467,7 +487,10 @@ evaluator-registry engine in `internal/service/currency` (handlers in
   crew names (the same auto-creation that flight create/update performs — see
   **Contacts / people** under Pilot data management), and fleet entries for every registration in the file that the
   user does not own yet (from a ForeFlight export's Aircraft Table when present, otherwise from
-  the flight rows' registration/type columns). Rows skipped as duplicates still
+  the flight rows' registration/type columns). A ForeFlight aircraft's class comes from its
+  `Class` and `EngineType`: piston, diesel, electric or blank give `SEP_*`/`MEP_*`, turboprop
+  gives `SET_*`/`MET_*`, and turbofan, turbojet or jet give `SEJ_LAND`/`MEJ_LAND` (a jet on
+  water is classed as turbine, `SET_SEA`/`MET_SEA`). Rows skipped as duplicates still
   contribute their aircraft, so re-importing a file backfills a fleet an earlier import
   left empty. Registrations are keyed in canonical notation while collecting them, so a
   file that spells one aircraft two ways yields one fleet entry, not two. The confirm

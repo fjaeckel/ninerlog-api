@@ -81,6 +81,7 @@ func register(t *Template) *Template {
 	if _, dup := registry[t.ID]; dup {
 		panic("importtemplate: duplicate template ID " + t.ID)
 	}
+	t.Columns = merge(flightSourceColumns, t.Columns)
 	t.looseCache = buildLooseColumns(t.Columns)
 	registry[t.ID] = t
 	order = append(order, t.ID)
@@ -157,9 +158,6 @@ func (t *Template) Suggest(headers []string) []Mapping {
 			// Fall back to the loose form so "Total Time", "Total_Time" and
 			// "TotalTime" all resolve even when only one spelling is listed.
 			field, ok = t.looseColumns()[looseKey(key)]
-		}
-		if !ok {
-			field, ok = map[string]Field{"manualtotaltime": FieldManualTotalTime, "pictime": FieldPICTime, "dualtime": FieldDualTime, "pictimeoverride": FieldPICTimeOverride, "dualtimeoverride": FieldDualTimeOverride, "flighttimemethod": FieldFlightTimeMethod, "hobbsstart": FieldHobbsStart, "hobbsend": FieldHobbsEnd}[looseKey(key)]
 		}
 		if !ok || field == FieldIgnore {
 			continue

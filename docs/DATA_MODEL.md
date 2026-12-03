@@ -127,10 +127,33 @@ rating covers — `THREE_AXIS`, `WEIGHT_SHIFT`, `GYROPLANE`, `HELICOPTER`, `POWE
 or `SAILPLANE` — and is cleared on any other class. NULL is evaluated as `THREE_AXIS`. See
 [DOMAIN.md](./DOMAIN.md#ultralights).
 
-### Aircraft (`internal/models/aircraft.go`, migrations 12, 21, 22, 24, 36, 65, 72, 73)
+### Aircraft (`internal/models/aircraft.go`, migrations 12, 21, 22, 24, 36, 65, 72, 73, 80)
 
 A user's aircraft: registration, type, make, model, and a class (e.g. `SEP_LAND`) that
-links flights in that aircraft to the right currency bucket. Equipment flags capture
+links flights in that aircraft to the right currency bucket. `aircraft_class` is free text
+(up to 30 characters); the API documents these well-known values, and anything else is a
+custom class:
+
+| Value | Meaning |
+| --- | --- |
+| `SEP_LAND` / `SEP_SEA` | Single-engine piston (land/sea) |
+| `MEP_LAND` / `MEP_SEA` | Multi-engine piston (land/sea) |
+| `SET_LAND` / `SET_SEA` | Single-engine turboprop (land/sea) |
+| `MET_LAND` / `MET_SEA` | Multi-engine turboprop (land/sea), e.g. King Air, Twin Otter on floats |
+| `SEJ_LAND` | Single-engine jet |
+| `MEJ_LAND` | Multi-engine jet (turbofan or turbojet) |
+| `TMG`, `GLIDER`, `ULTRALIGHT`, `GYROPLANE` | As the class rating types of the same name |
+
+Currency matches the class case-insensitively against class rating types, and a
+licence-scoped logbook keeps only aircraft whose class equals one of the licence's class
+ratings. `MET_*`, `SEJ_LAND` and `MEJ_LAND` have no matching `ClassType`, since EASA rates
+these aeroplanes by type and type ratings are not modelled, so flights in them feed no
+EASA class-rating currency and fall outside a licence-scoped logbook, as a custom class
+does. FAA §61.57 currency pools them into the FAA airplane class: `MET_*` and `MEJ_LAND`
+count toward `MEP_*` ratings, `SEJ_LAND` toward `SEP_LAND`/`SET_LAND` (see
+[DOMAIN.md](./DOMAIN.md#credited-classes)).
+The EASA logbook buckets single-pilot time by engine count: a class starting with `ME` is
+SP-ME, everything else SP-SE (`flightrules.PilotingCategoryFor`). Equipment flags capture
 complex/high-performance/tailwheel characteristics. `IsMultiPilot` (migration 65) records
 that the type is certificated for a minimum crew of two pilots; it is what makes co-pilot
 and multi-pilot time loggable, and `aircraft_class` cannot stand in for it because that
@@ -149,6 +172,18 @@ EASA SEP/TMG crediting (FCL.035(a)(4)); see [DOMAIN.md](./DOMAIN.md#ultralights)
 kilograms. FCL.035(a)(5) credits an `ULTRALIGHT` gyroplane of at least 450 kg toward GPL
 recency; see [DOMAIN.md](./DOMAIN.md#gyroplanes-gpl). Migration 73 also normalises free-text
 `GYROPLANE`, `GYROCOPTER` and `TRAGSCHRAUBER` aircraft classes to `GYROPLANE`.
+
+`valid_from` / `valid_to` (migration 80, nullable `DATE`, inclusive, NULL open-ended) bound
+the days the registration identified this aircraft, because a registration can be reissued
+to a different airframe or type (N123AB as a C172, later as a PA-16). Migration 80 replaced
+the unique `(user_id, registration)` index with the exclusion constraint
+`aircraft_registration_validity_excl` (`btree_gist`): ranges of the same user and
+registration may not overlap, so any flight date resolves to at most one fleet entry, and an
+entry with both bounds NULL stays the only one for its registration. `aircraft_validity_order`
+rejects `valid_from > valid_to`. Every join from `flights` to `aircraft` matches
+`f.date BETWEEN COALESCE(valid_from, '-infinity') AND COALESCE(valid_to, 'infinity')` in
+addition to the registration, and the Go-side lookups go through `service.FleetIndex`; see
+[AIRCRAFT_REGISTRATIONS.md](./AIRCRAFT_REGISTRATIONS.md#one-registration-several-airframes).
 
 ### Credential (`internal/models/credential.go`, migration 9)
 
@@ -234,7 +269,9 @@ are **integer minutes**):
   relief co-pilot). PICUS/SPIC/relief join the function-time sum and are carved out of the
   derived PIC/SIC/dual time; examiner time overlays like `DualGivenTime`. See
   [DOMAIN.md](./DOMAIN.md#declared-function-times-picus-spic-examiner-relief).
-- **Booleans**: `IsPIC`, `IsDual`.
+- **Booleans**: `IsPIC`, `IsDual`. Both may be set on one flight (PIC while receiving
+  instruction, 14 CFR §61.51(e)(1)(i)); migration 81 dropped the `pic_dual_exclusive`
+  check. See [DOMAIN.md](./DOMAIN.md#pic-while-receiving-instruction-faa).
 - **Takeoffs/landings**: `LandingsDay`, `LandingsNight`, `AllLandings` (auto),
   `TakeoffsDay`, `TakeoffsNight` (auto: one per landing, split by sunset/sunrise at departure).
 - **Auto-calculated**: `SoloTime`, `CrossCountryTime`, `Distance` (NM, from airport
@@ -509,12 +546,13 @@ Retention is bounded by `TOMBSTONE_RETENTION` (default 90 days) and swept hourly
 > When you add or change a migration, update this document and
 > [DOMAIN.md](./DOMAIN.md) if the change affects domain rules.
 
-## Hobbs source and meter readings (migration 000080)
+## Flight time sources and meter readings (migration 000082)
 
 - `users.default_flight_time_method`: non-null `block`, `hobbs`, or `manual`, default `block`.
 - `flights.flight_time_method`: non-null `block`, `hobbs`, or `manual`, default `block`.
 - `flights.hobbs_start_tenths` / `hobbs_end_tenths`: nullable integers in meter tenths,
-  bounded to 0..99999999; required and ordered for Hobbs flights, absent for non-Hobbs flights.
+  bounded to 0..99999999; ordered when both supplied, required when calculating from Hobbs.
+  An observed reading may remain on a non-simulator flight after switching sources.
 - `flights.total_time`: unchanged integer-minute recorded total. No historical durations are
   rewritten during migration. Existing manual/imported totals remain intact.
 
@@ -523,7 +561,7 @@ these fields. No new user-owned table is introduced. The down migration refuses 
 while non-block sources/preferences or PIC/dual overrides exist, preventing silent loss of meter data; export
 and explicitly convert those records/preferences before downgrading.
 
-- `flights.manual_total_time`: nullable original positive integer-minute duration, present only for
-  manual flights. Migration does not convert legacy manual `total_time` overrides to this source.
+- `flights.manual_total_time`: nullable original positive integer-minute duration, required for
+  entered flights and optional as a recorded-total override when a calculated source is selected. Migration does not convert legacy manual `total_time` overrides to this source.
 - `flights.pic_time_override` / `dual_time_override`: false by default; retain independently entered
-  minute credits. Existing rows preserve crew-based behavior and exclusive crew-role flags.
+  minute credits. Existing rows preserve crew-based behavior and PIC-while-dual declarations.

@@ -2613,7 +2613,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '409':
-          description: Aircraft registration already exists
+          description: An aircraft with this registration already exists for an overlapping period
           content:
             application/json:
               schema:
@@ -2704,6 +2704,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: An aircraft with this registration already exists for an overlapping period
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
     delete:
       tags:
@@ -7088,7 +7094,7 @@ components:
         aircraftClass:
           type: [string, 'null']
           example: SEP_LAND
-          description: Aircraft class (e.g., SEP_LAND, MEP_LAND, TMG, GLIDER, ULTRALIGHT, or any custom value). Matched case-insensitively against class rating types for currency.
+          description: Aircraft class, free text. Well-known values are SEP_LAND, SEP_SEA, MEP_LAND and MEP_SEA (piston); SET_LAND, SET_SEA, MET_LAND and MET_SEA (turboprop); SEJ_LAND and MEJ_LAND (jet); TMG, GLIDER, ULTRALIGHT and GYROPLANE. Any other value is kept as a custom class. Matched case-insensitively against class rating types for currency. A class starting with ME is logged as single-pilot multi-engine time.
         ulKind:
           type: [string, 'null']
           enum: [THREE_AXIS, THREE_AXIS_MOTORGLIDER, WEIGHT_SHIFT, GYROPLANE, HELICOPTER, POWERED_PARAGLIDER, SAILPLANE, 'null']
@@ -7132,6 +7138,16 @@ components:
           maxLength: 100
           example: LSZH
           description: Default arrival location (ICAO code or free-text place name) prefilled when logging a flight with this aircraft
+        validFrom:
+          type: [string, 'null']
+          format: date
+          example: '2019-04-01'
+          description: First day the registration identified this aircraft, inclusive; null is open-ended. Set it when a registration was reissued to a different airframe or type. Ranges of fleet entries with the same registration may not overlap, so each flight date resolves to one aircraft.
+        validTo:
+          type: [string, 'null']
+          format: date
+          example: '2023-12-31'
+          description: Last day the registration identified this aircraft, inclusive; null is open-ended. Must not be before validFrom.
         createdAt:
           type: string
           format: date-time
@@ -7191,7 +7207,7 @@ components:
         aircraftClass:
           type: [string, 'null']
           example: SEP_LAND
-          description: Aircraft class (e.g., SEP_LAND, MEP_LAND, TMG, GLIDER, ULTRALIGHT, or any custom value). Matched case-insensitively against class rating types for currency.
+          description: Aircraft class, free text. Well-known values are SEP_LAND, SEP_SEA, MEP_LAND and MEP_SEA (piston); SET_LAND, SET_SEA, MET_LAND and MET_SEA (turboprop); SEJ_LAND and MEJ_LAND (jet); TMG, GLIDER, ULTRALIGHT and GYROPLANE. Any other value is kept as a custom class. Matched case-insensitively against class rating types for currency. A class starting with ME is logged as single-pilot multi-engine time.
         ulKind:
           type: [string, 'null']
           enum: [THREE_AXIS, THREE_AXIS_MOTORGLIDER, WEIGHT_SHIFT, GYROPLANE, HELICOPTER, POWERED_PARAGLIDER, SAILPLANE, 'null']
@@ -7229,6 +7245,16 @@ components:
           maxLength: 100
           example: LSZH
           description: Default arrival location (ICAO code or free-text place name) prefilled when logging a flight with this aircraft
+        validFrom:
+          type: [string, 'null']
+          format: date
+          example: '2019-04-01'
+          description: First day the registration identified this aircraft, inclusive; null is open-ended. Set it when a registration was reissued to a different airframe or type. Ranges of fleet entries with the same registration may not overlap, so each flight date resolves to one aircraft.
+        validTo:
+          type: [string, 'null']
+          format: date
+          example: '2023-12-31'
+          description: Last day the registration identified this aircraft, inclusive; null is open-ended. Must not be before validFrom.
 
     AircraftUpdate:
       type: object
@@ -7261,7 +7287,7 @@ components:
         aircraftClass:
           type: [string, 'null']
           example: SEP_LAND
-          description: Aircraft class (e.g., SEP_LAND, MEP_LAND, TMG, GLIDER, ULTRALIGHT, or any custom value). Matched case-insensitively against class rating types for currency.
+          description: Aircraft class, free text. Well-known values are SEP_LAND, SEP_SEA, MEP_LAND and MEP_SEA (piston); SET_LAND, SET_SEA, MET_LAND and MET_SEA (turboprop); SEJ_LAND and MEJ_LAND (jet); TMG, GLIDER, ULTRALIGHT and GYROPLANE. Any other value is kept as a custom class. Matched case-insensitively against class rating types for currency. A class starting with ME is logged as single-pilot multi-engine time.
           x-go-type: nullable.Nullable[string]
           x-go-type-import:
             path: github.com/oapi-codegen/nullable
@@ -7326,13 +7352,32 @@ components:
           x-go-type-import:
             path: github.com/oapi-codegen/nullable
           x-go-type-skip-optional-pointer: true
+        validFrom:
+          type: [string, 'null']
+          format: date
+          example: '2019-04-01'
+          description: First day the registration identified this aircraft, inclusive; null is open-ended. Set it when a registration was reissued to a different airframe or type. Ranges of fleet entries with the same registration may not overlap, so each flight date resolves to one aircraft.
+          x-go-type: nullable.Nullable[openapi_types.Date]
+          x-go-type-import:
+            path: github.com/oapi-codegen/nullable
+          x-go-type-skip-optional-pointer: true
+        validTo:
+          type: [string, 'null']
+          format: date
+          example: '2023-12-31'
+          description: Last day the registration identified this aircraft, inclusive; null is open-ended. Must not be before validFrom.
+          x-go-type: nullable.Nullable[openapi_types.Date]
+          x-go-type-import:
+            path: github.com/oapi-codegen/nullable
+          x-go-type-skip-optional-pointer: true
         renameFlights:
           type: boolean
           default: false
           example: false
           description: >-
             When true and the registration is being changed, logged flights
-            that reference the old registration are updated to the new one.
+            that reference the old registration and are dated within this
+            aircraft's validFrom/validTo range are updated to the new one.
 
     AircraftStats:
       type: object
@@ -7441,9 +7486,10 @@ components:
       enum: [block, hobbs, manual]
       default: block
       description: >-
-        Source of a flight's recorded total. Block uses off/on-block timestamps;
-        Hobbs uses meter readings; manual uses manualTotalTime in integer minutes. An omitted method on create uses the user's
-        default; an omitted method on update keeps the flight's saved method.
+        Selected duration source: block uses off/on-block timestamps, Hobbs uses meter readings,
+        and Entered (manual) uses manualTotalTime. An explicit manualTotalTime is authoritative
+        without removing saved observations. An omitted create method uses block when block times
+        are supplied, otherwise it uses the user's default. An omitted update method keeps the saved method.
         Legacy records without a method are block flights. Preference changes
         never recalculate existing flights. FSTD sessions use block and reject Hobbs or manual flight time sources.
     HobbsReadingTenths:
@@ -7503,7 +7549,7 @@ components:
           type: integer
           minimum: 1
           maximum: 2147483647
-          description: Explicit recorded duration in integer minutes. Required for manual entries; when present on block or Hobbs entries, overrides calculation until explicitly cleared. Original source observations are retained.
+          description: Explicit recorded duration in integer minutes. Required for the Entered (`manual`) source; when present on block or Hobbs entries, overrides calculation until explicitly cleared. Original source observations are retained.
         flightTimeMethod:
           $ref: '#/components/schemas/FlightTimeMethod'
         hobbsStartTenths:
@@ -7589,11 +7635,17 @@ components:
         isPic:
           type: boolean
           example: true
-          description: Whether this flight was logged as pilot-in-command. Mutually exclusive with isDual.
+          description: >-
+            Whether this flight was logged as pilot-in-command. True together with isDual
+            when the pilot logged PIC time while receiving instruction (14 CFR
+            §61.51(e)(1)(i)); picTime and dualTime then cover the same minutes and count
+            once toward the function-time total.
         isDual:
           type: boolean
           example: false
-          description: Whether this flight was logged as dual instruction received. Mutually exclusive with isPic.
+          description: >-
+            Whether this flight was logged as dual instruction received. May be true together
+            with isPic (PIC while receiving instruction, 14 CFR §61.51(e)(1)(i)).
         picTime:
           type: integer
           minimum: 0
@@ -7864,8 +7916,8 @@ components:
         For a flight (`isSimulator` absent or false) `aircraftReg`, `departureIcao`,
         `arrivalIcao` and `landings` are required. Block flights also require
         `offBlockTime` and `onBlockTime`; Hobbs flights require `hobbsStartTenths`
-        and `hobbsEndTenths` instead. Manual flights require `manualTotalTime`.
-        Block timestamps are optional for Hobbs and manual flights.
+        and `hobbsEndTenths` instead. An explicit `manualTotalTime` makes source observations
+        optional. Entered (`manual`) flights always require `manualTotalTime`.
         Missing required fields or invalid readings return 400.
 
         For an FSTD session (`isSimulator: true`) they must be omitted — a training
@@ -7880,7 +7932,7 @@ components:
           type: integer
           minimum: 1
           maximum: 2147483647
-          description: Explicit recorded duration in integer minutes. Required for manual entries; when present on block or Hobbs entries, overrides calculation until explicitly cleared. Original source observations are retained.
+          description: Explicit recorded duration in integer minutes. Required for the Entered (`manual`) source; when present on block or Hobbs entries, overrides calculation until explicitly cleared. Original source observations are retained.
         flightTimeMethod:
           $ref: '#/components/schemas/FlightTimeMethod'
         hobbsStartTenths:
@@ -7942,11 +7994,21 @@ components:
         picTime:
           type: integer
           minimum: 0
-          description: Independent pic credit in integer minutes, bounded by totalTime. Omit for crew-based calculation. May overlap the other explicitly entered credit.
+          readOnly: true
+          description: Calculated PIC minutes. Use overridePicTime for an explicit credit.
+        overridePicTime:
+          type: integer
+          minimum: 0
+          description: Explicit PIC credit in minutes. Omit for crew-based calculation. Bounded by totalTime.
         dualTime:
           type: integer
           minimum: 0
-          description: Independent dual credit in integer minutes, bounded by totalTime. Omit for crew-based calculation. May overlap the other explicitly entered credit.
+          readOnly: true
+          description: Calculated dual received minutes. Use overrideDualTime for an explicit credit.
+        overrideDualTime:
+          type: integer
+          minimum: 0
+          description: Explicit dual received credit in minutes. Omit for crew-based calculation. Bounded by totalTime.
         ifrTime:
           type: integer
           minimum: 0
@@ -8080,6 +8142,16 @@ components:
           type: [string, 'null']
           maxLength: 2000
           description: Instructor endorsements, skill test references
+        isPic:
+          type: boolean
+          writeOnly: true
+          description: >-
+            Declares PIC time on a flight flown while receiving instruction (14 CFR
+            §61.51(e)(1)(i): a pilot rated for the aircraft acting as sole manipulator of
+            the controls). Only takes effect when the crew makes the flight dual received
+            (a third-party Instructor or Examiner); the flight is then logged with isPic and
+            isDual both true and picTime equal to dualTime, counted once toward total time.
+            On any other flight PIC is derived from the crew and this field is ignored.
         crewMembers:
           type: array
           items:
@@ -8093,7 +8165,7 @@ components:
           type: string
           enum: [preserve, recalculate]
           description: Required when removing clock evidence from a non-block entry. Preserve explicitly retains recorded night and event splits; recalculate resets only automatic values.
-        picTime:
+        overridePicTime:
           type: [integer, 'null']
           minimum: 0
           description: Independent pic credit in minutes; null restores crew-based calculation. Each credit is bounded by totalTime and may overlap the other explicitly entered credit.
@@ -8101,7 +8173,7 @@ components:
           x-go-type-import:
             path: github.com/oapi-codegen/nullable
           x-go-type-skip-optional-pointer: true
-        dualTime:
+        overrideDualTime:
           type: [integer, 'null']
           minimum: 0
           description: Independent dual credit in minutes; null restores crew-based calculation. Each credit is bounded by totalTime and may overlap the other explicitly entered credit.
@@ -8113,7 +8185,7 @@ components:
           type: [integer, 'null']
           minimum: 1
           maximum: 2147483647
-          description: Explicit recorded duration in integer minutes; null restores calculation from the saved source.
+          description: Explicit recorded duration in integer minutes. Null restores calculation from the saved source. A conflicting totalTime cannot be supplied with a new non-null manualTotalTime.
           x-go-type: nullable.Nullable[int]
           x-go-type-import:
             path: github.com/oapi-codegen/nullable
@@ -8354,6 +8426,17 @@ components:
           x-go-type-import:
             path: github.com/oapi-codegen/nullable
           x-go-type-skip-optional-pointer: true
+        isPic:
+          type: boolean
+          writeOnly: true
+          description: >-
+            Declares PIC time on a flight flown while receiving instruction (14 CFR
+            §61.51(e)(1)(i): a pilot rated for the aircraft acting as sole manipulator of
+            the controls). Only takes effect when the crew makes the flight dual received
+            (a third-party Instructor or Examiner); the flight is then logged with isPic and
+            isDual both true and picTime equal to dualTime, counted once toward total time.
+            On any other flight PIC is derived from the crew and this field is ignored.
+            Omitted, the stored declaration is kept; false removes it.
         crewMembers:
           type: array
           items:
@@ -10049,9 +10132,12 @@ components:
             than the rating's own class — EASA LAPL(A) pools every aeroplane class and TMG
             (FCL.140.A); a license holding both SEP_LAND and TMG ratings pools those two
             (FCL.740.A(b)(1)); a GLIDER rating and an SPL TMG rating count flight time on
-            GLIDER and TMG (SFCL.160(a)(1), (b)(1)).
+            GLIDER and TMG (SFCL.160(a)(1), (b)(1)); an FAA airplane class rating counts piston,
+            turboprop and jet aircraft of the same engine count and surface (14 CFR 61.57(a)/(b)), so
+            SEP_LAND also counts SET_LAND and SEJ_LAND, and MEP_SEA also counts MET_SEA. Items are
+            aircraft classes, which need not be class rating types.
           items:
-            $ref: '#/components/schemas/ClassType'
+            type: string
           example: [SEP_LAND, TMG]
         creditedUltralightKinds:
           type: array
@@ -10365,7 +10451,7 @@ components:
         accept decimal meter hours with at most one decimal place (dot or comma).
         A pair of readings defaults the imported row to Hobbs; a mapped manualTotalTime
         defaults it to manual; otherwise an omitted method means block, independent
-        of the user's entry preference. Conflicting supplied totals require an explicit totalTimePolicy decision. Source observations survive method changes.
+        of the user's entry preference. Calculated totals win by default; choose a totalTimePolicy to review or preserve conflicts. Source observations survive method changes.
         manualTotalTime, picTime and dualTime accept duration values. Optional
         picTimeOverride/dualTimeOverride flags retain automatic-versus-entered state;
         false ignores the corresponding value, true retains even an explicit zero.
@@ -10483,11 +10569,35 @@ components:
         totalTimePolicy:
           type: string
           enum: [review, recorded, calculated]
-          description: Resolve a supplied total that differs from its source. Review rejects conflicts; recorded retains it as an explicit override; calculated explicitly uses the source.
+          default: calculated
+          description: Resolve a supplied total that differs from its source. Calculated uses the source by default; review rejects conflicts; recorded retains the supplied total as an explicit override.
         timeFormat:
           type: string
           description: Time parsing format. Only relevant for time fields.
           example: '15:04'
+        durationFormat:
+          type: string
+          enum: [auto, decimal, minutes]
+          default: auto
+          description: |
+            How a bare number in a duration column is read. Only relevant for
+            duration fields (`totalTime`, `isDual`, `nightTime`,
+            `crossCountryTime`, `ifrTime`, `actualInstrumentTime`,
+            `simulatedInstrumentTime`, `dualGivenTime`).
+            `H:MM` ("1:18") and suffixed ("1h 18m", "1.3h") values read the
+            same under every option.
+            - `decimal`: decimal hours; a whole number is whole hours ("2" is
+              120 minutes, "1.3" is 78, "1,5" is 90)
+            - `minutes`: whole minutes ("90" is 90 minutes); a fraction is an
+              error
+            - `auto` (default): when every non-empty cell in the column is a
+              bare number and at least one has a fraction, the column is read
+              as `decimal`; otherwise a whole number is minutes and a fraction
+              is decimal hours
+
+            The upload response suggests `decimal` for a duration column whose
+            cells match that pattern across the whole file.
+          example: decimal
         trueValue:
           type: string
           description: String value that maps to boolean `true` (e.g. "Yes", "X", "1"). Only relevant for isPic / isDual.
@@ -11355,7 +11465,7 @@ components:
           type: integer
           minimum: 1
           maximum: 2147483647
-          description: Explicit recorded duration in integer minutes. Required for manual entries; when present on block or Hobbs entries, overrides calculation until explicitly cleared. Original source observations are retained.
+          description: Explicit recorded duration in integer minutes. Required for the Entered (`manual`) source; when present on block or Hobbs entries, overrides calculation until explicitly cleared. Original source observations are retained.
         flightTimeMethod:
           $ref: '#/components/schemas/FlightTimeMethod'
         hobbsStartTenths:

@@ -235,6 +235,7 @@ func (h *APIHandler) UploadImportFile(c *gin.Context) {
 			return
 		}
 		detected, format, suggested = detectImportFormat(columns)
+		suggestDurationFormats(suggested, rows)
 	} else {
 		h.sendError(c, http.StatusBadRequest, "Unsupported file format. Please upload a CSV file.")
 		return
@@ -314,19 +315,14 @@ func (h *APIHandler) PreviewImport(c *gin.Context) {
 	existingFlights, _ := h.flightService.ListFlights(c.Request.Context(), userID, nil)
 
 	// Build a registration → type lookup from the user's fleet.
-	aircraftTypes := make(map[string]string)
-	if existingAircraft, err := h.aircraftService.ListAircraft(c.Request.Context(), userID); err == nil {
-		for _, a := range existingAircraft {
-			aircraftTypes[registration.Canonical(a.Registration)] = a.Type
-		}
-	}
+	aircraftTypes := h.newImportTypeLookup(c, userID)
 	// Also seed from the ForeFlight Aircraft Table in this upload session.
 	for _, acRow := range session.aircraft {
 		reg := registration.Canonical(acRow["AircraftID"])
 		typeCode := strings.ToUpper(strings.TrimSpace(acRow["TypeCode"]))
 		if reg != "" && typeCode != "" {
-			if _, exists := aircraftTypes[reg]; !exists {
-				aircraftTypes[reg] = typeCode
+			if !aircraftTypes.has(reg) {
+				aircraftTypes.extra[reg] = typeCode
 			}
 		}
 	}
@@ -334,6 +330,7 @@ func (h *APIHandler) PreviewImport(c *gin.Context) {
 	var flights []generated.ImportPreviewFlight
 	validCount, dupCount, errCount := 0, 0, 0
 	auxColumns := sessionAuxColumns(session)
+	resolveDurationFormats(mappingLookup, auxColumns, session.rows)
 
 	for i, row := range session.rows {
 		flight, _, errs := mapImportRow(row, mappingLookup, auxColumns, aircraftTypes)
@@ -454,6 +451,7 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 		}
 	}
 	auxColumns := sessionAuxColumns(session)
+	resolveDurationFormats(mappingLookup, auxColumns, session.rows)
 	multiPilotRegs := collectMultiPilotRegistrations(session.rows, mappingLookup, auxColumns, isSelected)
 
 	aircraftCreated := 0
@@ -483,23 +481,7 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 				model_ = typeCode
 			}
 
-			// Map ForeFlight class to aircraft class
-			var aircraftClass *string
-			ffClass := strings.ToLower(strings.TrimSpace(acRow["Class"]))
-			switch ffClass {
-			case "airplane_single_engine_land":
-				c := "SEP_LAND"
-				aircraftClass = &c
-			case "airplane_single_engine_sea":
-				c := "SEP_SEA"
-				aircraftClass = &c
-			case "airplane_multi_engine_land":
-				c := "MEP_LAND"
-				aircraftClass = &c
-			case "airplane_multi_engine_sea":
-				c := "MEP_SEA"
-				aircraftClass = &c
-			}
+			aircraftClass := foreFlightAircraftClass(acRow["Class"], acRow["EngineType"])
 
 			newAircraft := &models.Aircraft{
 				UserID:        userID,
@@ -531,18 +513,13 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 
 	// Build a registration → type lookup from the user's now-augmented fleet;
 	// runs AFTER the ForeFlight Aircraft Table auto-create block above.
-	aircraftTypes := make(map[string]string)
-	if fleet, err := h.aircraftService.ListAircraft(c.Request.Context(), userID); err == nil {
-		for _, a := range fleet {
-			aircraftTypes[registration.Canonical(a.Registration)] = a.Type
-		}
-	}
+	aircraftTypes := h.newImportTypeLookup(c, userID)
 
 	// Auto-create fleet entries for registrations that appear in the file but
 	// are not in the user's fleet yet. Rows that will be skipped as duplicates
 	// still count here; rows the user deselected do not.
 	for reg, typeCode := range collectAircraftFromRows(session.rows, mappingLookup, isSelected) {
-		if _, exists := aircraftTypes[reg]; exists {
+		if aircraftTypes.has(reg) {
 			continue
 		}
 		if typeCode == "" {
@@ -566,7 +543,7 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 			continue
 		}
 		aircraftCreated++
-		aircraftTypes[reg] = typeCode
+		aircraftTypes.extra[reg] = typeCode
 	}
 
 	// Fleet facts, including the aircraft created above.
@@ -613,7 +590,7 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 		}
 
 		newFlight := buildImportedFlight(userID, flight, extras)
-		facts := fleet[service.NormalizeRegistrationKey(newFlight.AircraftReg)]
+		facts := fleet.For(newFlight.AircraftReg, newFlight.Date)
 		flightcalc.ApplyAutoCalculations(&newFlight, userName, facts)
 
 		if strictState != nil {
@@ -823,11 +800,48 @@ type fieldError struct {
 	message string
 }
 
+// importTypeLookup resolves a registration and flight date to an aircraft
+// type: the fleet entry valid on that date first, then registrations seeded
+// during the import.
+type importTypeLookup struct {
+	fleet service.FleetIndex
+	extra map[string]string
+}
+
+// newImportTypeLookup builds the type lookup from the user's current fleet.
+func (h *APIHandler) newImportTypeLookup(c *gin.Context, userID uuid.UUID) *importTypeLookup {
+	l := &importTypeLookup{extra: make(map[string]string)}
+	if fleet, err := h.aircraftService.ListAircraft(c.Request.Context(), userID); err == nil {
+		l.fleet = service.NewFleetIndex(fleet)
+	}
+	return l
+}
+
+// has reports whether reg is in the fleet or was seeded during the import.
+func (l *importTypeLookup) has(reg string) bool {
+	if l == nil {
+		return false
+	}
+	_, seeded := l.extra[registration.Canonical(reg)]
+	return seeded || l.fleet.Has(reg)
+}
+
+// typeFor returns the aircraft type for reg on date, or "".
+func (l *importTypeLookup) typeFor(reg string, date time.Time) string {
+	if l == nil {
+		return ""
+	}
+	if a := l.fleet.Resolve(reg, date); a != nil {
+		return a.Type
+	}
+	return l.extra[registration.Canonical(reg)]
+}
+
 // mapRowToFlight maps a CSV/JSON row to a FlightCreate using the provided field mappings.
-// aircraftTypes is an optional lookup (uppercase registration → aircraft type) used to
-// resolve the aircraft type when the source row does not provide one. When the lookup
-// has no entry, the registration is used as the type as a last-resort fallback.
-func mapRowToFlight(row map[string]string, mappings map[string]generated.ImportColumnMapping, aircraftTypes map[string]string) (generated.FlightCreate, []fieldError) {
+// aircraftTypes is an optional lookup used to resolve the aircraft type when the source
+// row does not provide one. When the lookup has no entry, the registration is used as the
+// type as a last-resort fallback.
+func mapRowToFlight(row map[string]string, mappings map[string]generated.ImportColumnMapping, aircraftTypes *importTypeLookup) (generated.FlightCreate, []fieldError) {
 	flight, _, errs := mapImportRow(row, mappings, nil, aircraftTypes)
 	return flight, errs
 }
@@ -848,7 +862,7 @@ type importRowExtras struct {
 // importtemplate.AuxColumns) and the values FlightCreate cannot carry. An
 // auxiliary column the mappings assign to a target field is not read as
 // auxiliary.
-func mapImportRow(row map[string]string, mappings map[string]generated.ImportColumnMapping, aux map[string]importtemplate.AuxField, aircraftTypes map[string]string) (generated.FlightCreate, importRowExtras, []fieldError) {
+func mapImportRow(row map[string]string, mappings map[string]generated.ImportColumnMapping, aux map[string]importtemplate.AuxField, aircraftTypes *importTypeLookup) (generated.FlightCreate, importRowExtras, []fieldError) {
 	var extras importRowExtras
 	// The conditionally-required flight fields are optional in the schema;
 	// a mapped row always fills them, so they start non-nil here.
@@ -868,6 +882,7 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 	var instructorName string
 	var dualReceivedVal float64
 	var dualGivenVal float64
+	var picLogged bool
 	// landingsTotal is tracked separately from the day/night split so the two
 	// can be reconciled after the loop. Map iteration order is random, so
 	// neither may overwrite the other as it is read.
@@ -932,7 +947,7 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 				flight.HobbsEndTenths = &reading
 			}
 		case "manualTotalTime", "picTime", "dualTime":
-			if mins, err := parseImportDuration(val, mapping.DurationUnit); err != nil {
+			if mins, err := importDuration(val, mapping); err != nil {
 				errs = append(errs, fieldError{string(mapping.TargetField), "Invalid duration"})
 			} else {
 				switch string(mapping.TargetField) {
@@ -956,44 +971,49 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 			}
 
 		case "totalTime":
-			if mins, err := parseImportDuration(val, mapping.DurationUnit); err == nil {
+			if mins, err := importDuration(val, mapping); err == nil {
 				flight.TotalTime = &mins
 			} else {
 				errs = append(errs, fieldError{"totalTime", fmt.Sprintf("Invalid duration '%s'", val)})
 			}
 		case "isPic":
-			// Auto-calculated from crew; ignore imported value
+			// Kept only as a PIC-while-dual declaration; PIC is derived from crew
+			if mins, err := importDuration(val, mapping); err == nil {
+				picLogged = mins > 0
+			} else {
+				picLogged = parseBoolish(val, mapping.TrueValue)
+			}
 		case "isDual":
 			// Track DualReceived for crew role inference
-			if mins, err := parseImportDuration(val, mapping.DurationUnit); err == nil {
+			if mins, err := importDuration(val, mapping); err == nil {
 				dualReceivedVal = float64(mins)
 			}
 		case "nightTime":
-			if mins, err := parseImportDuration(val, mapping.DurationUnit); err == nil {
+			if mins, err := importDuration(val, mapping); err == nil {
 				flight.NightTime = &mins
 			} else {
 				errs = append(errs, fieldError{"nightTime", fmt.Sprintf("Invalid duration '%s'", val)})
 			}
 		case "crossCountryTime":
-			if mins, err := parseImportDuration(val, mapping.DurationUnit); err == nil {
+			if mins, err := importDuration(val, mapping); err == nil {
 				flight.CrossCountryTime = &mins
 			} else {
 				errs = append(errs, fieldError{"crossCountryTime", fmt.Sprintf("Invalid duration '%s'", val)})
 			}
 		case "ifrTime":
-			if mins, err := parseImportDuration(val, mapping.DurationUnit); err == nil {
+			if mins, err := importDuration(val, mapping); err == nil {
 				flight.IfrTime = &mins
 			} else {
 				errs = append(errs, fieldError{"ifrTime", fmt.Sprintf("Invalid duration '%s'", val)})
 			}
 		case "actualInstrumentTime":
-			if mins, err := parseImportDuration(val, mapping.DurationUnit); err == nil {
+			if mins, err := importDuration(val, mapping); err == nil {
 				flight.ActualInstrumentTime = &mins
 			} else {
 				errs = append(errs, fieldError{"actualInstrumentTime", fmt.Sprintf("Invalid duration '%s'", val)})
 			}
 		case "simulatedInstrumentTime":
-			if mins, err := parseImportDuration(val, mapping.DurationUnit); err == nil {
+			if mins, err := importDuration(val, mapping); err == nil {
 				flight.SimulatedInstrumentTime = &mins
 			} else {
 				errs = append(errs, fieldError{"simulatedInstrumentTime", fmt.Sprintf("Invalid duration '%s'", val)})
@@ -1053,13 +1073,13 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 				flight.FstdType = &t
 			}
 		case "simulatedFlightTime":
-			if mins, err := parseImportDuration(val, mapping.DurationUnit); err == nil {
+			if mins, err := importDuration(val, mapping); err == nil {
 				flight.SimulatedFlightTime = &mins
 			} else {
 				errs = append(errs, fieldError{"simulatedFlightTime", fmt.Sprintf("Invalid duration '%s'", val)})
 			}
 		case "dualGivenTime":
-			if mins, err := parseImportDuration(val, mapping.DurationUnit); err == nil {
+			if mins, err := importDuration(val, mapping); err == nil {
 				flight.DualGivenTime = &mins
 				dualGivenVal = float64(mins)
 			} else {
@@ -1093,7 +1113,7 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 		}
 		switch field {
 		case importtemplate.AuxSICTime, importtemplate.AuxMultiPilotTime:
-			mins, err := parseImportDuration(val, nil)
+			mins, err := importDuration(val, mappings[col])
 			if err != nil || mins < 0 {
 				continue
 			}
@@ -1170,6 +1190,10 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 		})
 	}
 
+	if picLogged && dualReceivedVal > 0 {
+		flight.IsPic = &picLogged
+	}
+
 	if len(crewMembers) > 0 {
 		flight.CrewMembers = &crewMembers
 	}
@@ -1220,7 +1244,7 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 	if flight.AircraftType == "" {
 		// Try to resolve the type from the user's aircraft fleet by registration.
 		if *flight.AircraftReg != "" && aircraftTypes != nil {
-			if t, ok := aircraftTypes[registration.Canonical(*flight.AircraftReg)]; ok && t != "" {
+			if t := aircraftTypes.typeFor(*flight.AircraftReg, flight.Date.Time); t != "" {
 				flight.AircraftType = t
 			}
 		}
@@ -1278,7 +1302,7 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 		}
 		flight.FlightTimeMethod = &method
 	}
-	policy := generated.Review
+	policy := generated.Calculated
 	for _, mapping := range mappings {
 		if mapping.TargetField == "totalTime" && mapping.TotalTimePolicy != nil {
 			policy = *mapping.TotalTimePolicy
@@ -1287,52 +1311,30 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 	if !policy.Valid() {
 		errs = append(errs, fieldError{"totalTime", "Invalid total-time conflict policy"})
 	}
-	if flight.ManualTotalTime != nil {
-		if *flight.ManualTotalTime <= 0 {
-			errs = append(errs, fieldError{"manualTotalTime", models.ErrManualTime.Error()})
+	if *flight.FlightTimeMethod == generated.FlightTimeMethodManual && flight.ManualTotalTime == nil {
+		flight.ManualTotalTime = flight.TotalTime
+	}
+	source := models.Flight{
+		FlightTimeMethod: string(*flight.FlightTimeMethod),
+		OffBlockTime:     flight.OffBlockTime, OnBlockTime: flight.OnBlockTime,
+		HobbsStartTenths: flight.HobbsStartTenths, HobbsEndTenths: flight.HobbsEndTenths,
+		ManualTotalTime: flight.ManualTotalTime,
+	}
+	if minutes, err := flightcalc.ResolveFlightMinutes(&source); err != nil {
+		switch {
+		case errors.Is(err, models.ErrManualTime):
+			errs = append(errs, fieldError{"manualTotalTime", err.Error()})
+		case errors.Is(err, models.ErrHobbsReadings), errors.Is(err, models.ErrHobbsOrder):
+			errs = append(errs, fieldError{"hobbsEnd", err.Error()})
 		}
-		flight.TotalTime = flight.ManualTotalTime
+	} else if source.ManualTotalTime != nil || flight.TotalTime == nil || *flight.TotalTime == minutes || policy == generated.Calculated {
+		flight.TotalTime = &minutes
+	} else if policy == generated.Recorded {
+		flight.ManualTotalTime = flight.TotalTime
 	} else {
-		var calculated *int
-		switch *flight.FlightTimeMethod {
-		case generated.FlightTimeMethodHobbs:
-			minutes, err := models.HobbsMinutes(flight.HobbsStartTenths, flight.HobbsEndTenths)
-			if err != nil {
-				errs = append(errs, fieldError{"hobbsEnd", err.Error()})
-			} else {
-				calculated = &minutes
-			}
-		case generated.FlightTimeMethodManual:
-			flight.ManualTotalTime = flight.TotalTime
-			if flight.ManualTotalTime == nil || *flight.ManualTotalTime <= 0 {
-				errs = append(errs, fieldError{"manualTotalTime", models.ErrManualTime.Error()})
-			}
-		case generated.FlightTimeMethodBlock:
-			if *flight.OffBlockTime != "" && *flight.OnBlockTime != "" {
-				if minutes, err := calculateBlockTime(*flight.OffBlockTime, *flight.OnBlockTime); err == nil {
-					calculated = &minutes
-				}
-			}
-		}
-		if calculated != nil {
-			if flight.TotalTime != nil && *flight.TotalTime != *calculated {
-				switch policy {
-				case generated.Recorded:
-					flight.ManualTotalTime = flight.TotalTime
-				case generated.Calculated:
-					flight.TotalTime = calculated
-				default:
-					errs = append(errs, fieldError{"totalTime", fmt.Sprintf("Recorded total %d min differs from calculated %d min; choose which total to use", *flight.TotalTime, *calculated)})
-				}
-			} else {
-				flight.TotalTime = calculated
-			}
-		}
+		errs = append(errs, fieldError{"totalTime", fmt.Sprintf("Recorded total %d min differs from calculated %d min; choose which total to use", *flight.TotalTime, minutes)})
 	}
-	observations := models.Flight{HobbsStartTenths: flight.HobbsStartTenths, HobbsEndTenths: flight.HobbsEndTenths}
-	if err := observations.ValidateHobbsObservations(); err != nil {
-		errs = append(errs, fieldError{"hobbsEnd", err.Error()})
-	}
+
 	if extras.picOverride != nil && !*extras.picOverride {
 		flight.PicTime = nil
 	}
@@ -1351,18 +1353,7 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 		if flight.SimulatedInstrumentTime != nil {
 			ifrTotal += *flight.SimulatedInstrumentTime
 		}
-		totalCap := 0
-		if flight.TotalTime != nil {
-			totalCap = *flight.TotalTime
-		}
-		if totalCap == 0 && *flight.FlightTimeMethod == generated.FlightTimeMethodBlock && *flight.OffBlockTime != "" && *flight.OnBlockTime != "" {
-			if m, err := calculateBlockTime(*flight.OffBlockTime, *flight.OnBlockTime); err == nil {
-				totalCap = m
-			}
-		}
-		if totalCap == 0 && flight.TotalTime != nil {
-			totalCap = *flight.TotalTime
-		}
+		totalCap := getIntOrDefault(flight.TotalTime, 0)
 		if totalCap > 0 && ifrTotal > totalCap {
 			ifrTotal = totalCap
 		}
@@ -1379,8 +1370,13 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 		flight.IsSimulator = &isSim
 	}
 
-	if isSimulatorCreate(&flight) && (*flight.FlightTimeMethod != generated.FlightTimeMethodBlock || flight.HobbsStartTenths != nil || flight.HobbsEndTenths != nil) {
-		errs = append(errs, fieldError{"flightTimeMethod", models.ErrHobbsMethod.Error()})
+	if isSimulatorCreate(&flight) {
+		switch {
+		case *flight.FlightTimeMethod == generated.FlightTimeMethodManual || flight.ManualTotalTime != nil:
+			errs = append(errs, fieldError{"manualTotalTime", models.ErrManualMethod.Error()})
+		case *flight.FlightTimeMethod != generated.FlightTimeMethodBlock || flight.HobbsStartTenths != nil || flight.HobbsEndTenths != nil:
+			errs = append(errs, fieldError{"flightTimeMethod", models.ErrHobbsMethod.Error()})
+		}
 	}
 	return flight, extras, errs
 }
@@ -1406,18 +1402,7 @@ func buildImportedFlight(userID uuid.UUID, flight generated.FlightCreate, extras
 	if flight.FlightTimeMethod != nil {
 		method = string(*flight.FlightTimeMethod)
 	}
-	totalTime := 0
-	if flight.ManualTotalTime != nil {
-		totalTime = *flight.ManualTotalTime
-	} else if method == models.FlightTimeHobbs {
-		totalTime, _ = models.HobbsMinutes(flight.HobbsStartTenths, flight.HobbsEndTenths)
-	} else if method == models.FlightTimeManual && flight.ManualTotalTime != nil {
-		totalTime = *flight.ManualTotalTime
-	} else if offBlock != "" && onBlock != "" {
-		totalTime, _ = calculateBlockTime(offBlock, onBlock)
-	} else if flight.TotalTime != nil {
-		totalTime = *flight.TotalTime
-	}
+	totalTime := getIntOrDefault(flight.TotalTime, 0)
 
 	flightDate, _ := time.Parse("2006-01-02", flight.Date.String())
 
@@ -1474,6 +1459,7 @@ func buildImportedFlight(userID uuid.UUID, flight generated.FlightCreate, extras
 	if flight.IsFlightReview != nil {
 		newFlight.IsFlightReview = *flight.IsFlightReview
 	}
+	declarePICWhileDual(&newFlight, flight.IsPic)
 	if flight.Route != nil {
 		newFlight.Route = flight.Route
 	}
@@ -2086,7 +2072,7 @@ func parseFlexibleDate(val, hint string) (time.Time, error) {
 			return t, nil
 		}
 	}
-	for _, layout := range append(dateLayouts, "1/2/06", "01/02/06") {
+	for _, layout := range append(dateLayouts, "1/2/06") {
 		if layout == hint {
 			continue
 		}

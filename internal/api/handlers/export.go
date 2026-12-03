@@ -500,10 +500,15 @@ func optionalExactDuration(minutes *int) string {
 
 func exactDuration(minutes int) string { return fmt.Sprintf("%d:%02d", minutes/60, minutes%60) }
 
-// Tenths are exact for Hobbs; other recorded totals need H:M for lossless exchange.
+// standardRecordedDuration encodes decimal hours to minute-roundtrip precision.
 func standardRecordedDuration(minutes int, prefs exportPrefs) string {
-	if minutes%6 != 0 {
-		return exactDuration(minutes)
+	precision := 4
+	if minutes%6 == 0 {
+		precision = 1
 	}
-	return prefs.formatDecimal(minutes)
+	value := strconv.FormatFloat(float64(minutes)/60, 'f', precision, 64)
+	if prefs.DecimalSeparator == "comma" {
+		value = strings.Replace(value, ".", ",", 1)
+	}
+	return value
 }

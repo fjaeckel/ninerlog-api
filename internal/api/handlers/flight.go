@@ -3,8 +3,6 @@ package handlers
 import (
 	"context"
 	"errors"
-	"fmt"
-	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -264,7 +262,7 @@ func (h *APIHandler) CreateFlight(c *gin.Context) {
 
 	if req.FlightTimeMethod == nil {
 		method := generated.FlightTimeMethodBlock
-		if !isSimulatorCreate(&req) && h.authService != nil {
+		if !isSimulatorCreate(&req) && req.OffBlockTime == nil && req.OnBlockTime == nil && h.authService != nil {
 			user, err := h.authService.GetUserByID(c.Request.Context(), userID)
 			if err != nil {
 				h.sendError(c, http.StatusInternalServerError, "Failed to load flight time preference")
@@ -343,10 +341,10 @@ func (h *APIHandler) CreateFlight(c *gin.Context) {
 	// New fields: instructor, comments, advanced times
 	flight.InstructorName = req.InstructorName
 	flight.InstructorComments = req.InstructorComments
-	flight.PICTime = getIntOrDefault(req.PicTime, 0)
-	flight.PICTimeOverride = req.PicTime != nil
-	flight.DualTime = getIntOrDefault(req.DualTime, 0)
-	flight.DualTimeOverride = req.DualTime != nil
+	flight.PICTime = getIntOrDefault(req.OverridePicTime, 0)
+	flight.PICTimeOverride = req.OverridePicTime != nil
+	flight.DualTime = getIntOrDefault(req.OverrideDualTime, 0)
+	flight.DualTimeOverride = req.OverrideDualTime != nil
 	flight.SICTime = getIntOrDefault(req.SicTime, 0)
 	flight.SICTimeOverride = req.SicTime != nil
 	flight.DualGivenTime = getIntOrDefault(req.DualGivenTime, 0)
@@ -424,7 +422,9 @@ func (h *APIHandler) CreateFlight(c *gin.Context) {
 
 	userName := h.getUserNameFromContext(c)
 
-	facts := h.aircraftService.AircraftFactsFor(c.Request.Context(), userID, flight.AircraftReg)
+	facts := h.aircraftService.AircraftFactsFor(c.Request.Context(), userID, flight.AircraftReg, flight.Date)
+
+	declarePICWhileDual(&flight, req.IsPic)
 
 	// Apply auto-calculations (solo, cross-country, distance, takeoff/landing split, SIC, dual given)
 	flightcalc.ApplyAutoCalculations(&flight, userName, facts)
@@ -509,6 +509,15 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 		return
 	}
 
+	isSession := flight.IsSimulator
+	if req.IsSimulator != nil {
+		isSession = *req.IsSimulator
+	}
+	if isSession && ((req.OverridePicTime.IsSpecified() && !req.OverridePicTime.IsNull()) ||
+		(req.OverrideDualTime.IsSpecified() && !req.OverrideDualTime.IsNull())) {
+		h.sendError(c, http.StatusBadRequest, errSessionFieldsUnused.Error())
+		return
+	}
 	if err := reviewClockRemoval(flight, &req); err != nil {
 		h.sendError(c, http.StatusBadRequest, err.Error())
 		return
@@ -553,8 +562,8 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 	// New fields
 	applyNullable(&flight.InstructorName, req.InstructorName)
 	applyNullable(&flight.InstructorComments, req.InstructorComments)
-	applyOverride(&flight.PICTime, &flight.PICTimeOverride, req.PicTime)
-	applyOverride(&flight.DualTime, &flight.DualTimeOverride, req.DualTime)
+	applyOverride(&flight.PICTime, &flight.PICTimeOverride, req.OverridePicTime)
+	applyOverride(&flight.DualTime, &flight.DualTimeOverride, req.OverrideDualTime)
 	applyOverride(&flight.SICTime, &flight.SICTimeOverride, req.SicTime)
 	if req.DualGivenTime != nil {
 		flight.DualGivenTime = *req.DualGivenTime
@@ -640,7 +649,13 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 
 	userName := h.getUserNameFromContext(c)
 
-	facts := h.aircraftService.AircraftFactsFor(c.Request.Context(), userID, flight.AircraftReg)
+	facts := h.aircraftService.AircraftFactsFor(c.Request.Context(), userID, flight.AircraftReg, flight.Date)
+
+	// Stored crew for an update without a crewMembers key
+	if req.CrewMembers == nil {
+		h.attachCrewMembers(c.Request.Context(), []*models.Flight{flight})
+	}
+	declarePICWhileDual(flight, req.IsPic)
 
 	// Apply auto-calculations (solo, cross-country, distance, takeoff/landing split)
 	flightcalc.ApplyAutoCalculations(flight, userName, facts)
@@ -690,10 +705,6 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 		}
 		h.sendError(c, http.StatusBadRequest, "Failed to update flight")
 		return
-	}
-
-	if req.CrewMembers == nil {
-		h.attachCrewMembers(c.Request.Context(), []*models.Flight{flight})
 	}
 
 	c.JSON(http.StatusOK, withDisplayPICName(convertToGeneratedFlight(flight), flight, h.getUserNameFromContext(c)))
@@ -934,34 +945,17 @@ func ptrBool(v bool) *bool {
 	return &v
 }
 
-// calculateBlockTime computes total block time in minutes from off-block and on-block time strings (HH:MM:SS).
-// Handles overnight flights (on-block before off-block crosses midnight).
 func calculateBlockTime(offBlock, onBlock string) (int, error) {
-	offT, err := time.Parse("15:04:05", offBlock)
-	if err != nil {
-		// Try HH:MM format as well
-		offT, err = time.Parse("15:04", offBlock)
-		if err != nil {
-			return 0, fmt.Errorf("invalid off-block time format: %s", offBlock)
-		}
-	}
-	onT, err := time.Parse("15:04:05", onBlock)
-	if err != nil {
-		onT, err = time.Parse("15:04", onBlock)
-		if err != nil {
-			return 0, fmt.Errorf("invalid on-block time format: %s", onBlock)
-		}
-	}
+	return flightcalc.CalculateBlockTime(offBlock, onBlock)
+}
 
-	duration := onT.Sub(offT)
-	if duration < 0 {
-		// Overnight: add 24 hours
-		duration += 24 * time.Hour
+// declarePICWhileDual applies the request's isPic declaration ahead of
+// auto-calculation: true logs the flight as both PIC and dual received, false
+// clears it, omitted keeps the flight's current flags.
+func declarePICWhileDual(flight *models.Flight, isPic *bool) {
+	if isPic == nil {
+		return
 	}
-	if duration == 0 {
-		return 0, fmt.Errorf("off-block and on-block times cannot be identical")
-	}
-
-	minutes := int(math.Round(duration.Minutes()))
-	return minutes, nil
+	flight.IsPIC = *isPic
+	flight.IsDual = *isPic
 }

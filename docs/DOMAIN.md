@@ -20,7 +20,13 @@ Conversion and formatting live in `pkg/duration`:
 | `FormatHM(min) string` | `"1h 23m"` |
 | `FormatColonHM(min) string` | `"1:23"` |
 | `FormatDecimal(min) string` | decimal-hours string |
-| `ParseDuration(input) (int, error)` | parse user input (`HH:MM`, decimal, etc.) → minutes |
+| `ParseDuration(input) (int, error)` | parse user input (`HH:MM`, decimal, etc.) → minutes; a bare integer is minutes |
+| `ParseDurationAs(input, unit) (int, error)` | `ParseDuration` with a bare number read in `unit`: `UnitDecimalHours` (`"2"` → 120), `UnitMinutes`, or `UnitAuto` |
+| `InferUnit(values) Unit` | `UnitDecimalHours` when every non-empty value is a bare number and at least one has a fraction, else `UnitAuto` |
+
+CSV import reads each duration column through `ParseDurationAs` with the mapping's
+`durationFormat`; under `auto` the column's unit comes from `InferUnit` over every row of
+the file (see FEATURES.md, import templates).
 
 Block/event times of day (`OffBlockTime`, `OnBlockTime`, `DepartureTime`, `ArrivalTime`)
 are stored as `HH:MM:SS` strings in **UTC**, because they are wall-clock instants, not
@@ -61,6 +67,52 @@ by `ValidateTimeDistribution()`. Two consequences are easy to get wrong:
   pilot who acts as PIC logs instructor time with no PIC time of their own.
 
 `SoloTime` and `CrossCountryTime` are likewise subsets of the total, not additional slices.
+
+### PIC while receiving instruction (FAA)
+
+Under 14 CFR §61.51(e)(1)(i) a pilot rated for the aircraft may log PIC time while
+receiving instruction as sole manipulator of the controls — a flight review, an IPC,
+complex, high-performance or tailwheel training. The same minutes then appear in the PIC
+column and the dual received column of an FAA logbook. NinerLog records this as a flight
+with **both `IsPIC` and `IsDual` set**; `PICTime` and `DualTime` cover the same minutes and
+the overlap (`Flight.PICDualOverlap`, the smaller of the two) is counted **once** in the
+function-time sum:
+
+`PICTime + PICUSTime + SPICTime + SICTime + DualTime + ReliefTime − overlap <= TotalTime`
+
+A 96-minute flight review is therefore 96 minutes of total time, 96 of PIC and 96 of dual
+received — not 192 minutes of function time. Outside such a flight PIC and dual minutes
+never coexist: `PICTime > 0 && DualTime > 0` without both flags fails with
+`ErrInvalidTimeDistribution`.
+
+The pilot declares it; it is never inferred from the crew list.
+
+- **API** — `isPic: true` on `POST /flights` or `PUT /flights/{flightId}`. It takes effect
+  only when the crew makes the flight dual received (a third-party `Instructor` or
+  `Examiner`); `PICTime` is then derived equal to `DualTime` (both after any declared
+  PICUS/SPIC/relief carve). On any other flight PIC is derived from the crew as usual and
+  `isPic` changes nothing. On `PUT`, omitting `isPic` keeps the stored declaration and
+  `false` removes it.
+- **Re-derivation** — `PUT /flights/{flightId}` without a `crewMembers` key derives from
+  the stored crew. `flightcalc.calculatePICDual` keeps a flight that arrives with both
+  flags set as PIC while dual for as long as the user receives instruction, so updates and
+  `POST /flights/recalculate` preserve it. Any other role (PIC without an instructor,
+  co-pilot, passenger, FSTD session) clears it.
+- **CSV import** — a row with a value in both the column mapped to `isPic` and the one
+  mapped to `isDual` (the PIC and dual received columns of ForeFlight and other FAA
+  logbooks) is imported with the declaration.
+- **JSON restore** — rows carrying both flags are restored as they are.
+- **Currency** — the "PIC or dual" hour requirements (sailplane and TMG recency,
+  SFCL.160) sum PIC and dual minutes less the overlap (`Progress.PICDualOverlapMinutes`),
+  so the shared minutes count once. Requirements on PIC time alone or on dual time alone
+  count them in full, as the respective column does.
+- **Totals, reports and exports** show the minutes in both the PIC and the dual column,
+  as the paper FAA logbook does.
+
+EASA has no equivalent — a pilot receiving instruction logs dual time, and SPIC is the
+only student PIC time (FCL.050). The API does not restrict the declaration by authority;
+clients offer it to pilots with an FAA licence and on flights already logged this way, so
+EASA pilots never meet it (docs/PERSONAS.md).
 
 When a row declares `SICTime` but carries no crew list — typical of imported logbooks —
 `flightrules.DetermineRole` resolves the user to co-pilot so `PICTime` is not also claimed
@@ -156,6 +208,48 @@ hand-entered logbooks from being re-derived on the next save, and leaves derived
 free to be corrected. Everything else stays as it is until the pilot marks their fleet and
 runs `POST /flights/recalculate`.
 
+### Single-pilot SE / ME columns
+
+The AMC1 FCL.050 single-pilot columns split by engine count, not by powerplant. Outside
+multi-pilot time, `PilotingCategoryFor` puts a flight in SP-ME when the aircraft class
+starts with `ME` (`MEP_*`, `MET_*`, `MEJ_LAND`) and in SP-SE otherwise, so a single-engine
+turboprop (`SET_*`) or jet (`SEJ_LAND`) logs SP-SE. Flights whose registration has no fleet
+entry, and the CSV and web-logbook exports, which do not look up the fleet, log SP-SE.
+
+## Credited classes
+
+A class rating's currency counts flights on aircraft whose `aircraft_class` (trimmed, upper
+case) is one of the classes the rule resolves for it. Usually that is the rating's own class.
+When it is more than one, `ClassRatingCurrency.countedClasses` lists them:
+
+| Rule | Classes counted |
+| --- | --- |
+| EASA LAPL(A), FCL.140.A | Every aeroplane class and TMG |
+| EASA SEP(land) and TMG on one licence, FCL.740.A(b)(1) | `SEP_LAND` and `TMG` |
+| EASA GLIDER rating and SPL TMG rating, SFCL.160(a)(1), (b)(1) | `GLIDER` and `TMG` (flight time) |
+| FAA airplane class, 14 CFR 61.57(a)/(b) | The FAA class pool below |
+
+The FAA airplane class is single- or multi-engine, land or sea (§61.5(c)), whatever the
+powerplant. `faaClasses` pools the aircraft classes of one FAA class, and both the rating
+rule and the Tier-2 passenger currency count landings across the pool:
+
+| Rating | Pool |
+| --- | --- |
+| `SEP_LAND`, `SET_LAND` | `SEP_LAND`, `SET_LAND`, `SEJ_LAND` |
+| `SEP_SEA`, `SET_SEA` | `SEP_SEA`, `SET_SEA` |
+| `MEP_LAND` | `MEP_LAND`, `MET_LAND`, `MEJ_LAND` |
+| `MEP_SEA` | `MEP_SEA`, `MET_SEA` |
+
+A type rating (§61.57(a) "and type, if a type rating is required") is not modelled, so
+landings in a turbojet or a type-rated turboprop count toward the class but no per-type
+currency is shown. EASA rules keep their own class: EASA rates multi-engine turbine and jet
+aeroplanes by type, so `MET_*`, `SEJ_LAND` and `MEJ_LAND` feed no EASA class rating.
+`countedClasses` items are aircraft classes and may name these values even though they are
+not class rating types.
+
+Ultralight flights credited beside the classes are listed separately in
+`creditedUltralightKinds` (see [API.md](./API.md#currency)).
+
 ## FSTD (simulator) sessions
 
 A session in a flight simulation training device — FNPT, FTD, FFS, BATD/AATD — is training,
@@ -228,6 +322,9 @@ have to compute them by hand. The entry point is
   every save, so a stored value is never reused.
 - **Solo time** — derived when the flight is neither dual nor flown as PIC with other
   crew.
+- **PIC and dual** — derived from the pilot role; a flight declared as PIC while receiving
+  instruction keeps both (see
+  [PIC while receiving instruction](#pic-while-receiving-instruction-faa)).
 - **Cross-country time** — derived as the whole block time when departure ≠ arrival
   airport; see [Manual overrides](#manual-overrides) for why a pilot may replace it.
 - **Distance** — great-circle distance (nautical miles) from airport coordinates in the
@@ -331,7 +428,10 @@ Validation is layered:
    - `ValidateTimeDistribution()` — function-time consistency: component times must not
      exceed total time,
      `PICTime + PICUSTime + SPICTime + SICTime + DualTime + ReliefTime <= TotalTime`
-     (instructor and examiner time overlay instead), PIC/dual logic must be coherent, and
+     (instructor and examiner time overlay instead; on a flight logged as both PIC and dual
+     the shared minutes count once, see
+     [PIC while receiving instruction](#pic-while-receiving-instruction-faa)), PIC and dual
+     minutes coexist only on such a flight, and
      a session or passenger flight must carry no flight time at all.
 2. **Text-field limits** (`internal/models/validation.go`) — enforces maximum lengths on
    free-text fields (registration, type, remarks, notes, …) to prevent abuse and oversized

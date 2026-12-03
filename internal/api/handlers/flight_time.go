@@ -6,6 +6,7 @@ import (
 
 	"github.com/fjaeckel/ninerlog-api/internal/api/generated"
 	"github.com/fjaeckel/ninerlog-api/internal/models"
+	"github.com/fjaeckel/ninerlog-api/internal/service/flightcalc"
 	"github.com/oapi-codegen/nullable"
 )
 
@@ -19,37 +20,22 @@ func selectedFlightMinutes(f *models.Flight) (int, error) {
 			}
 		}
 	}
-	if err := f.ValidateHobbsObservations(); err != nil {
-		return 0, err
+	minutes, err := flightcalc.ResolveFlightMinutes(f)
+	if errors.Is(err, flightcalc.ErrBlockTimesMissing) {
+		return 0, errFlightFieldsMissing
 	}
-	if f.ManualTotalTime != nil {
-		if *f.ManualTotalTime <= 0 || *f.ManualTotalTime > 2147483647 {
-			return 0, models.ErrManualTime
-		}
-		return *f.ManualTotalTime, nil
-	}
-	switch models.EffectiveFlightTimeMethod(f.FlightTimeMethod) {
-	case models.FlightTimeManual:
-		return 0, models.ErrManualTime
-	case models.FlightTimeHobbs:
-		return models.HobbsMinutes(f.HobbsStartTenths, f.HobbsEndTenths)
-	case models.FlightTimeBlock:
-		if f.OffBlockTime == nil || f.OnBlockTime == nil {
-			return 0, errFlightFieldsMissing
-		}
-		return calculateBlockTime(*f.OffBlockTime, *f.OnBlockTime)
-	default:
-		return 0, models.ErrFlightTimeMethod
-	}
+	return minutes, err
 }
 
-// Removing calculation evidence is a pilot decision, not a silent reclassification.
+// reviewClockRemoval applies the selected policy when saved timestamps are cleared.
 func reviewClockRemoval(f *models.Flight, req *generated.UpdateFlightJSONRequestBody) error {
 	method := models.EffectiveFlightTimeMethod(f.FlightTimeMethod)
 	if req.FlightTimeMethod != nil {
 		method = string(*req.FlightTimeMethod)
 	}
-	if method == models.FlightTimeBlock || f.IsSimulator {
+	manualTotal := f.ManualTotalTime
+	applyNullable(&manualTotal, req.ManualTotalTime)
+	if (method == models.FlightTimeBlock && manualTotal == nil) || f.IsSimulator {
 		return nil
 	}
 	cleared := func(old *string, update nullable.Nullable[string]) bool {
@@ -66,24 +52,15 @@ func reviewClockRemoval(f *models.Flight, req *generated.UpdateFlightJSONRequest
 		return nil
 	}
 	if req.ClockTimePolicy == nil {
-		return errors.New("review clock-derived values before removing timestamps: choose preserve or recalculate")
+		return flightcalc.ApplyClockRemovalPolicy(f, "")
 	}
-	switch string(*req.ClockTimePolicy) {
-	case "preserve":
-		f.NightTimeOverride = true
-		f.TakeoffsDayOverride, f.TakeoffsNightOverride = true, true
-		f.LandingsDayOverride, f.LandingsNightOverride = true, true
-	case "recalculate":
-		if !f.NightTimeOverride {
-			f.NightTime = 0
-		}
-	default:
-		return errors.New("invalid clock time policy")
-	}
-	return nil
+	return flightcalc.ApplyClockRemovalPolicy(f, string(*req.ClockTimePolicy))
 }
 
 func applyFlightTimeUpdate(f *models.Flight, req *generated.UpdateFlightJSONRequestBody) error {
+	if recorded, err := req.ManualTotalTime.Get(); err == nil && req.TotalTime != nil && recorded != *req.TotalTime {
+		return errors.New("totalTime conflicts with manualTotalTime; use manualTotalTime to set a recorded duration")
+	}
 	oldMethod := models.EffectiveFlightTimeMethod(f.FlightTimeMethod)
 	f.FlightTimeMethod = oldMethod
 	if req.FlightTimeMethod != nil {
@@ -94,10 +71,7 @@ func applyFlightTimeUpdate(f *models.Flight, req *generated.UpdateFlightJSONRequ
 	applyNullable(&f.HobbsStartTenths, req.HobbsStartTenths)
 	applyNullable(&f.HobbsEndTenths, req.HobbsEndTenths)
 	if f.IsSimulator {
-		if f.FlightTimeMethod != models.FlightTimeBlock || f.HobbsStartTenths != nil || f.HobbsEndTenths != nil || f.ManualTotalTime != nil {
-			return models.ErrHobbsMethod
-		}
-		return nil
+		return f.ValidateFlightTimeSource()
 	}
 	if f.ManualTotalTime != nil || req.ManualTotalTime.IsSpecified() || f.FlightTimeMethod == models.FlightTimeHobbs || f.FlightTimeMethod == models.FlightTimeManual || changedMethod {
 		minutes, err := selectedFlightMinutes(f)

@@ -488,3 +488,180 @@ func TestImportEdgeCases(t *testing.T) {
 
 // Ensure unused import is consumed
 var _ = time.Now
+
+// #303: ForeFlight aircraft get their class from Class and EngineType.
+func TestImportForeFlight_TurbineAircraftClasses(t *testing.T) {
+	c := NewE2EClient(t)
+	registerAndLogin(t, c, uniqueEmail("import-ff-turbine"), "SecurePass123!", "Sam Bush")
+
+	d := today()
+	ff := "ForeFlight Logbook Import,,,,,,,,,,,,,\n" +
+		",,,,,,,,,,,,,\n" +
+		"Aircraft Table,,,,,,,,,,,,,\n" +
+		"AircraftID,EquipmentType,TypeCode,Year,Make,Model,Category,Class,GearType,EngineType,Complex,TAA,HighPerformance,Pressurized\n" +
+		"C-GTWO,aircraft,DHC6,,de Havilland,DHC-6-300,airplane,airplane_multi_engine_sea,floats,Turboprop,FALSE,FALSE,TRUE,FALSE\n" +
+		"N350KA,aircraft,BE35,,Beechcraft,King Air 350,airplane,airplane_multi_engine_land,retractable_tricycle,Turboprop,TRUE,FALSE,TRUE,TRUE\n" +
+		"N650CJ,aircraft,C56X,,Cessna,Citation Excel,airplane,airplane_multi_engine_land,retractable_tricycle,Turbofan,TRUE,FALSE,TRUE,TRUE\n" +
+		"N172SP,aircraft,C172,,Cessna,172SP,airplane,airplane_single_engine_land,fixed_tricycle,Piston,FALSE,FALSE,FALSE,FALSE\n" +
+		",,,,,,,,,,,,,\n" +
+		"Flights Table,,,,,,,,,,,,,\n" +
+		"Date,AircraftID,From,To,TimeOut,TimeIn,TotalTime,PIC,SIC,DayTakeoffs,DayLandingsFullStop,NightTakeoffs,NightLandingsFullStop,AllLandings,PilotComments\n" +
+		d + ",C-GTWO,CYVR,CYYJ,08:00,09:00,1.0,1.0,0.0,1,1,0,0,1,Floats\n" +
+		d + ",N350KA,KBFI,KPDX,10:00,11:00,1.0,1.0,0.0,1,1,0,0,1,Twin turboprop\n" +
+		d + ",N650CJ,KPDX,KSFO,12:00,13:30,1.5,1.5,0.0,1,1,0,0,1,Jet\n" +
+		d + ",N172SP,KSFO,KOAK,15:00,15:30,0.5,0.5,0.0,1,1,0,0,1,Piston\n"
+	flights := importWithSuggestedMappings(t, c, "foreflight.csv", ff)
+	if len(flights) != 4 {
+		t.Fatalf("imported %d flights, want 4", len(flights))
+	}
+
+	fleet := c.GET("/aircraft")
+	requireStatus(t, fleet, http.StatusOK)
+	var page map[string]interface{}
+	fleet.MustJSON(t, &page)
+	data, _ := page["data"].([]interface{})
+	classes := map[string]string{}
+	for _, item := range data {
+		a, _ := item.(map[string]interface{})
+		reg, _ := a["registration"].(string)
+		class, _ := a["aircraftClass"].(string)
+		classes[reg] = class
+	}
+	want := map[string]string{
+		"C-GTWO": "MET_SEA",
+		"N350KA": "MET_LAND",
+		"N650CJ": "MEJ_LAND",
+		"N172SP": "SEP_LAND",
+	}
+	for reg, w := range want {
+		if classes[reg] != w {
+			t.Errorf("%s aircraftClass = %q, want %q (fleet: %v)", reg, classes[reg], w, classes)
+		}
+	}
+}
+
+// C1/H1: a decimal-hour FAA logbook imports whole-number totals as hours
+// (issue #297), and an explicit durationFormat overrides the inference.
+func TestImportCSV_DecimalHours(t *testing.T) {
+	c := NewE2EClient(t)
+	registerAndLogin(t, c, uniqueEmail("import-decimal"), "SecurePass123!", "Tom Decimal")
+
+	csv := "Date,Tail,From,To,Total,XC\n" +
+		fmt.Sprintf("%s,N734TB,KFDK,KHGR,1.3,1.3\n", pastDate(3)) +
+		fmt.Sprintf("%s,N734TB,KFDK,KMRB,2,2\n", pastDate(2)) +
+		fmt.Sprintf("%s,N734TB,KFDK,KFDK,0.8,\n", pastDate(1))
+
+	mappings := func(totalFormat string) []map[string]interface{} {
+		total := map[string]interface{}{"sourceColumn": "Total", "targetField": "totalTime"}
+		if totalFormat != "" {
+			total["durationFormat"] = totalFormat
+		}
+		return []map[string]interface{}{
+			{"sourceColumn": "Date", "targetField": "date"},
+			{"sourceColumn": "Tail", "targetField": "aircraftReg"},
+			{"sourceColumn": "From", "targetField": "departureIcao"},
+			{"sourceColumn": "To", "targetField": "arrivalIcao"},
+			total,
+			{"sourceColumn": "XC", "targetField": "crossCountryTime"},
+		}
+	}
+
+	previewTotals := func(t *testing.T, token, totalFormat string) (map[int]int, map[int]string) {
+		t.Helper()
+		pr := c.POST("/imports/preview", map[string]interface{}{"uploadToken": token, "mappings": mappings(totalFormat)})
+		requireStatus(t, pr, http.StatusOK)
+		var p struct {
+			Flights []struct {
+				RowIndex int `json:"rowIndex"`
+				Flight   struct {
+					TotalTime *int `json:"totalTime"`
+				} `json:"flight"`
+				Errors []struct {
+					Field string `json:"field"`
+				} `json:"errors"`
+			} `json:"flights"`
+		}
+		pr.MustJSON(t, &p)
+		totals := make(map[int]int)
+		errFields := make(map[int]string)
+		for _, f := range p.Flights {
+			if f.Flight.TotalTime != nil {
+				totals[f.RowIndex] = *f.Flight.TotalTime
+			}
+			for _, e := range f.Errors {
+				errFields[f.RowIndex] = e.Field
+			}
+		}
+		return totals, errFields
+	}
+
+	up := uploadCSV(t, c, "faa-logbook.csv", csv)
+	requireStatus(t, up, http.StatusOK)
+	var u struct {
+		UploadToken       string `json:"uploadToken"`
+		SuggestedMappings []struct {
+			SourceColumn   string  `json:"sourceColumn"`
+			TargetField    string  `json:"targetField"`
+			DurationFormat *string `json:"durationFormat"`
+		} `json:"suggestedMappings"`
+	}
+	up.MustJSON(t, &u)
+	suggestedTotal := false
+	for _, m := range u.SuggestedMappings {
+		if m.SourceColumn == "Total" && m.TargetField == "totalTime" {
+			suggestedTotal = true
+			if m.DurationFormat == nil || *m.DurationFormat != "decimal" {
+				t.Errorf("suggested Total durationFormat = %v, want decimal", m.DurationFormat)
+			}
+		}
+	}
+	if !suggestedTotal {
+		t.Errorf("no totalTime suggestion for Total: %s", string(up.Body))
+	}
+
+	t.Run("explicit minutes keeps a whole number as minutes and rejects a fraction", func(t *testing.T) {
+		got, errFields := previewTotals(t, u.UploadToken, "minutes")
+		if got[2] != 2 {
+			t.Errorf("row 2 totalTime = %d, want 2", got[2])
+		}
+		for _, row := range []int{1, 3} {
+			if errFields[row] != "totalTime" {
+				t.Errorf("row %d error field = %q, want totalTime", row, errFields[row])
+			}
+		}
+	})
+
+	t.Run("auto reads a decimal-hour column as hours", func(t *testing.T) {
+		got, errFields := previewTotals(t, u.UploadToken, "")
+		if len(errFields) != 0 {
+			t.Fatalf("preview errors = %v", errFields)
+		}
+		want := map[int]int{1: 78, 2: 120, 3: 48}
+		for row, mins := range want {
+			if got[row] != mins {
+				t.Errorf("row %d totalTime = %d, want %d", row, got[row], mins)
+			}
+		}
+	})
+
+	t.Run("confirmed flights sum to the logbook total", func(t *testing.T) {
+		requireStatus(t, c.POST("/imports/preview", map[string]interface{}{
+			"uploadToken": u.UploadToken, "mappings": mappings("decimal"),
+		}), http.StatusOK)
+		requireStatus(t, c.POST("/imports/confirm", map[string]interface{}{"uploadToken": u.UploadToken}), http.StatusCreated)
+		list := c.GET("/flights")
+		requireStatus(t, list, http.StatusOK)
+		var lr struct {
+			Data []map[string]interface{} `json:"data"`
+		}
+		list.MustJSON(t, &lr)
+		sum := 0
+		for _, f := range lr.Data {
+			sum += gi(f, "totalTime")
+			if gi(f, "totalTime") == 120 {
+				assertInt(t, "crossCountryTime", gi(f, "crossCountryTime"), 120)
+			}
+		}
+		assertInt(t, "sum totalTime", sum, 246)
+	})
+}

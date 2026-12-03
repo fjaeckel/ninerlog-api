@@ -29,7 +29,7 @@ func validateCreateShape(req *generated.FlightCreate) error {
 	}
 	flightFieldsPresent := req.DepartureIcao != nil || req.ArrivalIcao != nil ||
 		req.OffBlockTime != nil || req.OnBlockTime != nil ||
-		req.AircraftReg != nil || req.Landings != nil || req.ManualTotalTime != nil || req.HobbsStartTenths != nil || req.HobbsEndTenths != nil || (req.FlightTimeMethod != nil && string(*req.FlightTimeMethod) != models.FlightTimeBlock)
+		req.AircraftReg != nil || req.Landings != nil || req.OverridePicTime != nil || req.OverrideDualTime != nil || req.ManualTotalTime != nil || req.HobbsStartTenths != nil || req.HobbsEndTenths != nil || (req.FlightTimeMethod != nil && string(*req.FlightTimeMethod) != models.FlightTimeBlock)
 
 	if isSimulatorCreate(req) {
 		if flightFieldsPresent {

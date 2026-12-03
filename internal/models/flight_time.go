@@ -51,7 +51,10 @@ func (f *Flight) ValidateFlightTimeSource() error {
 		return ErrFlightTimeMethod
 	}
 	if f.IsSimulator {
-		if method != FlightTimeBlock || f.HobbsStartTenths != nil || f.HobbsEndTenths != nil || f.ManualTotalTime != nil {
+		if method == FlightTimeManual || f.ManualTotalTime != nil {
+			return ErrManualMethod
+		}
+		if method != FlightTimeBlock || f.HobbsStartTenths != nil || f.HobbsEndTenths != nil {
 			return ErrHobbsMethod
 		}
 		return nil

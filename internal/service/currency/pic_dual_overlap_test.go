@@ -3,7 +3,7 @@ package currency
 import "testing"
 
 func TestPICOrDualDoesNotDoubleCountOverlappingCredits(t *testing.T) {
-	p := &Progress{PICMinutes: 66, InstructorMinutes: 90, OverlappingPICDualMinutes: 66}
+	p := &Progress{PICMinutes: 66, InstructorMinutes: 90, PICDualOverlapMinutes: 66}
 	if got := metricVal(p, mPICOrDualMinutes); got != 90 {
 		t.Fatalf("credit=%d, want 90", got)
 	}
