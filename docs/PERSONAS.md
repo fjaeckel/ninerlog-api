@@ -252,6 +252,8 @@ performance/tailwheel aircraft flags, SEP crediting.
   sailplane reports, no trike class in pickers without opening "More classes".
 - A2: His flight form, table columns, dashboard and PDF are unchanged by the adaptive work
   (screenshot diff shows no regression).
+- A3: An older client that sends block timestamps without a time-source field still logs a
+  Block flight. Echoing calculated PIC or dual received values does not turn them into overrides.
 
 ### G2 — Anna, PPL(A) weekend pilot converting to gliders (guard)
 
@@ -262,6 +264,8 @@ performance/tailwheel aircraft flags, SEP crediting.
 - N1: Her first dual glider flight turns on the glider toolkit with a one-time, dismissible
   explanation — without hiding any aeroplane feature.
 - N2: Her aeroplane recency is not polluted by towed glider launches.
+- N3: Changing the default for new flights does not change the source or recorded minutes
+  of her existing aeroplane or glider entries.
 
 ### G3 — Ruth, new account, no data (guard)
 
@@ -272,6 +276,8 @@ performance/tailwheel aircraft flags, SEP crediting.
 - R1: The onboarding asks "What do you fly, and what are you training for?" and sets intents
   from the answer.
 - R2: If she skips it, she sees the full app (fail-open), never an empty shell.
+- R3: If she skips time-source setup, new flights default to Block. She can still choose
+  Hobbs or Entered for an individual flight.
 
 ### C1 — Tom, FAA private pilot with an instrument rating
 
@@ -312,6 +318,11 @@ multi-crew, German radio licences.
 - T8: His flight review with a CFI on board logs as both PIC and dual received (§61.51(e)),
   counted once in total time, from an "I was PIC" toggle that EASA-only pilots never see; a
   migrated logbook with such flights restores without errors.
+- T9: A club or training flight with Hobbs readings of 1523.4 and 1524.7 records 78 minutes.
+  Changing the source does not discard the readings. If the saved source is Block or Hobbs,
+  clearing an entered total restores calculation from that source.
+- T10: On a flight where he can log both PIC and dual received, he can enter the two credits
+  independently. Explicit zero stays zero; clearing a credit override restores automatic calculation.
 
 ### C2 — Claudia, PPL(A) aircraft owner with SEP, MEP and IR
 
@@ -381,6 +392,8 @@ FI(A) validity and what FCL.940.FI still needs; instruction given per student.
   received.
 - I5: A PPL(A) or LAPL(A) student's training progress (FCL.210.A / FCL.110.A) is tracked like
   the SPL's.
+- I6: For a lesson recorded by its elapsed duration, Ines can select Entered and log the
+  exact minutes without inventing block timestamps.
 
 ### C4 — Heinz, 40 years of flying, migrating in
 
@@ -413,6 +426,9 @@ duplicates flagged; lifetime totals that reconcile with the snapshot plus import
 - H4: With 10,000 flights, the flights list, search, dashboard and currency page each answer in
   under a second.
 - H5: Inactive aircraft from the import stay attached to their flights and fold out of pickers.
+- H6: If an older CSV supplies a total that differs from valid block clocks, the calculated
+  block total wins by default. Heinz can opt into reviewing conflicts or keeping the supplied
+  total. A standard export and reimport preserve explicitly entered totals.
 
 ---
 
