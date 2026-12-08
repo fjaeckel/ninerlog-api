@@ -850,6 +850,8 @@ func mapRowToFlight(row map[string]string, mappings map[string]generated.ImportC
 type importRowExtras struct {
 	// landingsDay and landingsNight are the file's own split; nil when the
 	// row has no value in a mapped split column.
+	picOverride   *bool
+	dualOverride  *bool
 	landingsDay   *int
 	landingsNight *int
 	// selfSIC is set when the row lists the logbook owner with the SIC role.
@@ -930,6 +932,44 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 			captureDateFromTimestamp(val, &timestampDate)
 			s := normalizeTime(val)
 			flight.ArrivalTime = &s
+		case "flightTimeMethod":
+			method := generated.FlightTimeMethod(strings.ToLower(strings.TrimSpace(val)))
+			if method != generated.FlightTimeMethodBlock && method != generated.FlightTimeMethodHobbs && method != generated.FlightTimeMethodManual {
+				errs = append(errs, fieldError{"flightTimeMethod", models.ErrFlightTimeMethod.Error()})
+			}
+			flight.FlightTimeMethod = &method
+		case "hobbsStart", "hobbsEnd":
+			if reading, err := models.ParseHobbsReading(val); err != nil {
+				errs = append(errs, fieldError{string(mapping.TargetField), err.Error()})
+			} else if string(mapping.TargetField) == "hobbsStart" {
+				flight.HobbsStartTenths = &reading
+			} else {
+				flight.HobbsEndTenths = &reading
+			}
+		case "manualTotalTime", "picTime", "dualTime":
+			if mins, err := importDuration(val, mapping); err != nil {
+				errs = append(errs, fieldError{string(mapping.TargetField), "Invalid duration"})
+			} else {
+				switch string(mapping.TargetField) {
+				case "manualTotalTime":
+					flight.ManualTotalTime = &mins
+				case "picTime":
+					flight.PicTime = &mins
+				case "dualTime":
+					flight.DualTime = &mins
+					dualReceivedVal = float64(mins)
+				}
+			}
+		case "picTimeOverride", "dualTimeOverride":
+			flag, err := strconv.ParseBool(val)
+			if err != nil {
+				errs = append(errs, fieldError{string(mapping.TargetField), "Invalid override flag"})
+			} else if string(mapping.TargetField) == "picTimeOverride" {
+				extras.picOverride = &flag
+			} else {
+				extras.dualOverride = &flag
+			}
+
 		case "totalTime":
 			if mins, err := importDuration(val, mapping); err == nil {
 				flight.TotalTime = &mins
@@ -1250,6 +1290,58 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 		}
 	}
 
+	if flight.FlightTimeMethod == nil {
+		method := generated.FlightTimeMethodBlock
+		if flight.HobbsStartTenths != nil || flight.HobbsEndTenths != nil {
+			method = generated.FlightTimeMethodHobbs
+		} else if flight.ManualTotalTime != nil || (flight.TotalTime != nil && (*flight.OffBlockTime == "" || *flight.OnBlockTime == "")) {
+			method = generated.FlightTimeMethodManual
+			if flight.ManualTotalTime == nil {
+				flight.ManualTotalTime = flight.TotalTime
+			}
+		}
+		flight.FlightTimeMethod = &method
+	}
+	policy := generated.Calculated
+	for _, mapping := range mappings {
+		if mapping.TargetField == "totalTime" && mapping.TotalTimePolicy != nil {
+			policy = *mapping.TotalTimePolicy
+		}
+	}
+	if !policy.Valid() {
+		errs = append(errs, fieldError{"totalTime", "Invalid total-time conflict policy"})
+	}
+	if *flight.FlightTimeMethod == generated.FlightTimeMethodManual && flight.ManualTotalTime == nil {
+		flight.ManualTotalTime = flight.TotalTime
+	}
+	source := models.Flight{
+		FlightTimeMethod: string(*flight.FlightTimeMethod),
+		OffBlockTime:     flight.OffBlockTime, OnBlockTime: flight.OnBlockTime,
+		HobbsStartTenths: flight.HobbsStartTenths, HobbsEndTenths: flight.HobbsEndTenths,
+		ManualTotalTime: flight.ManualTotalTime,
+	}
+	if minutes, err := flightcalc.ResolveFlightMinutes(&source); err != nil {
+		switch {
+		case errors.Is(err, models.ErrManualTime):
+			errs = append(errs, fieldError{"manualTotalTime", err.Error()})
+		case errors.Is(err, models.ErrHobbsReadings), errors.Is(err, models.ErrHobbsOrder):
+			errs = append(errs, fieldError{"hobbsEnd", err.Error()})
+		}
+	} else if source.ManualTotalTime != nil || flight.TotalTime == nil || *flight.TotalTime == minutes || policy == generated.Calculated {
+		flight.TotalTime = &minutes
+	} else if policy == generated.Recorded {
+		flight.ManualTotalTime = flight.TotalTime
+	} else {
+		errs = append(errs, fieldError{"totalTime", fmt.Sprintf("Recorded total %d min differs from calculated %d min; choose which total to use", *flight.TotalTime, minutes)})
+	}
+
+	if extras.picOverride != nil && !*extras.picOverride {
+		flight.PicTime = nil
+	}
+	if extras.dualOverride != nil && !*extras.dualOverride {
+		flight.DualTime = nil
+	}
+
 	// ForeFlight: pre-derive IFR time from actual + simulated instrument when
 	// not explicitly set (flightrules.EffectiveIFRTime), capped at the
 	// effective total time.
@@ -1261,15 +1353,7 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 		if flight.SimulatedInstrumentTime != nil {
 			ifrTotal += *flight.SimulatedInstrumentTime
 		}
-		totalCap := 0
-		if *flight.OffBlockTime != "" && *flight.OnBlockTime != "" {
-			if m, err := calculateBlockTime(*flight.OffBlockTime, *flight.OnBlockTime); err == nil {
-				totalCap = m
-			}
-		}
-		if totalCap == 0 && flight.TotalTime != nil {
-			totalCap = *flight.TotalTime
-		}
+		totalCap := getIntOrDefault(flight.TotalTime, 0)
 		if totalCap > 0 && ifrTotal > totalCap {
 			ifrTotal = totalCap
 		}
@@ -1286,6 +1370,14 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 		flight.IsSimulator = &isSim
 	}
 
+	if isSimulatorCreate(&flight) {
+		switch {
+		case *flight.FlightTimeMethod == generated.FlightTimeMethodManual || flight.ManualTotalTime != nil:
+			errs = append(errs, fieldError{"manualTotalTime", models.ErrManualMethod.Error()})
+		case *flight.FlightTimeMethod != generated.FlightTimeMethodBlock || flight.HobbsStartTenths != nil || flight.HobbsEndTenths != nil:
+			errs = append(errs, fieldError{"flightTimeMethod", models.ErrHobbsMethod.Error()})
+		}
+	}
 	return flight, extras, errs
 }
 
@@ -1306,12 +1398,11 @@ func buildImportedFlight(userID uuid.UUID, flight generated.FlightCreate, extras
 	offBlock := safeStr(flight.OffBlockTime)
 	onBlock := safeStr(flight.OnBlockTime)
 
-	totalTime := 0
-	if offBlock != "" && onBlock != "" {
-		totalTime, _ = calculateBlockTime(offBlock, onBlock)
-	} else if flight.TotalTime != nil {
-		totalTime = *flight.TotalTime
+	method := models.FlightTimeBlock
+	if flight.FlightTimeMethod != nil {
+		method = string(*flight.FlightTimeMethod)
 	}
+	totalTime := getIntOrDefault(flight.TotalTime, 0)
 
 	flightDate, _ := time.Parse("2006-01-02", flight.Date.String())
 
@@ -1328,6 +1419,14 @@ func buildImportedFlight(userID uuid.UUID, flight generated.FlightCreate, extras
 		DepartureICAO:           &departureIcao,
 		ArrivalICAO:             &arrivalIcao,
 		TotalTime:               totalTime,
+		FlightTimeMethod:        method,
+		ManualTotalTime:         flight.ManualTotalTime,
+		PICTime:                 getIntOrDefault(flight.PicTime, 0),
+		DualTime:                getIntOrDefault(flight.DualTime, 0),
+		PICTimeOverride:         flight.PicTime != nil,
+		DualTimeOverride:        flight.DualTime != nil,
+		HobbsStartTenths:        flight.HobbsStartTenths,
+		HobbsEndTenths:          flight.HobbsEndTenths,
 		IFRTime:                 getIntOrDefault(flight.IfrTime, 0),
 		AllLandings:             getIntOrDefault(flight.Landings, 0),
 		ActualInstrumentTime:    getIntOrDefault(flight.ActualInstrumentTime, 0),
@@ -1973,7 +2072,7 @@ func parseFlexibleDate(val, hint string) (time.Time, error) {
 			return t, nil
 		}
 	}
-	for _, layout := range dateLayouts {
+	for _, layout := range append(dateLayouts, "1/2/06") {
 		if layout == hint {
 			continue
 		}
