@@ -1275,6 +1275,21 @@ var genericExtraColumns = map[string]Field{
 	"flightreview":  FieldIsFlightReview,
 	"flight review": FieldIsFlightReview,
 	"ipc":           FieldIsIpc,
+
+	"aircraft class":               FieldAircraftClass,
+	"aircraftclass":                FieldAircraftClass,
+	"aircraft is complex":          FieldAircraftIsComplex,
+	"aircraft complex":             FieldAircraftIsComplex,
+	"complex aircraft":             FieldAircraftIsComplex,
+	"aircraft is high performance": FieldAircraftIsHighPerformance,
+	"aircraft high performance":    FieldAircraftIsHighPerformance,
+	"high performance":             FieldAircraftIsHighPerformance,
+	"aircraft is multi pilot":      FieldAircraftIsMultiPilot,
+	"aircraft multi pilot":         FieldAircraftIsMultiPilot,
+	"multi-pilot aircraft":         FieldAircraftIsMultiPilot,
+	"aircraft is tailwheel":        FieldAircraftIsTailwheel,
+	"aircraft tailwheel":           FieldAircraftIsTailwheel,
+	"tailwheel aircraft":           FieldAircraftIsTailwheel,
 }
 
 // Templates referenced only through the registry.

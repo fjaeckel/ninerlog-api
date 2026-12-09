@@ -453,6 +453,7 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 	auxColumns := sessionAuxColumns(session)
 	resolveDurationFormats(mappingLookup, auxColumns, session.rows)
 	multiPilotRegs := collectMultiPilotRegistrations(session.rows, mappingLookup, auxColumns, isSelected)
+	aircraftAttrs := collectAircraftAttributesFromRows(session.rows, mappingLookup, isSelected)
 
 	aircraftCreated := 0
 
@@ -493,6 +494,7 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 				AircraftClass: aircraftClass,
 				IsMultiPilot:  multiPilotRegs[reg],
 			}
+			aircraftAttrs[reg].applyTo(newAircraft)
 			if err := h.aircraftService.CreateAircraft(c.Request.Context(), newAircraft); err == nil {
 				aircraftCreated++
 			}
@@ -538,6 +540,7 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 			IsActive:     true,
 			IsMultiPilot: multiPilotRegs[reg],
 		}
+		aircraftAttrs[reg].applyTo(newAircraft)
 		if err := h.aircraftService.CreateAircraft(c.Request.Context(), newAircraft); err != nil {
 			// Fleet-entry failures are non-fatal; the flights still import.
 			continue

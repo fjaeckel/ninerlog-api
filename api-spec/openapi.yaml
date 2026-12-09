@@ -10325,6 +10325,11 @@ components:
         - person4
         - person5
         - person6
+        - aircraftClass
+        - aircraftIsComplex
+        - aircraftIsHighPerformance
+        - aircraftIsMultiPilot
+        - aircraftIsTailwheel
         - ignore
       description: |
         Target flight log field for column mapping.
@@ -10347,6 +10352,16 @@ components:
         - `person3`–`person6` default to **Passenger**.
         Contacts are auto-created for each unique person name.
         Use `ignore` to skip a column during import.
+
+        Aircraft fields (`aircraftClass`, `aircraftIsComplex`,
+        `aircraftIsHighPerformance`, `aircraftIsMultiPilot`, `aircraftIsTailwheel`)
+        describe the row's aircraft, not the flight. They are applied when the
+        import creates the fleet entry for a registration that is not in the fleet
+        yet; an aircraft already in the fleet is left unchanged. A flag is set when
+        any selected row of that registration marks it true, read like the other
+        yes/no columns (or against the mapping's `trueValue`). The first non-empty
+        class wins and is stored upper-cased; a value other than the well-known
+        classes is kept as a custom class, such as `B737`.
 
     ImportTemplate:
       type: object

@@ -58,6 +58,12 @@ const (
 	FieldPerson4 Field = "person4"
 	FieldPerson5 Field = "person5"
 	FieldPerson6 Field = "person6"
+
+	FieldAircraftClass             Field = "aircraftClass"
+	FieldAircraftIsComplex         Field = "aircraftIsComplex"
+	FieldAircraftIsHighPerformance Field = "aircraftIsHighPerformance"
+	FieldAircraftIsMultiPilot      Field = "aircraftIsMultiPilot"
+	FieldAircraftIsTailwheel       Field = "aircraftIsTailwheel"
 )
 
 // Mapping is one suggested source-column → target-field pair.
