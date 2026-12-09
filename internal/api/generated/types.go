@@ -1484,63 +1484,48 @@ func (e ImportColumnMappingDurationFormat) Valid() bool {
 
 // Defines values for ImportField.
 const (
-	ImportFieldActualInstrumentTime      ImportField = "actualInstrumentTime"
-	ImportFieldAircraftClass             ImportField = "aircraftClass"
-	ImportFieldAircraftIsComplex         ImportField = "aircraftIsComplex"
-	ImportFieldAircraftIsHighPerformance ImportField = "aircraftIsHighPerformance"
-	ImportFieldAircraftIsMultiPilot      ImportField = "aircraftIsMultiPilot"
-	ImportFieldAircraftIsTailwheel       ImportField = "aircraftIsTailwheel"
-	ImportFieldAircraftReg               ImportField = "aircraftReg"
-	ImportFieldAircraftType              ImportField = "aircraftType"
-	ImportFieldApproachesCount           ImportField = "approachesCount"
-	ImportFieldArrivalIcao               ImportField = "arrivalIcao"
-	ImportFieldArrivalTime               ImportField = "arrivalTime"
-	ImportFieldCrossCountryTime          ImportField = "crossCountryTime"
-	ImportFieldDate                      ImportField = "date"
-	ImportFieldDepartureIcao             ImportField = "departureIcao"
-	ImportFieldDepartureTime             ImportField = "departureTime"
-	ImportFieldDualGivenTime             ImportField = "dualGivenTime"
-	ImportFieldHolds                     ImportField = "holds"
-	ImportFieldIfrTime                   ImportField = "ifrTime"
-	ImportFieldIgnore                    ImportField = "ignore"
-	ImportFieldInstructorComments        ImportField = "instructorComments"
-	ImportFieldInstructorName            ImportField = "instructorName"
-	ImportFieldIsDual                    ImportField = "isDual"
-	ImportFieldIsFlightReview            ImportField = "isFlightReview"
-	ImportFieldIsIpc                     ImportField = "isIpc"
-	ImportFieldIsPic                     ImportField = "isPic"
-	ImportFieldLandingsDay               ImportField = "landingsDay"
-	ImportFieldLandingsNight             ImportField = "landingsNight"
-	ImportFieldLandingsTotal             ImportField = "landingsTotal"
-	ImportFieldNightTime                 ImportField = "nightTime"
-	ImportFieldOffBlockTime              ImportField = "offBlockTime"
-	ImportFieldOnBlockTime               ImportField = "onBlockTime"
-	ImportFieldPerson1                   ImportField = "person1"
-	ImportFieldPerson2                   ImportField = "person2"
-	ImportFieldPerson3                   ImportField = "person3"
-	ImportFieldPerson4                   ImportField = "person4"
-	ImportFieldPerson5                   ImportField = "person5"
-	ImportFieldPerson6                   ImportField = "person6"
-	ImportFieldRemarks                   ImportField = "remarks"
-	ImportFieldRoute                     ImportField = "route"
-	ImportFieldSimulatedInstrumentTime   ImportField = "simulatedInstrumentTime"
-	ImportFieldTotalTime                 ImportField = "totalTime"
+	ImportFieldActualInstrumentTime    ImportField = "actualInstrumentTime"
+	ImportFieldAircraftReg             ImportField = "aircraftReg"
+	ImportFieldAircraftType            ImportField = "aircraftType"
+	ImportFieldApproachesCount         ImportField = "approachesCount"
+	ImportFieldArrivalIcao             ImportField = "arrivalIcao"
+	ImportFieldArrivalTime             ImportField = "arrivalTime"
+	ImportFieldCrossCountryTime        ImportField = "crossCountryTime"
+	ImportFieldDate                    ImportField = "date"
+	ImportFieldDepartureIcao           ImportField = "departureIcao"
+	ImportFieldDepartureTime           ImportField = "departureTime"
+	ImportFieldDualGivenTime           ImportField = "dualGivenTime"
+	ImportFieldHolds                   ImportField = "holds"
+	ImportFieldIfrTime                 ImportField = "ifrTime"
+	ImportFieldIgnore                  ImportField = "ignore"
+	ImportFieldInstructorComments      ImportField = "instructorComments"
+	ImportFieldInstructorName          ImportField = "instructorName"
+	ImportFieldIsDual                  ImportField = "isDual"
+	ImportFieldIsFlightReview          ImportField = "isFlightReview"
+	ImportFieldIsIpc                   ImportField = "isIpc"
+	ImportFieldIsPic                   ImportField = "isPic"
+	ImportFieldLandingsDay             ImportField = "landingsDay"
+	ImportFieldLandingsNight           ImportField = "landingsNight"
+	ImportFieldLandingsTotal           ImportField = "landingsTotal"
+	ImportFieldNightTime               ImportField = "nightTime"
+	ImportFieldOffBlockTime            ImportField = "offBlockTime"
+	ImportFieldOnBlockTime             ImportField = "onBlockTime"
+	ImportFieldPerson1                 ImportField = "person1"
+	ImportFieldPerson2                 ImportField = "person2"
+	ImportFieldPerson3                 ImportField = "person3"
+	ImportFieldPerson4                 ImportField = "person4"
+	ImportFieldPerson5                 ImportField = "person5"
+	ImportFieldPerson6                 ImportField = "person6"
+	ImportFieldRemarks                 ImportField = "remarks"
+	ImportFieldRoute                   ImportField = "route"
+	ImportFieldSimulatedInstrumentTime ImportField = "simulatedInstrumentTime"
+	ImportFieldTotalTime               ImportField = "totalTime"
 )
 
 // Valid indicates whether the value is a known member of the ImportField enum.
 func (e ImportField) Valid() bool {
 	switch e {
 	case ImportFieldActualInstrumentTime:
-		return true
-	case ImportFieldAircraftClass:
-		return true
-	case ImportFieldAircraftIsComplex:
-		return true
-	case ImportFieldAircraftIsHighPerformance:
-		return true
-	case ImportFieldAircraftIsMultiPilot:
-		return true
-	case ImportFieldAircraftIsTailwheel:
 		return true
 	case ImportFieldAircraftReg:
 		return true
@@ -6920,16 +6905,6 @@ type ImportColumnMapping struct {
 	// - `person3`–`person6` default to **Passenger**.
 	// Contacts are auto-created for each unique person name.
 	// Use `ignore` to skip a column during import.
-	//
-	// Aircraft fields (`aircraftClass`, `aircraftIsComplex`,
-	// `aircraftIsHighPerformance`, `aircraftIsMultiPilot`, `aircraftIsTailwheel`)
-	// describe the row's aircraft, not the flight. They are applied when the
-	// import creates the fleet entry for a registration that is not in the fleet
-	// yet; an aircraft already in the fleet is left unchanged. A flag is set when
-	// any selected row of that registration marks it true, read like the other
-	// yes/no columns (or against the mapping's `trueValue`). The first non-empty
-	// class wins and is stored upper-cased; a value other than the well-known
-	// classes is kept as a custom class, such as `B737`.
 	TargetField ImportField `json:"targetField"`
 
 	// TimeFormat Time parsing format. Only relevant for time fields.
@@ -7003,16 +6978,6 @@ type ImportConfirmRequest struct {
 //
 // Contacts are auto-created for each unique person name.
 // Use `ignore` to skip a column during import.
-//
-// Aircraft fields (`aircraftClass`, `aircraftIsComplex`,
-// `aircraftIsHighPerformance`, `aircraftIsMultiPilot`, `aircraftIsTailwheel`)
-// describe the row's aircraft, not the flight. They are applied when the
-// import creates the fleet entry for a registration that is not in the fleet
-// yet; an aircraft already in the fleet is left unchanged. A flag is set when
-// any selected row of that registration marks it true, read like the other
-// yes/no columns (or against the mapping's `trueValue`). The first non-empty
-// class wins and is stored upper-cased; a value other than the well-known
-// classes is kept as a custom class, such as `B737`.
 type ImportField string
 
 // ImportFormat The import template that matched the uploaded file, detected from its
