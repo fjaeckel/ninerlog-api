@@ -8,6 +8,9 @@ import (
 // ErrFieldTooLong is returned when a text field exceeds its maximum allowed length.
 var ErrFieldTooLong = errors.New("field exceeds maximum length")
 
+// MaxAircraftClassLength is the longest aircraftClass an aircraft accepts, in bytes.
+const MaxAircraftClassLength = 30
+
 // ValidateStringLength checks that a string field does not exceed the given max length.
 func ValidateStringLength(fieldName, value string, maxLen int) error {
 	if len(value) > maxLen {
@@ -66,7 +69,7 @@ func ValidateAircraftTextFields(a *Aircraft) error {
 		ValidateStringLength("make", a.Make, 50),
 		ValidateStringLength("model", a.Model, 50),
 		ValidateOptionalStringLength("notes", a.Notes, 1000),
-		ValidateOptionalStringLength("aircraftClass", a.AircraftClass, 30),
+		ValidateOptionalStringLength("aircraftClass", a.AircraftClass, MaxAircraftClassLength),
 		ValidateOptionalStringLength("defaultDepartureIcao", a.DefaultDepartureICAO, 100),
 		ValidateOptionalStringLength("defaultArrivalIcao", a.DefaultArrivalICAO, 100),
 	}

@@ -665,3 +665,90 @@ func TestImportCSV_DecimalHours(t *testing.T) {
 		assertInt(t, "sum totalTime", sum, 246)
 	})
 }
+
+// Aircraft attribute columns set class and flags on the aircraft the import
+// creates and leave an aircraft already in the fleet unchanged.
+func TestImportCSV_AircraftAttributeColumns(t *testing.T) {
+	c := NewE2EClient(t)
+	registerAndLogin(t, c, uniqueEmail("import-fleet-attrs"), "SecurePass123!", "FleetAttrs")
+
+	requireStatus(t, c.POST("/aircraft", map[string]interface{}{
+		"registration": "F-HKEP", "type": "A320", "make": "Airbus", "model": "A320",
+		"aircraftClass": "A320",
+	}), http.StatusCreated)
+
+	d1, d2, d3 := pastDate(3), pastDate(2), pastDate(1)
+	csv := "Date;Reg;Type;From;To;OffBlock;OnBlock;Class;Complex;HP;MultiPilot\n" +
+		fmt.Sprintf("%s;F-HBXA;B737;LFPG;EGLL;08:00;09:30;b737;yes;yes;yes\n", d1) +
+		fmt.Sprintf("%s;F-HBXB;C172;LFPN;LFPN;10:00;11:00;;;;\n", d2) +
+		fmt.Sprintf("%s;F-HKEP;A320;EGLL;LFPG;12:00;13:20;B737;yes;yes;yes\n", d3)
+	mappings := []map[string]interface{}{
+		{"sourceColumn": "Date", "targetField": "date"},
+		{"sourceColumn": "Reg", "targetField": "aircraftReg"},
+		{"sourceColumn": "Type", "targetField": "aircraftType"},
+		{"sourceColumn": "From", "targetField": "departureIcao"},
+		{"sourceColumn": "To", "targetField": "arrivalIcao"},
+		{"sourceColumn": "OffBlock", "targetField": "offBlockTime"},
+		{"sourceColumn": "OnBlock", "targetField": "onBlockTime"},
+		{"sourceColumn": "Class", "targetField": "aircraftClass"},
+		{"sourceColumn": "Complex", "targetField": "aircraftIsComplex"},
+		{"sourceColumn": "HP", "targetField": "aircraftIsHighPerformance"},
+		{"sourceColumn": "MultiPilot", "targetField": "aircraftIsMultiPilot"},
+	}
+
+	resp := uploadCSV(t, c, "roster.csv", csv)
+	requireStatus(t, resp, http.StatusOK)
+	var upload map[string]interface{}
+	resp.MustJSON(t, &upload)
+	token := upload["uploadToken"].(string)
+
+	pr := c.POST("/imports/preview", map[string]interface{}{"uploadToken": token, "mappings": mappings})
+	requireStatus(t, pr, http.StatusOK)
+	var preview map[string]interface{}
+	pr.MustJSON(t, &preview)
+	if got, _ := preview["errorCount"].(float64); got != 0 {
+		t.Fatalf("preview errorCount = %v, want 0: %s", got, string(pr.Body))
+	}
+
+	cr := c.POST("/imports/confirm", map[string]interface{}{"uploadToken": token})
+	if cr.StatusCode != http.StatusOK && cr.StatusCode != http.StatusCreated {
+		t.Fatalf("Expected 200 or 201, got %d: %s", cr.StatusCode, string(cr.Body))
+	}
+	var result map[string]interface{}
+	cr.MustJSON(t, &result)
+	if got, _ := result["importedCount"].(float64); got != 3 {
+		t.Fatalf("importedCount = %v, want 3: %s", got, string(cr.Body))
+	}
+	if got, _ := result["aircraftCreated"].(float64); got != 2 {
+		t.Errorf("aircraftCreated = %v, want 2", result["aircraftCreated"])
+	}
+
+	ar := c.GET("/aircraft")
+	requireStatus(t, ar, http.StatusOK)
+	var r map[string]interface{}
+	ar.MustJSON(t, &r)
+	fleet := map[string]map[string]interface{}{}
+	for _, a := range r["data"].([]interface{}) {
+		m := a.(map[string]interface{})
+		fleet[m["registration"].(string)] = m
+	}
+
+	check := func(reg string, class interface{}, complex, hp, mp bool) {
+		t.Helper()
+		a, ok := fleet[reg]
+		if !ok {
+			t.Fatalf("%s missing from fleet: %s", reg, string(ar.Body))
+		}
+		if a["aircraftClass"] != class {
+			t.Errorf("%s aircraftClass = %v, want %v", reg, a["aircraftClass"], class)
+		}
+		for field, want := range map[string]bool{"isComplex": complex, "isHighPerformance": hp, "isMultiPilot": mp} {
+			if got, _ := a[field].(bool); got != want {
+				t.Errorf("%s %s = %v, want %v", reg, field, got, want)
+			}
+		}
+	}
+	check("F-HBXA", "B737", true, true, true)
+	check("F-HBXB", nil, false, false, false)
+	check("F-HKEP", "A320", false, false, false)
+}

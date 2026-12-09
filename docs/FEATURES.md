@@ -374,11 +374,27 @@ evaluator-registry engine in `internal/service/currency` (handlers in
   block time, and a ForeFlight `Self;SIC` crew entry declares the whole block as SIC
   time. Either declaration lets a sector flown under another pilot's command keep its
   time instead of becoming a passenger flight. An aircraft the import creates is marked
-  multi-pilot when one of its imported rows carries multi-pilot time; nothing else marks
-  it, so a file with no such column imports a third-party-PIC sector on an unknown type
-  as before. Aircraft facts for the auto-calculation are read after the import has
-  created its aircraft. A failure to save an imported flight's crew is reported as a row
-  error (`crewMembers`) and makes the import `partial`.
+  multi-pilot when one of its imported rows carries multi-pilot time or an
+  `aircraftIsMultiPilot` column marks it; nothing else marks it, so a file with neither
+  imports a third-party-PIC sector on an unknown type as before. Aircraft facts for the
+  auto-calculation are read after the import has created its aircraft. A failure to save
+  an imported flight's crew is reported as a row error (`crewMembers`) and makes the
+  import `partial`.
+
+  Five `ImportField` targets describe a row's aircraft rather than its flight:
+  `aircraftClass`, `aircraftIsComplex`, `aircraftIsHighPerformance`,
+  `aircraftIsMultiPilot` and `aircraftIsTailwheel`. They let a pilot who rarely flies the
+  same registration twice (airline crews) import a daily roster with each new aircraft's
+  class (a custom class such as `B737`) and flags already set. They are applied only to
+  a fleet entry the import creates; an aircraft already in the fleet keeps what it has.
+  Per registration, the first non-empty class of at most 30 characters wins and is stored
+  upper-cased (a longer value is ignored, so the aircraft is still created), and a flag is
+  set when any selected row marks it true (read as the `isIpc`-style yes/no columns, or
+  against the mapping's `trueValue`). On a ForeFlight file the Aircraft Table's class
+  wins over a mapped class column. The generic CSV template suggests them for headers
+  such as `Aircraft Class`, `Complex Aircraft`, `High Performance`,
+  `Multi-Pilot Aircraft` and `Tailwheel Aircraft`, and for the field names themselves;
+  a `Multi Pilot` column is still read as multi-pilot time.
 
   Each duration column carries a `durationFormat` that decides how a bare number is read:
   `decimal` (decimal hours, so `2` is 120 minutes and `1.3` is 78), `minutes` (whole

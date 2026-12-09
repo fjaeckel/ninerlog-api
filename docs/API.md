@@ -697,6 +697,12 @@ column as `decimal` when its cells are all bare numbers and at least one has a f
 `POST /imports/upload` suggests `decimal` for such columns, and the preview's flights carry
 the converted minutes.
 
+`ImportField` also has five aircraft targets — `aircraftClass`, `aircraftIsComplex`,
+`aircraftIsHighPerformance`, `aircraftIsMultiPilot`, `aircraftIsTailwheel`. They never
+change a flight; `POST /imports/confirm` applies them to each aircraft it creates for a
+registration not yet in the fleet (counted in `aircraftCreated`) and leaves existing
+aircraft unchanged.
+
 ### My data: `/users/me/data`
 
 One resource holds every operation on a pilot's own data. Tag `Users`, bearer auth.
