@@ -43,9 +43,9 @@ func isAircraftAttributeField(f generated.ImportField) bool {
 }
 
 // collectAircraftAttributesFromRows returns the aircraft attributes of the
-// selected rows keyed by canonical registration: the first non-empty class,
-// upper-cased, and each flag true when any row marks it true. Registrations
-// with no attribute set are omitted.
+// selected rows keyed by canonical registration: the first non-empty class no
+// longer than models.MaxAircraftClassLength, upper-cased, and each flag true
+// when any row marks it true. Registrations with no attribute set are omitted.
 //
 // isSelected receives 1-based row indices and may be nil to consider every row.
 func collectAircraftAttributesFromRows(rows []map[string]string, mappings map[string]generated.ImportColumnMapping, isSelected func(rowIdx int) bool) map[string]importedAircraftAttrs {
@@ -85,8 +85,7 @@ func collectAircraftAttributesFromRows(rows []map[string]string, mappings map[st
 			m := mappings[col]
 			switch m.TargetField {
 			case generated.ImportFieldAircraftClass:
-				if attrs.class == nil {
-					class := strings.ToUpper(val)
+				if class := strings.ToUpper(val); attrs.class == nil && len(class) <= models.MaxAircraftClassLength {
 					attrs.class = &class
 				}
 			case generated.ImportFieldAircraftIsComplex:

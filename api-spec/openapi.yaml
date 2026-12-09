@@ -10360,8 +10360,9 @@ components:
         yet; an aircraft already in the fleet is left unchanged. A flag is set when
         any selected row of that registration marks it true, read like the other
         yes/no columns (or against the mapping's `trueValue`). The first non-empty
-        class wins and is stored upper-cased; a value other than the well-known
-        classes is kept as a custom class, such as `B737`.
+        class of at most 30 characters wins and is stored upper-cased; a longer
+        value is ignored. A value other than the well-known classes is kept as a
+        custom class, such as `B737`.
 
     ImportTemplate:
       type: object
@@ -10479,7 +10480,7 @@ components:
           example: decimal
         trueValue:
           type: string
-          description: String value that maps to boolean `true` (e.g. "Yes", "X", "1"). Only relevant for isPic / isDual.
+          description: String value that maps to boolean `true` (e.g. "Yes", "X", "1"), compared case-insensitively. Read for `isPic` and the aircraft flags `aircraftIsComplex`, `aircraftIsHighPerformance`, `aircraftIsMultiPilot` and `aircraftIsTailwheel`; without it those accept yes, y, true, x or a positive number.
           example: 'X'
 
     ImportUploadResponse:

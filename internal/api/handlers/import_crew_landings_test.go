@@ -100,11 +100,18 @@ func newImportConfirmEnv(t *testing.T, userName string) *importConfirmEnv {
 // off-block order.
 func (e *importConfirmEnv) confirm(t *testing.T, data []byte) (generated.ImportResult, []*models.Flight) {
 	t.Helper()
+	return e.confirmMapped(t, data, nil)
+}
+
+// confirmMapped confirms data with the detected mappings plus extra.
+func (e *importConfirmEnv) confirmMapped(t *testing.T, data []byte, extra []generated.ImportColumnMapping) (generated.ImportResult, []*models.Flight) {
+	t.Helper()
 	columns, rows, aircraft, err := parseCSV(data)
 	if err != nil {
 		t.Fatalf("parseCSV: %v", err)
 	}
 	_, format, mappings := detectImportFormat(columns)
+	mappings = append(mappings, extra...)
 	token := uuid.NewString()
 	sessionMu.Lock()
 	uploadSessions[token] = &uploadSession{

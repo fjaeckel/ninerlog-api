@@ -387,9 +387,10 @@ evaluator-registry engine in `internal/service/currency` (handlers in
   same registration twice (airline crews) import a daily roster with each new aircraft's
   class (a custom class such as `B737`) and flags already set. They are applied only to
   a fleet entry the import creates; an aircraft already in the fleet keeps what it has.
-  Per registration, the first non-empty class wins and is stored upper-cased, and a flag
-  is set when any selected row marks it true (read as the `isIpc`-style yes/no columns,
-  or against the mapping's `trueValue`). On a ForeFlight file the Aircraft Table's class
+  Per registration, the first non-empty class of at most 30 characters wins and is stored
+  upper-cased (a longer value is ignored, so the aircraft is still created), and a flag is
+  set when any selected row marks it true (read as the `isIpc`-style yes/no columns, or
+  against the mapping's `trueValue`). On a ForeFlight file the Aircraft Table's class
   wins over a mapped class column. The generic CSV template suggests them for headers
   such as `Aircraft Class`, `Complex Aircraft`, `High Performance`,
   `Multi-Pilot Aircraft` and `Tailwheel Aircraft`, and for the field names themselves;
