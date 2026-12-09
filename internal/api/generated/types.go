@@ -6928,8 +6928,9 @@ type ImportColumnMapping struct {
 	// yet; an aircraft already in the fleet is left unchanged. A flag is set when
 	// any selected row of that registration marks it true, read like the other
 	// yes/no columns (or against the mapping's `trueValue`). The first non-empty
-	// class wins and is stored upper-cased; a value other than the well-known
-	// classes is kept as a custom class, such as `B737`.
+	// class of at most 30 characters wins and is stored upper-cased; a longer
+	// value is ignored. A value other than the well-known classes is kept as a
+	// custom class, such as `B737`.
 	TargetField ImportField `json:"targetField"`
 
 	// TimeFormat Time parsing format. Only relevant for time fields.
@@ -6937,7 +6938,7 @@ type ImportColumnMapping struct {
 	// Example: 15:04
 	TimeFormat *string `json:"timeFormat,omitempty"`
 
-	// TrueValue String value that maps to boolean `true` (e.g. "Yes", "X", "1"). Only relevant for isPic / isDual.
+	// TrueValue String value that maps to boolean `true` (e.g. "Yes", "X", "1"), compared case-insensitively. Read for `isPic` and the aircraft flags `aircraftIsComplex`, `aircraftIsHighPerformance`, `aircraftIsMultiPilot` and `aircraftIsTailwheel`; without it those accept yes, y, true, x or a positive number.
 	//
 	// Example: X
 	TrueValue *string `json:"trueValue,omitempty"`
@@ -7011,8 +7012,9 @@ type ImportConfirmRequest struct {
 // yet; an aircraft already in the fleet is left unchanged. A flag is set when
 // any selected row of that registration marks it true, read like the other
 // yes/no columns (or against the mapping's `trueValue`). The first non-empty
-// class wins and is stored upper-cased; a value other than the well-known
-// classes is kept as a custom class, such as `B737`.
+// class of at most 30 characters wins and is stored upper-cased; a longer
+// value is ignored. A value other than the well-known classes is kept as a
+// custom class, such as `B737`.
 type ImportField string
 
 // ImportFormat The import template that matched the uploaded file, detected from its
