@@ -245,7 +245,8 @@ evaluator-registry engine in `internal/service/currency` (handlers in
   instructor flight does not (FCL.035(a)(4)); German UL recency and passenger recency are
   evaluated per kind (LuftPersV §45, §45a), with SEP(land)/TMG time counting toward
   three-axis recency. UL sailplane and UL motorglider PIC hours count toward SPL recency
-  (AMC1 SFCL.160). Details in [DOMAIN.md](./DOMAIN.md#ultralights).
+  (AMC1 SFCL.160). German UL passenger currency is current only with the passenger
+  authorisation (§84a) recorded on the licence. Details in [DOMAIN.md](./DOMAIN.md#ultralights).
 - **Gyroplanes (GPL)** — a `GYROPLANE` class rating follows FCL.240.G; ultralight gyroplanes of
   at least 450 kg MTOM count toward its time and landings (FCL.035(a)(5)); passenger carriage
   needs 10h PIC after licence issue. See [DOMAIN.md](./DOMAIN.md#gyroplanes-gpl).

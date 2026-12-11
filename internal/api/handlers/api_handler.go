@@ -72,6 +72,9 @@ type APIHandler struct {
 	// customReportService is wired in cmd/api/main.go via
 	// SetCustomReportService.
 	customReportService *customreport.Service
+	// licencePrivilegeService is wired in cmd/api/main.go via
+	// SetLicencePrivilegeService.
+	licencePrivilegeService *service.LicencePrivilegeService
 }
 
 // NewAPIHandler creates a new unified API handler that implements the OpenAPI ServerInterface

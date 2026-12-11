@@ -127,6 +127,13 @@ rating covers — `THREE_AXIS`, `WEIGHT_SHIFT`, `GYROPLANE`, `HELICOPTER`, `POWE
 or `SAILPLANE` — and is cleared on any other class. NULL is evaluated as `THREE_AXIS`. See
 [DOMAIN.md](./DOMAIN.md#ultralights).
 
+### LicencePrivilege (`internal/models/licence_privilege.go`, migration 82)
+
+An authorisation on a licence beside its class ratings, in `licence_privileges`. `kind` is
+CHECK-constrained; the only kind is `UL_PASSENGER_AUTH`, the German ultralight passenger
+authorisation (LuftPersV §84a). `detail`, `issued_on`, `expires_on` and `notes` are nullable.
+Rows are deleted with their licence or user.
+
 ### Aircraft (`internal/models/aircraft.go`, migrations 12, 21, 22, 24, 36, 65, 72, 73, 80)
 
 A user's aircraft: registration, type, make, model, and a class (e.g. `SEP_LAND`) that

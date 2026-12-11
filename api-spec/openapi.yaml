@@ -2258,6 +2258,116 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /licenses/{licenseId}/privileges:
+    get:
+      tags: [Licenses]
+      summary: List privileges recorded on a licence
+      description: |
+        Authorisations recorded on one of the caller's licences beside its class
+        ratings: the German UL passenger authorisation (LuftPersV §84a), which
+        passenger currency on that licence needs. A licence that does not exist or
+        belongs to another user answers 404.
+      operationId: listLicencePrivileges
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/LicenseId'
+      responses:
+        '200':
+          description: Privileges on the licence
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LicencePrivilege'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      tags: [Licenses]
+      summary: Record a privilege on a licence
+      description: |
+        `expiresOn` must not be before `issuedOn`; a violation answers 400.
+      operationId: createLicencePrivilege
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/LicenseId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LicencePrivilegeCreate'
+      responses:
+        '201':
+          description: Privilege recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LicencePrivilege'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /licenses/{licenseId}/privileges/{privilegeId}:
+    patch:
+      tags: [Licenses]
+      summary: Update a licence privilege
+      description: |
+        Partial update. Omitted fields are unchanged; `detail`, `issuedOn`,
+        `expiresOn` and `notes` are cleared by sending null. The result is
+        revalidated with the rules of `POST`. A privilege that does not exist,
+        belongs to another user or is on another licence answers 404.
+      operationId: updateLicencePrivilege
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/LicenseId'
+        - $ref: '#/components/parameters/PrivilegeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LicencePrivilegeUpdate'
+      responses:
+        '200':
+          description: Privilege updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LicencePrivilege'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      tags: [Licenses]
+      summary: Delete a licence privilege
+      operationId: deleteLicencePrivilege
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/LicenseId'
+        - $ref: '#/components/parameters/PrivilegeId'
+      responses:
+        '204':
+          description: Privilege deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /credentials:
     get:
       tags:
@@ -4079,7 +4189,7 @@ paths:
         same code and returns the same payload and headers.
 
         Exports everything the user owns as a JSON backup file: flights (with
-        crew), aircraft, licences and class ratings, credentials, contacts,
+        crew), aircraft, licences with class ratings and privileges, credentials, contacts,
         custom currency rules, custom reports, notification preferences, the
         carried-forward hours baseline, and the strict logbook mode with its flight
         revisions, mode switches and logbook certifications.
@@ -4917,7 +5027,7 @@ paths:
       summary: Export all user data as a JSON backup
       description: |
         Exports everything the user owns as a JSON backup file: flights (with
-        crew), aircraft, licences and class ratings, credentials, contacts,
+        crew), aircraft, licences with class ratings and privileges, credentials, contacts,
         custom currency rules, custom reports, notification preferences, the
         carried-forward hours baseline, and the strict logbook mode with its
         flight revisions, mode switches and logbook certifications. The
@@ -6358,6 +6468,15 @@ components:
         revocation and must not be treated as one.
 
   parameters:
+    PrivilegeId:
+      name: privilegeId
+      in: path
+      required: true
+      description: Licence privilege UUID
+      schema:
+        type: string
+        format: uuid
+
     LicenseId:
       name: licenseId
       in: path
@@ -7152,6 +7271,105 @@ components:
           type: string
           format: date-time
           example: '2026-02-01T14:30:00Z'
+
+    LicencePrivilegeKind:
+      type: string
+      enum: [UL_PASSENGER_AUTH]
+      description: |
+        - UL_PASSENGER_AUTH: German UL passenger authorisation (LuftPersV §84a)
+
+    LicencePrivilege:
+      type: object
+      required:
+        - id
+        - licenseId
+        - kind
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        licenseId:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/LicencePrivilegeKind'
+        detail:
+          type: string
+          maxLength: 100
+          description: Free text
+        issuedOn:
+          type: string
+          format: date
+        expiresOn:
+          type: string
+          format: date
+          description: Last day the privilege is valid; absent when it does not expire
+        notes:
+          type: string
+          maxLength: 1000
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    LicencePrivilegeCreate:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          $ref: '#/components/schemas/LicencePrivilegeKind'
+        detail:
+          type: string
+          maxLength: 100
+          description: Free text
+        issuedOn:
+          type: string
+          format: date
+        expiresOn:
+          type: string
+          format: date
+        notes:
+          type: string
+          maxLength: 1000
+
+    LicencePrivilegeUpdate:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/LicencePrivilegeKind'
+        detail:
+          type: [string, 'null']
+          maxLength: 100
+          x-go-type: nullable.Nullable[string]
+          x-go-type-import:
+            path: github.com/oapi-codegen/nullable
+          x-go-type-skip-optional-pointer: true
+        issuedOn:
+          type: [string, 'null']
+          format: date
+          x-go-type: nullable.Nullable[openapi_types.Date]
+          x-go-type-import:
+            path: github.com/oapi-codegen/nullable
+          x-go-type-skip-optional-pointer: true
+        expiresOn:
+          type: [string, 'null']
+          format: date
+          x-go-type: nullable.Nullable[openapi_types.Date]
+          x-go-type-import:
+            path: github.com/oapi-codegen/nullable
+          x-go-type-skip-optional-pointer: true
+        notes:
+          type: [string, 'null']
+          maxLength: 1000
+          x-go-type: nullable.Nullable[string]
+          x-go-type-import:
+            path: github.com/oapi-codegen/nullable
+          x-go-type-skip-optional-pointer: true
 
     AircraftCreate:
       type: object
@@ -10781,6 +10999,7 @@ components:
         - aircraftSkipped
         - licensesImported
         - classRatingsImported
+        - licencePrivilegesImported
         - credentialsImported
         - flightsImported
         - crewMembersImported
@@ -10812,6 +11031,10 @@ components:
         licensesImported:
           type: integer
           example: 2
+        licencePrivilegesImported:
+          type: integer
+          description: Licence privileges restored onto their restored licences
+          example: 1
         classRatingsImported:
           type: integer
           example: 4
@@ -11051,7 +11274,7 @@ components:
 
     BackupLicenseWithRatings:
       type: object
-      description: A licence together with its class ratings
+      description: A licence together with its class ratings and privileges
       required:
         - license
         - classRatings
@@ -11062,6 +11285,51 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BackupClassRating'
+        privileges:
+          type: array
+          description: Omitted when the licence has none
+          items:
+            $ref: '#/components/schemas/BackupLicencePrivilege'
+
+    BackupLicencePrivilege:
+      type: object
+      required:
+        - id
+        - userId
+        - licenseId
+        - kind
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        licenseId:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/LicencePrivilegeKind'
+        detail:
+          type: string
+        issuedOn:
+          type: string
+          format: date-time
+          example: '2024-03-15T00:00:00Z'
+        expiresOn:
+          type: string
+          format: date-time
+          example: '2026-03-15T00:00:00Z'
+        notes:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
 
     BackupLicense:
       type: object

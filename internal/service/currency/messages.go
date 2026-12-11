@@ -56,6 +56,7 @@ const (
 	MsgPaxCurrentDayNight         = "pax.current_day_night"
 	MsgPaxDayCurrentNightNot      = "pax.day_current_night_not"
 	MsgPaxCurrentPrivilegeSeparat = "pax.current_day_privilege_separate"
+	MsgPaxULAuthorisationMissing  = "pax.ul_authorisation_missing"
 	MsgPaxGPLExperienceNotMet     = "pax.gpl_experience_not_met"
 )
 

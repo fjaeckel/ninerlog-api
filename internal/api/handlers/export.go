@@ -472,5 +472,6 @@ func (h *APIHandler) BackupPayloadBuilder() *cloudbackup.DefaultJSONBuilder {
 		Notifications:  h.notificationService,
 		Logbook:        h.logbookService,
 		AttachCrew:     h.AttachCrewMembers,
+		Privileges:     h.licencePrivilegeService,
 	}
 }

@@ -127,11 +127,12 @@ The date a current rolling-window recency rule lapses is **not** in the message 
 | --- | --- | --- |
 | `pax.evaluation_failed` | — | Flight data could not be read |
 | `pax.not_current` | `needed` | Day requirement short by `needed` landings |
-| `pax.current_day_no_night_privilege` | — | Day met; this licence has no night privilege |
+| `pax.current_day_no_night_privilege` | — | Day met; this licence has no night privilege (German UL: and the §84a passenger authorisation is recorded) |
 | `pax.current_day_night_ir_waived` | — | Day met; night waived for IR holders (FCL.060(b)(2)(ii)) |
 | `pax.current_day_night` | — | Day and night both met |
 | `pax.day_current_night_not` | `needed` | Day met, night short by `needed` |
-| `pax.current_day_privilege_separate` | — | UL: experience met, but the passenger endorsement is proved separately |
+| `pax.current_day_privilege_separate` | — | German UL: experience met, but the passenger endorsement is proved separately. Sent only when the licence privileges could not be read |
+| `pax.ul_authorisation_missing` | — | German UL: §45a experience met, but no unexpired `UL_PASSENGER_AUTH` privilege (LuftPersV §84a) is recorded on the licence; `dayStatus` is `unknown` |
 | `pax.gpl_experience_not_met` | `needed` | GPL: `needed` more minutes as PIC on gyroplanes since licence issue before passengers may be carried (FCL.205.G(a)(2)) |
 
 Expiry dates are **not** in the message — read `dayExpiresOn` / `nightExpiresOn` and

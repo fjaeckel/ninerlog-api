@@ -3,6 +3,7 @@ package currency
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/fjaeckel/ninerlog-api/internal/models"
 	"github.com/fjaeckel/ninerlog-api/internal/repository"
@@ -21,6 +22,7 @@ type Service struct {
 	classRatingRepo ClassRatingRepo
 	flightData      FlightDataProvider
 	fallback        Evaluator
+	privileges      PrivilegeLister
 }
 
 // NewService creates a new currency service
@@ -66,6 +68,8 @@ func (s *Service) EvaluateAll(ctx context.Context, userID uuid.UUID) (*CurrencyS
 	}
 	partFCLTMG := s.holdsPartFCLTMG(licenses, ratingsByLicense)
 
+	privileges, privilegesLoaded := s.loadPrivileges(ctx, userID)
+
 	for _, license := range licenses {
 		classRatings, ok := ratingsByLicense[license.ID]
 		if !ok {
@@ -106,7 +110,11 @@ func (s *Service) EvaluateAll(ctx context.Context, userID uuid.UUID) (*CurrencyS
 			seenPassengerClasses[passengerKey] = true
 
 			if paxEval, ok := eval.(RatingPassengerCurrencyEvaluator); ok {
-				passengerCurrency = append(passengerCurrency, paxEval.EvaluateRatingPassengerCurrency(ctx, cr, license, classRatings, s.flightData))
+				pax := paxEval.EvaluateRatingPassengerCurrency(ctx, cr, license, classRatings, s.flightData)
+				if privilegesLoaded {
+					applyULPassengerAuthorisation(&pax, privileges[license.ID], time.Now())
+				}
+				passengerCurrency = append(passengerCurrency, pax)
 			} else if paxEval, ok := eval.(PassengerCurrencyEvaluator); ok {
 				pax := paxEval.EvaluatePassengerCurrency(ctx, cr.ClassType, license, classRatings, s.flightData)
 				passengerCurrency = append(passengerCurrency, pax)

@@ -91,6 +91,10 @@ func fullPayload() *Payload {
 	rating.ClassType = models.ClassTypeUL
 	rating.ULKind = ptr(models.ULKindThreeAxis)
 
+	privilege := filled[models.LicencePrivilege]("Privilege")
+	privilege.Kind = models.PrivilegeULPassengerAuth
+	privilege.IssuedOn, privilege.ExpiresOn = ptr(models.CalendarDate(fillTime)), ptr(models.CalendarDate(fillTime))
+
 	credential := filled[models.Credential]("Credential")
 	credential.CredentialType = models.CredentialTypeEASAClass2Medical
 	credential.ExpiryDate = ptr(fillTime.AddDate(1, 0, 0))
@@ -109,7 +113,7 @@ func fullPayload() *Payload {
 		Format:      PayloadFormat,
 		Flights:     []*models.Flight{flight, second},
 		Aircraft:    []*models.Aircraft{aircraft},
-		Licenses:    []LicenseWithRatings{{License: license, ClassRatings: []*models.ClassRating{rating}}},
+		Licenses:    []LicenseWithRatings{{License: license, ClassRatings: []*models.ClassRating{rating}, Privileges: []*models.LicencePrivilege{privilege}}},
 		Credentials: []*models.Credential{credential},
 		Contacts:    []*models.Contact{contact},
 		CustomCurrencyRules: []CustomCurrencyRule{
@@ -166,6 +170,11 @@ func payloadFromState(st restorefake.State) *Payload {
 		for _, r := range st.Ratings {
 			if r.LicenseID == l.ID {
 				bundle.ClassRatings = append(bundle.ClassRatings, r)
+			}
+		}
+		for _, lp := range st.Privileges {
+			if lp.LicenseID == l.ID {
+				bundle.Privileges = append(bundle.Privileges, lp)
 			}
 		}
 		p.Licenses = append(p.Licenses, bundle)
