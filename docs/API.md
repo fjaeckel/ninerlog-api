@@ -349,6 +349,9 @@ is ignored rather than rejected, and the response always echoes what was stored.
 ### Licenses
 CRUD on `/licenses`, per-license statistics and currency, and nested class ratings
 (`/licenses/{id}/ratings`). `GET /licenses` accepts `updatedSince`.
+`/licenses/{id}/privileges` holds authorisations on a licence (`GET`, `POST`, and `PATCH` /
+`DELETE` on `/{privilegeId}`). The one `kind` is `UL_PASSENGER_AUTH`, the German ultralight
+passenger authorisation (LuftPersV §84a).
 
 `issuingCountry` (ISO 3166-1 alpha-2, normalised to upper case; JSON `null` or a blank value
 on `PATCH` clears it; anything else is a `400`) names the state that issued the licence. It is
@@ -724,7 +727,7 @@ with the same modes, status codes, limits and time budget; `DELETE /flights/dele
 its `{deleted}` response. The frontend moves to the new routes in its own PR; the iOS app
 still calls the old ones, so they are not removed.
 
-**Backup content.** Flights (with crew), aircraft, licences and class ratings, credentials,
+**Backup content.** Flights (with crew), aircraft, licences with class ratings and privileges, credentials,
 contacts, custom currency rules, custom reports, notification preferences, the
 carried-forward hours baseline, and the strict logbook mode with its flight revisions, mode
 switches and logbook certifications (`logbookMode`, `flightRevisions`,
@@ -793,7 +796,7 @@ and the restore transaction sets `statement_timeout` to 4 minutes. `GET` and `PO
 `expensive` rate-limit bucket (15 per minute per user); `DELETE` stays on the general limiter.
 Flights and crew are written with multi-row `INSERT`s of at most 500 and 1,000 rows.
 
-**Delete scopes.** `scope=all` removes flights, aircraft, licences, class ratings, contacts,
+**Delete scopes.** `scope=all` removes flights, aircraft, licences, class ratings, licence privileges, contacts,
 credentials, import history and notification logs, as it always has; it does not remove
 custom currency rules or custom reports. `scope=flights` removes flights, their crew and
 the import history, and reports the count as `deletedFlights`. Each runs in one transaction.

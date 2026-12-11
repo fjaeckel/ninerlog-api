@@ -18,6 +18,7 @@ type State struct {
 	Licenses    []*models.License
 	Ratings     []*models.ClassRating
 	Credentials []*models.Credential
+	Privileges  []*models.LicencePrivilege
 	Contacts    []*models.Contact
 	Flights     []*models.Flight
 	Crew        []models.FlightCrewMember
@@ -39,6 +40,7 @@ func (s State) clone() State {
 		Licenses:    append([]*models.License(nil), s.Licenses...),
 		Ratings:     append([]*models.ClassRating(nil), s.Ratings...),
 		Credentials: append([]*models.Credential(nil), s.Credentials...),
+		Privileges:  append([]*models.LicencePrivilege(nil), s.Privileges...),
 		Contacts:    append([]*models.Contact(nil), s.Contacts...),
 		Flights:     append([]*models.Flight(nil), s.Flights...),
 		Crew:        append([]models.FlightCrewMember(nil), s.Crew...),
@@ -87,6 +89,7 @@ const (
 	OpAircraft         = "insert_aircraft"
 	OpLicense          = "insert_license"
 	OpClassRating      = "insert_class_rating"
+	OpPrivilege        = "insert_licence_privilege"
 	OpCredential       = "insert_credential" // #nosec G101 -- an operation label, not a credential.
 	OpRule             = "insert_custom_currency_rule"
 	OpReport           = "insert_custom_report"
@@ -223,6 +226,15 @@ func (t *tx) InsertClassRating(ctx context.Context, cr *models.ClassRating) erro
 	}
 	ensureID(&cr.ID)
 	t.store.State.Ratings = append(t.store.State.Ratings, cr)
+	return nil
+}
+
+func (t *tx) InsertLicencePrivilege(ctx context.Context, p *models.LicencePrivilege) error {
+	if err := t.hit(OpPrivilege); err != nil {
+		return err
+	}
+	ensureID(&p.ID)
+	t.store.State.Privileges = append(t.store.State.Privileges, p)
 	return nil
 }
 

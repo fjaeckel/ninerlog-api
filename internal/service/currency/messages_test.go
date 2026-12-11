@@ -29,7 +29,7 @@ var knownMessageKeys = map[string]bool{
 	MsgPaxEvaluationFailed: true, MsgPaxNotCurrent: true,
 	MsgPaxCurrentDayNoNight: true, MsgPaxCurrentDayNightIRWaived: true,
 	MsgPaxCurrentDayNight: true, MsgPaxDayCurrentNightNot: true,
-	MsgPaxGPLExperienceNotMet: true, MsgPaxCurrentPrivilegeSeparat: true,
+	MsgPaxGPLExperienceNotMet: true, MsgPaxCurrentPrivilegeSeparat: true, MsgPaxULAuthorisationMissing: true,
 	MsgFlightReviewEvaluationFailed: true, MsgFlightReviewNoneOnRecord: true,
 	MsgFlightReviewExpired: true, MsgFlightReviewExpiring: true,
 	MsgFlightReviewCurrent: true,

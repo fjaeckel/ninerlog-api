@@ -264,6 +264,9 @@ func main() {
 	ulEval := currency.NewGermanULEvaluator()
 	currencyRegistry.RegisterMulti(ulEval, ulEval.Authorities()...)
 	currencyService := currency.NewService(currencyRegistry, licenseRepo, classRatingRepo, flightDataProvider)
+	licencePrivilegeRepo := postgres.NewLicencePrivilegeRepository(db)
+	currencyService.SetPrivilegeSource(licencePrivilegeRepo)
+	licencePrivilegeService := service.NewLicencePrivilegeService(licencePrivilegeRepo, licenseRepo)
 
 	// Custom (user-authored) currency rules
 	customCurrencyRepo := postgres.NewCustomCurrencyRuleRepository(db)
@@ -359,6 +362,7 @@ func main() {
 	apiHandler.SetLogbookService(logbookService)
 	apiHandler.SetOIDCService(oidcService)
 	apiHandler.SetCustomCurrencyService(customCurrencyService)
+	apiHandler.SetLicencePrivilegeService(licencePrivilegeService)
 	apiHandler.SetCustomReportService(customreport.NewService(
 		postgres.NewCustomReportRepository(db),
 		service.NewLogbookScope(classRatingService, aircraftService),

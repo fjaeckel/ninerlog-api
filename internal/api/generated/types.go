@@ -1779,6 +1779,21 @@ func (e ImportTemplateRegions) Valid() bool {
 	}
 }
 
+// Defines values for LicencePrivilegeKind.
+const (
+	ULPASSENGERAUTH LicencePrivilegeKind = "UL_PASSENGER_AUTH"
+)
+
+// Valid indicates whether the value is a known member of the LicencePrivilegeKind enum.
+func (e LicencePrivilegeKind) Valid() bool {
+	switch e {
+	case ULPASSENGERAUTH:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LogbookModeDraftWindow.
 const (
 	LogbookModeDraftWindowFlightDay LogbookModeDraftWindow = "flight_day"
@@ -4517,6 +4532,26 @@ type BackupFlightRevisionKind string
 // BackupFlightRevisionSource defines model for BackupFlightRevision.Source.
 type BackupFlightRevisionSource string
 
+// BackupLicencePrivilege defines model for BackupLicencePrivilege.
+type BackupLicencePrivilege struct {
+	CreatedAt time.Time `json:"createdAt"`
+	Detail    *string   `json:"detail,omitempty"`
+
+	// ExpiresOn Example: 2026-03-15T00:00:00Z
+	ExpiresOn *time.Time         `json:"expiresOn,omitempty"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// IssuedOn Example: 2024-03-15T00:00:00Z
+	IssuedOn *time.Time `json:"issuedOn,omitempty"`
+
+	// Kind - UL_PASSENGER_AUTH: German UL passenger authorisation (LuftPersV §84a)
+	Kind      LicencePrivilegeKind `json:"kind"`
+	LicenseId openapi_types.UUID   `json:"licenseId"`
+	Notes     *string              `json:"notes,omitempty"`
+	UpdatedAt time.Time            `json:"updatedAt"`
+	UserId    openapi_types.UUID   `json:"userId"`
+}
+
 // BackupLicense defines model for BackupLicense.
 type BackupLicense struct {
 	CreatedAt time.Time          `json:"createdAt"`
@@ -4544,10 +4579,13 @@ type BackupLicense struct {
 	UserId                  openapi_types.UUID `json:"userId"`
 }
 
-// BackupLicenseWithRatings A licence together with its class ratings
+// BackupLicenseWithRatings A licence together with its class ratings and privileges
 type BackupLicenseWithRatings struct {
 	ClassRatings []BackupClassRating `json:"classRatings"`
 	License      BackupLicense       `json:"license"`
+
+	// Privileges Omitted when the licence has none
+	Privileges *[]BackupLicencePrivilege `json:"privileges,omitempty"`
 }
 
 // BackupLogbookCertification defines model for BackupLogbookCertification.
@@ -7115,6 +7153,11 @@ type ImportJSONResult struct {
 	// FlightsImported Example: 27
 	FlightsImported int `json:"flightsImported"`
 
+	// LicencePrivilegesImported Licence privileges restored onto their restored licences
+	//
+	// Example: 1
+	LicencePrivilegesImported int `json:"licencePrivilegesImported"`
+
 	// LicensesImported Example: 2
 	LicensesImported              int `json:"licensesImported"`
 	LogbookCertificationsImported int `json:"logbookCertificationsImported"`
@@ -7487,6 +7530,51 @@ type LaunchMethodCurrency struct {
 	//
 	// Example: 5
 	Required int `json:"required"`
+}
+
+// LicencePrivilege defines model for LicencePrivilege.
+type LicencePrivilege struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Detail Free text
+	Detail *string `json:"detail,omitempty"`
+
+	// ExpiresOn Last day the privilege is valid; absent when it does not expire
+	ExpiresOn *openapi_types.Date `json:"expiresOn,omitempty"`
+	Id        openapi_types.UUID  `json:"id"`
+	IssuedOn  *openapi_types.Date `json:"issuedOn,omitempty"`
+
+	// Kind - UL_PASSENGER_AUTH: German UL passenger authorisation (LuftPersV §84a)
+	Kind      LicencePrivilegeKind `json:"kind"`
+	LicenseId openapi_types.UUID   `json:"licenseId"`
+	Notes     *string              `json:"notes,omitempty"`
+	UpdatedAt time.Time            `json:"updatedAt"`
+}
+
+// LicencePrivilegeCreate defines model for LicencePrivilegeCreate.
+type LicencePrivilegeCreate struct {
+	// Detail Free text
+	Detail    *string             `json:"detail,omitempty"`
+	ExpiresOn *openapi_types.Date `json:"expiresOn,omitempty"`
+	IssuedOn  *openapi_types.Date `json:"issuedOn,omitempty"`
+
+	// Kind - UL_PASSENGER_AUTH: German UL passenger authorisation (LuftPersV §84a)
+	Kind  LicencePrivilegeKind `json:"kind"`
+	Notes *string              `json:"notes,omitempty"`
+}
+
+// LicencePrivilegeKind - UL_PASSENGER_AUTH: German UL passenger authorisation (LuftPersV §84a)
+type LicencePrivilegeKind string
+
+// LicencePrivilegeUpdate defines model for LicencePrivilegeUpdate.
+type LicencePrivilegeUpdate struct {
+	Detail    nullable.Nullable[string]             `json:"detail,omitempty"`
+	ExpiresOn nullable.Nullable[openapi_types.Date] `json:"expiresOn,omitempty"`
+	IssuedOn  nullable.Nullable[openapi_types.Date] `json:"issuedOn,omitempty"`
+
+	// Kind - UL_PASSENGER_AUTH: German UL passenger authorisation (LuftPersV §84a)
+	Kind  *LicencePrivilegeKind     `json:"kind,omitempty"`
+	Notes nullable.Nullable[string] `json:"notes,omitempty"`
 }
 
 // License defines model for License.
@@ -8530,6 +8618,9 @@ type ImportId = openapi_types.UUID
 // LicenseId Example: 550e8400-e29b-41d4-a716-446655440000
 type LicenseId = openapi_types.UUID
 
+// PrivilegeId defines model for PrivilegeId.
+type PrivilegeId = openapi_types.UUID
+
 // RestoreMode defines model for RestoreMode.
 type RestoreMode string
 
@@ -9381,6 +9472,12 @@ type UpdateLicenseJSONRequestBody UpdateLicenseJSONBody
 
 // UploadLicenseFileMultipartRequestBody defines body for UploadLicenseFile for multipart/form-data ContentType.
 type UploadLicenseFileMultipartRequestBody = DocumentFileUpload
+
+// CreateLicencePrivilegeJSONRequestBody defines body for CreateLicencePrivilege for application/json ContentType.
+type CreateLicencePrivilegeJSONRequestBody = LicencePrivilegeCreate
+
+// UpdateLicencePrivilegeJSONRequestBody defines body for UpdateLicencePrivilege for application/json ContentType.
+type UpdateLicencePrivilegeJSONRequestBody = LicencePrivilegeUpdate
 
 // CreateClassRatingJSONRequestBody defines body for CreateClassRating for application/json ContentType.
 type CreateClassRatingJSONRequestBody = ClassRatingCreate
