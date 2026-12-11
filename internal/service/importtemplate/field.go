@@ -35,6 +35,8 @@ const (
 	FieldActualInstrumentTime    Field = "actualInstrumentTime"
 	FieldSimulatedInstrumentTime Field = "simulatedInstrumentTime"
 	FieldDualGivenTime           Field = "dualGivenTime"
+	FieldSimulatedFlightTime     Field = "simulatedFlightTime"
+	FieldFstdType                Field = "fstdType"
 
 	FieldIsPic  Field = "isPic"
 	FieldIsDual Field = "isDual"

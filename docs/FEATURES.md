@@ -396,6 +396,16 @@ evaluator-registry engine in `internal/service/currency` (handlers in
   `Multi-Pilot Aircraft` and `Tailwheel Aircraft`, and for the field names themselves;
   a `Multi Pilot` column is still read as multi-pilot time.
 
+  Two targets import simulator sessions: `simulatedFlightTime` (the session's duration) and
+  `fstdType` (the device). A row with positive simulator time becomes an FSTD session:
+  registration, airports, block times and landings are neither required nor stored, and its
+  registration creates no aircraft. An empty device takes the row's aircraft type, and the
+  other way round. Flight time that equals the simulator time is read as the session's own
+  total; flight time that differs is a row error. A device without simulator time is
+  ignored. A session is a duplicate of one on the same date with the same device and a
+  duration within 6 minutes. Upload never suggests these targets: the pilot maps the
+  columns by hand.
+
   Each duration column carries a `durationFormat` that decides how a bare number is read:
   `decimal` (decimal hours, so `2` is 120 minutes and `1.3` is 78), `minutes` (whole
   minutes; a fraction is a row error) or `auto`. `H:MM` and suffixed values (`1:18`,
