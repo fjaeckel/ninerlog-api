@@ -703,6 +703,11 @@ change a flight; `POST /imports/confirm` applies them to each aircraft it create
 registration not yet in the fleet (counted in `aircraftCreated`) and leaves existing
 aircraft unchanged.
 
+`ImportField` has two simulator targets, `simulatedFlightTime` and `fstdType`. A row with
+positive simulator time imports as an FSTD session and needs no registration, airports or
+flight time; a row whose flight time differs from its simulator time is a row error. Upload
+never suggests them.
+
 ### My data: `/users/me/data`
 
 One resource holds every operation on a pilot's own data. Tag `Users`, bearer auth.

@@ -517,10 +517,15 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 	// runs AFTER the ForeFlight Aircraft Table auto-create block above.
 	aircraftTypes := h.newImportTypeLookup(c, userID)
 
+	// A simulator session's registration is a device, not an aircraft.
+	isAircraftRow := func(rowIdx int) bool {
+		return isSelected(rowIdx) && !importedSessionRow(session.rows[rowIdx-1], mappingLookup)
+	}
+
 	// Auto-create fleet entries for registrations that appear in the file but
 	// are not in the user's fleet yet. Rows that will be skipped as duplicates
 	// still count here; rows the user deselected do not.
-	for reg, typeCode := range collectAircraftFromRows(session.rows, mappingLookup, isSelected) {
+	for reg, typeCode := range collectAircraftFromRows(session.rows, mappingLookup, isAircraftRow) {
 		if aircraftTypes.has(reg) {
 			continue
 		}
@@ -1197,6 +1202,19 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 		flight.Date = openapi_types.Date{Time: timestampDate}
 	}
 
+	if applyImportedSession(&flight, &extras, &errs) {
+		if flight.Date.IsZero() {
+			errs = append(errs, fieldError{"date", "Date is required"})
+		}
+		if n, entries := foreFlightApproaches(row); n > 0 && getIntOrDefault(flight.ApproachesCount, 0) == 0 {
+			flight.ApproachesCount = &n
+			if len(entries) > 0 {
+				flight.Approaches = &entries
+			}
+		}
+		return flight, extras, errs
+	}
+
 	// Validate required fields
 	if flight.Date.IsZero() {
 		errs = append(errs, fieldError{"date", "Date is required"})
@@ -1233,18 +1251,7 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 	// cells (e.g. "ILS RWY 23" from older exports) are still counted as one
 	// approach with type "Other".
 	if flight.ApproachesCount == nil || *flight.ApproachesCount == 0 {
-		approachCount := 0
-		var approaches []generated.ApproachEntryInput
-		for _, key := range []string{"Approach1", "Approach2", "Approach3", "Approach4", "Approach5", "Approach6"} {
-			entry, n := parseForeFlightApproach(row[key])
-			if n == 0 {
-				continue
-			}
-			approachCount += n
-			if entry != nil {
-				approaches = append(approaches, *entry)
-			}
-		}
+		approachCount, approaches := foreFlightApproaches(row)
 		if approachCount > 0 {
 			flight.ApproachesCount = &approachCount
 		}
@@ -1281,15 +1288,76 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 		}
 	}
 
-	// An FSTD designation with a session duration marks the row as a device
-	// session; the session calculations clear its flight fields.
-	if flight.FstdType != nil && strings.TrimSpace(*flight.FstdType) != "" &&
-		flight.SimulatedFlightTime != nil && *flight.SimulatedFlightTime > 0 {
-		isSim := true
-		flight.IsSimulator = &isSim
+	return flight, extras, errs
+}
+
+// applyImportedSession turns a row with simulator time into an FSTD session
+// and reports whether it did. A row that also carries a different flight time
+// gets an error and stays a flight.
+func applyImportedSession(flight *generated.FlightCreate, extras *importRowExtras, errs *[]fieldError) bool {
+	sim := getIntOrDefault(flight.SimulatedFlightTime, 0)
+	if sim <= 0 {
+		flight.SimulatedFlightTime = nil
+		flight.FstdType = nil
+		return false
 	}
 
-	return flight, extras, errs
+	flightTime := importedTotalTime(*flight)
+	if flightTime > 0 && flightTime != sim {
+		*errs = append(*errs, fieldError{"simulatedFlightTime",
+			"Row has both flight time and simulator time; log the simulator session on its own row, or skip the simulator column"})
+		return false
+	}
+
+	device := strings.TrimSpace(safeStr(flight.FstdType))
+	if device == "" {
+		device = flight.AircraftType
+	}
+	if flight.AircraftType == "" {
+		flight.AircraftType = strings.ToUpper(device)
+	}
+	if device == "" {
+		*errs = append(*errs, fieldError{"fstdType", "Simulator type or aircraft type is required"})
+	} else {
+		flight.FstdType = &device
+	}
+
+	isSim := true
+	flight.IsSimulator = &isSim
+	flight.AircraftReg = nil
+	flight.DepartureIcao, flight.ArrivalIcao, flight.Route = nil, nil, nil
+	flight.OffBlockTime, flight.OnBlockTime = nil, nil
+	flight.DepartureTime, flight.ArrivalTime = nil, nil
+	flight.TotalTime, flight.NightTime, flight.CrossCountryTime = nil, nil, nil
+	flight.IfrTime, flight.ActualInstrumentTime = nil, nil
+	flight.SicTime, flight.MultiPilotTime, flight.DualGivenTime = nil, nil, nil
+	flight.Landings, flight.TakeoffsDay, flight.TakeoffsNight = nil, nil, nil
+	flight.IsPic = nil
+	*extras = importRowExtras{}
+	return true
+}
+
+// importedSessionRow reports whether a row maps to an FSTD session.
+func importedSessionRow(row map[string]string, mappings map[string]generated.ImportColumnMapping) bool {
+	flight, _, _ := mapImportRow(row, mappings, nil, nil)
+	return isSimulatorCreate(&flight)
+}
+
+// foreFlightApproaches sums a row's Approach1-6 columns.
+func foreFlightApproaches(row map[string]string) (int, []generated.ApproachEntryInput) {
+	count := 0
+	var approaches []generated.ApproachEntryInput
+	for _, key := range []string{"Approach1", "Approach2", "Approach3", "Approach4", "Approach5", "Approach6"} {
+		entry, n := parseForeFlightApproach(row[key])
+		if n == 0 {
+			continue
+		}
+		count += n
+		if entry != nil {
+			approaches = append(approaches, *entry)
+		}
+	}
+	return count, approaches
 }
 
 // addInt returns p + n, treating a nil p as zero.
@@ -1301,6 +1369,16 @@ func addInt(p *int, n int) *int {
 	return &sum
 }
 
+// importedTotalTime returns a mapped row's block time, or its total-time
+// column when it has no block times.
+func importedTotalTime(flight generated.FlightCreate) int {
+	if off, on := safeStr(flight.OffBlockTime), safeStr(flight.OnBlockTime); off != "" && on != "" {
+		total, _ := calculateBlockTime(off, on)
+		return total
+	}
+	return getIntOrDefault(flight.TotalTime, 0)
+}
+
 // buildImportedFlight converts a mapped import row into the flight model the
 // confirm step auto-calculates and stores. File-declared night, cross-country,
 // SIC and multi-pilot time, and a day/night landing or takeoff split, are set
@@ -1309,12 +1387,7 @@ func buildImportedFlight(userID uuid.UUID, flight generated.FlightCreate, extras
 	offBlock := safeStr(flight.OffBlockTime)
 	onBlock := safeStr(flight.OnBlockTime)
 
-	totalTime := 0
-	if offBlock != "" && onBlock != "" {
-		totalTime, _ = calculateBlockTime(offBlock, onBlock)
-	} else if flight.TotalTime != nil {
-		totalTime = *flight.TotalTime
-	}
+	totalTime := importedTotalTime(flight)
 
 	flightDate, _ := time.Parse("2006-01-02", flight.Date.String())
 
@@ -1757,6 +1830,16 @@ func findDuplicate(flight generated.FlightCreate, existing []*models.Flight) *op
 		if e.Date.Format("2006-01-02") != flight.Date.String() {
 			continue
 		}
+		if sim := isSimulatorCreate(&flight); sim != e.IsSimulator {
+			continue
+		} else if sim {
+			diff := e.SimulatedFlightTime - getIntOrDefault(flight.SimulatedFlightTime, 0)
+			if strings.EqualFold(safeStr(e.FSTDType), safeStr(flight.FstdType)) && max(diff, -diff) <= 6 {
+				id := openapi_types.UUID(e.ID)
+				return &id
+			}
+			continue
+		}
 		if !strings.EqualFold(e.AircraftReg, safeStr(flight.AircraftReg)) {
 			continue
 		}
@@ -1769,11 +1852,7 @@ func findDuplicate(flight generated.FlightCreate, existing []*models.Flight) *op
 			continue
 		}
 		// Total time within ±6 minutes tolerance
-		importTotal := 0
-		if flight.TotalTime != nil {
-			importTotal = *flight.TotalTime
-		}
-		diff := e.TotalTime - importTotal
+		diff := e.TotalTime - importedTotalTime(flight)
 		if diff < 0 {
 			diff = -diff
 		}

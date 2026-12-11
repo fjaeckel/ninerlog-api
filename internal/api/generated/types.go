@@ -1500,6 +1500,7 @@ const (
 	ImportFieldDepartureIcao             ImportField = "departureIcao"
 	ImportFieldDepartureTime             ImportField = "departureTime"
 	ImportFieldDualGivenTime             ImportField = "dualGivenTime"
+	ImportFieldFstdType                  ImportField = "fstdType"
 	ImportFieldHolds                     ImportField = "holds"
 	ImportFieldIfrTime                   ImportField = "ifrTime"
 	ImportFieldIgnore                    ImportField = "ignore"
@@ -1523,6 +1524,7 @@ const (
 	ImportFieldPerson6                   ImportField = "person6"
 	ImportFieldRemarks                   ImportField = "remarks"
 	ImportFieldRoute                     ImportField = "route"
+	ImportFieldSimulatedFlightTime       ImportField = "simulatedFlightTime"
 	ImportFieldSimulatedInstrumentTime   ImportField = "simulatedInstrumentTime"
 	ImportFieldTotalTime                 ImportField = "totalTime"
 )
@@ -1561,6 +1563,8 @@ func (e ImportField) Valid() bool {
 	case ImportFieldDepartureTime:
 		return true
 	case ImportFieldDualGivenTime:
+		return true
+	case ImportFieldFstdType:
 		return true
 	case ImportFieldHolds:
 		return true
@@ -1607,6 +1611,8 @@ func (e ImportField) Valid() bool {
 	case ImportFieldRemarks:
 		return true
 	case ImportFieldRoute:
+		return true
+	case ImportFieldSimulatedFlightTime:
 		return true
 	case ImportFieldSimulatedInstrumentTime:
 		return true
@@ -6912,6 +6918,13 @@ type ImportColumnMapping struct {
 	// the larger of the two wins, so touch-and-go landings counted only in
 	// the total column are not lost.
 	//
+	// A row with a positive `simulatedFlightTime` is imported as a simulator
+	// (FSTD) session: registration, airports, block times, landings and flight
+	// time are not required and are not stored. `fstdType` is the device; when it
+	// is empty the row's `aircraftType` is used, and the other way round. A row
+	// whose flight time differs from its simulator time is an error. Neither
+	// field is ever suggested by `POST /imports/upload`.
+	//
 	// Person fields (`person1`–`person6`) extract crew members from import rows.
 	// During ForeFlight imports, role assignment is automatic:
 	// - If an instructor is detected (via `instructorName` or dual-received time),
@@ -6994,6 +7007,13 @@ type ImportConfirmRequest struct {
 // column. When a file carries both — as ForeFlight and MyFlightbook do —
 // the larger of the two wins, so touch-and-go landings counted only in
 // the total column are not lost.
+//
+// A row with a positive `simulatedFlightTime` is imported as a simulator
+// (FSTD) session: registration, airports, block times, landings and flight
+// time are not required and are not stored. `fstdType` is the device; when it
+// is empty the row's `aircraftType` is used, and the other way round. A row
+// whose flight time differs from its simulator time is an error. Neither
+// field is ever suggested by `POST /imports/upload`.
 //
 // Person fields (`person1`–`person6`) extract crew members from import rows.
 // During ForeFlight imports, role assignment is automatic:

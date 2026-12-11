@@ -15,7 +15,7 @@ var importDurationFields = map[generated.ImportField]bool{
 	generated.ImportFieldIfrTime:                 true,
 	generated.ImportFieldActualInstrumentTime:    true,
 	generated.ImportFieldSimulatedInstrumentTime: true,
-	generated.ImportField("simulatedFlightTime"): true,
+	generated.ImportFieldSimulatedFlightTime:     true,
 	generated.ImportFieldDualGivenTime:           true,
 }
 

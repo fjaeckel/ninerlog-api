@@ -752,3 +752,73 @@ func TestImportCSV_AircraftAttributeColumns(t *testing.T) {
 	check("F-HBXB", nil, false, false, false)
 	check("F-HKEP", "A320", false, false, false)
 }
+
+// TestImportCSV_SimulatorTime covers a simulator-time column mapped by hand.
+func TestImportCSV_SimulatorTime(t *testing.T) {
+	c := NewE2EClient(t)
+	registerAndLogin(t, c, uniqueEmail("import-sim"), "SecurePass123!", "SimImport")
+
+	csv := "Date;Reg;Type;From;To;Off;On;DayLdg;NightLdg;Sim;Device\n" +
+		fmt.Sprintf("%s;D-EABC;C172;EDDF;EDDH;08:00;09:30;2;1;;\n", pastDate(3)) +
+		fmt.Sprintf("%s;SIM-1;A320;;;;;;;4:00;FFS A320\n", pastDate(2))
+	mappings := []map[string]interface{}{
+		{"sourceColumn": "Date", "targetField": "date"},
+		{"sourceColumn": "Reg", "targetField": "aircraftReg"},
+		{"sourceColumn": "Type", "targetField": "aircraftType"},
+		{"sourceColumn": "From", "targetField": "departureIcao"},
+		{"sourceColumn": "To", "targetField": "arrivalIcao"},
+		{"sourceColumn": "Off", "targetField": "offBlockTime"},
+		{"sourceColumn": "On", "targetField": "onBlockTime"},
+		{"sourceColumn": "DayLdg", "targetField": "landingsDay"},
+		{"sourceColumn": "NightLdg", "targetField": "landingsNight"},
+		{"sourceColumn": "Sim", "targetField": "simulatedFlightTime"},
+		{"sourceColumn": "Device", "targetField": "fstdType"},
+	}
+	runImport := func() (preview, result map[string]interface{}) {
+		t.Helper()
+		up := uploadCSV(t, c, "sim.csv", csv)
+		requireStatus(t, up, http.StatusOK)
+		var upload map[string]interface{}
+		up.MustJSON(t, &upload)
+		pr := c.POST("/imports/preview", map[string]interface{}{"uploadToken": upload["uploadToken"], "mappings": mappings})
+		requireStatus(t, pr, http.StatusOK)
+		pr.MustJSON(t, &preview)
+		cr := c.POST("/imports/confirm", map[string]interface{}{"uploadToken": upload["uploadToken"]})
+		requireStatus(t, cr, http.StatusCreated)
+		cr.MustJSON(t, &result)
+		return preview, result
+	}
+
+	preview, result := runImport()
+	if preview["errorCount"].(float64) != 0 || result["importedCount"].(float64) != 2 {
+		t.Fatalf("preview = %v, result = %v", preview, result)
+	}
+	if got := result["aircraftCreated"].(float64); got != 1 {
+		t.Errorf("aircraftCreated = %v, want 1 (a simulator is not an aircraft)", got)
+	}
+
+	fr := c.GET("/flights")
+	requireStatus(t, fr, http.StatusOK)
+	var list map[string]interface{}
+	fr.MustJSON(t, &list)
+	sessions := 0
+	for _, fi := range list["data"].([]interface{}) {
+		f := fi.(map[string]interface{})
+		if f["isSimulator"] == true {
+			sessions++
+			if f["simulatedFlightTime"].(float64) != 240 || f["fstdType"] != "FFS A320" || f["totalTime"].(float64) != 0 {
+				t.Errorf("session = %v", f)
+			}
+		} else if f["landingsDay"].(float64) != 2 || f["landingsNight"].(float64) != 1 {
+			t.Errorf("landings = %v day / %v night, want 2 / 1", f["landingsDay"], f["landingsNight"])
+		}
+	}
+	if sessions != 1 {
+		t.Errorf("sessions = %d, want 1", sessions)
+	}
+
+	again, _ := runImport()
+	if got := again["duplicateCount"].(float64); got != 2 {
+		t.Errorf("re-import duplicateCount = %v, want 2", got)
+	}
+}
