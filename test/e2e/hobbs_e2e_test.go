@@ -2,7 +2,10 @@
 
 package e2e_test
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 func TestHobbsFlightLogging(t *testing.T) {
 	c := NewE2EClient(t)
@@ -150,6 +153,9 @@ func TestHobbsUpdateCompatibility(t *testing.T) {
 
 	echo := read(enteredID)
 	delete(echo, "id")
+	if dbg, err := json.Marshal(echo); err == nil {
+		t.Logf("ZZDEBUG echo: %s", dbg)
+	}
 	requireStatus(t, c.PUT("/flights/"+enteredID, echo), 200)
 	assertInt(t, "full echo keeps the entered total", gi(read(enteredID), "manualTotalTime"), 100)
 	requireStatus(t, c.PUT("/flights/"+enteredID, map[string]interface{}{"manualTotalTime": 80, "totalTime": 95}), 400)
