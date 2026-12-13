@@ -117,6 +117,24 @@ func (e AircraftCreateUlKind) Valid() bool {
 	}
 }
 
+// Defines values for AnalyticsRecordsHomeBaseSource.
+const (
+	MostVisited AnalyticsRecordsHomeBaseSource = "mostVisited"
+	Setting     AnalyticsRecordsHomeBaseSource = "setting"
+)
+
+// Valid indicates whether the value is a known member of the AnalyticsRecordsHomeBaseSource enum.
+func (e AnalyticsRecordsHomeBaseSource) Valid() bool {
+	switch e {
+	case MostVisited:
+		return true
+	case Setting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AnnouncementSeverity.
 const (
 	AnnouncementSeverityCritical AnnouncementSeverity = "critical"
@@ -3822,19 +3840,34 @@ type AnalyticsRecords struct {
 	DaysSinceLastFlight *int                 `json:"daysSinceLastFlight,omitempty"`
 	FarthestAirport     *AnalyticsAirportRow `json:"farthestAirport,omitempty"`
 
-	// FarthestAirportNm Great-circle distance from the home base to the farthest visited airport.
+	// FarthestAirportNm Great-circle distance from homeBase to the farthest visited airport.
 	FarthestAirportNm *float64 `json:"farthestAirportNm,omitempty"`
 
-	// HomeBase Most-visited airport, used as the reference point for farthestAirport.
+	// HomeBase The user's homeAirport when set, otherwise the most-visited airport in the timeframe. Reference point for farthestAirport.
 	//
 	// Example: EDNY
-	HomeBase              *string             `json:"homeBase,omitempty"`
-	LongestDistanceFlight *AnalyticsFlightRef `json:"longestDistanceFlight,omitempty"`
-	LongestFlight         *AnalyticsFlightRef `json:"longestFlight,omitempty"`
+	HomeBase *string `json:"homeBase,omitempty"`
+
+	// HomeBaseName Name of homeBase. Null when the code does not resolve against the airport database.
+	//
+	// Example: Friedrichshafen Airport
+	HomeBaseName *string `json:"homeBaseName,omitempty"`
+
+	// HomeBaseSource Where homeBase comes from — "setting" for the user's homeAirport, "mostVisited" for the most-visited airport. Null when homeBase is null.
+	//
+	// Example: mostVisited
+	HomeBaseSource        *AnalyticsRecordsHomeBaseSource `json:"homeBaseSource,omitempty"`
+	LongestDistanceFlight *AnalyticsFlightRef             `json:"longestDistanceFlight,omitempty"`
+	LongestFlight         *AnalyticsFlightRef             `json:"longestFlight,omitempty"`
 
 	// LongestStreakMonths Longest run of consecutive calendar months with at least one flight, within the timeframe.
 	LongestStreakMonths int `json:"longestStreakMonths"`
 }
+
+// AnalyticsRecordsHomeBaseSource Where homeBase comes from — "setting" for the user's homeAirport, "mostVisited" for the most-visited airport. Null when homeBase is null.
+//
+// Example: mostVisited
+type AnalyticsRecordsHomeBaseSource string
 
 // AnalyticsRouteRow defines model for AnalyticsRouteRow.
 type AnalyticsRouteRow struct {
@@ -8691,6 +8724,11 @@ type User struct {
 	// Example: ["picTime","nightTime","landings"]
 	FlightListColumns *[]FlightListColumn `json:"flightListColumns,omitempty"`
 
+	// HomeAirport Home airport the user set. Null when unset, in which case the most-visited airport in the logbook stands in for it.
+	//
+	// Example: KPAO
+	HomeAirport *string `json:"homeAirport,omitempty"`
+
 	// Id Example: 550e8400-e29b-41d4-a716-446655440000
 	Id openapi_types.UUID `json:"id"`
 
@@ -9508,6 +9546,11 @@ type UpdateCurrentUserJSONBody struct {
 
 	// FlightListColumns The optional flights-list columns to show in "custom" mode. Replaces the stored list; an empty array is valid and means no optional columns. Unknown values are ignored.
 	FlightListColumns *[]FlightListColumn `json:"flightListColumns,omitempty"`
+
+	// HomeAirport Home airport, as an airport code (ICAO, or a national code such as FAA "5M6"). Stored as the airport database's identifier. An empty string clears it, so the most-visited airport is used again. Returns 400 when the code is not in the airport database.
+	//
+	// Example: KPAO
+	HomeAirport *string `json:"homeAirport,omitempty"`
 
 	// LogbookTerms Language of logbook terms (flight-time columns, pilot functions, crew roles)
 	LogbookTerms *UpdateCurrentUserJSONBodyLogbookTerms `json:"logbookTerms,omitempty"`
