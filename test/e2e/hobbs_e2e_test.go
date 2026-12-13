@@ -148,13 +148,13 @@ func TestHobbsUpdateCompatibility(t *testing.T) {
 	requireStatus(t, c.PUT("/flights/"+enteredID, map[string]interface{}{"totalTime": 100}), 200)
 	assertInt(t, "entered totalTime edit", gi(read(enteredID), "totalTime"), 100)
 
-	echo := read(enteredID)
-	delete(echo, "id")
-	requireStatus(t, c.PUT("/flights/"+enteredID, echo), 200)
-	assertInt(t, "full echo keeps the entered total", gi(read(enteredID), "manualTotalTime"), 100)
 	requireStatus(t, c.PUT("/flights/"+enteredID, map[string]interface{}{"manualTotalTime": 80, "totalTime": 95}), 400)
 	requireStatus(t, c.PUT("/flights/"+enteredID, map[string]interface{}{"manualTotalTime": 80, "totalTime": 100}), 200)
 	assertInt(t, "new entered total with echoed totalTime", gi(read(enteredID), "totalTime"), 80)
+	echo := read(enteredID)
+	delete(echo, "id")
+	requireStatus(t, c.PUT("/flights/"+enteredID, echo), 200)
+	assertInt(t, "full echo keeps the entered total", gi(read(enteredID), "manualTotalTime"), 80)
 
 	clocks := base()
 	clocks["flightTimeMethod"], clocks["hobbsStartTenths"], clocks["hobbsEndTenths"] = "hobbs", 15234, 15247
