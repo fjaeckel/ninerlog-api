@@ -449,11 +449,7 @@ func (h *APIHandler) GetFlight(c *gin.Context, flightId generated.FlightId) {
 
 	flight, err := h.flightService.GetFlight(c.Request.Context(), uuid.UUID(flightId), userID)
 	if err != nil {
-		if errors.Is(err, service.ErrFlightNotFound) || errors.Is(err, service.ErrUnauthorizedFlight) {
-			h.sendError(c, http.StatusNotFound, "Flight not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve flight")
+		h.sendFlightError(c, err, "Failed to retrieve flight")
 		return
 	}
 
@@ -485,11 +481,7 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 	// Get existing flight
 	flight, err := h.flightService.GetFlight(c.Request.Context(), uuid.UUID(flightId), userID)
 	if err != nil {
-		if errors.Is(err, service.ErrFlightNotFound) || errors.Is(err, service.ErrUnauthorizedFlight) {
-			h.sendError(c, http.StatusNotFound, "Flight not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve flight")
+		h.sendFlightError(c, err, "Failed to retrieve flight")
 		return
 	}
 
@@ -719,11 +711,7 @@ func (h *APIHandler) DeleteFlight(c *gin.Context, flightId generated.FlightId, p
 			h.sendError(c, http.StatusConflict, "This flight is locked by a completed signature. Void the signature to make changes.")
 			return
 		}
-		if errors.Is(err, service.ErrFlightNotFound) || errors.Is(err, service.ErrUnauthorizedFlight) {
-			h.sendError(c, http.StatusNotFound, "Flight not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to delete flight")
+		h.sendFlightError(c, err, "Failed to delete flight")
 		return
 	}
 
@@ -965,4 +953,9 @@ func declarePICWhileDual(flight *models.Flight, isPic *bool) {
 	}
 	flight.IsPIC = *isPic
 	flight.IsDual = *isPic
+}
+
+// sendFlightError sends 404 for a missing or foreign flight, else 500 with fallback.
+func (h *APIHandler) sendFlightError(c *gin.Context, err error, fallback string) {
+	h.sendNotFoundOr500(c, err, "Flight not found", fallback, service.ErrFlightNotFound, service.ErrUnauthorizedFlight)
 }

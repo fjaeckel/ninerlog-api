@@ -102,11 +102,7 @@ func (h *APIHandler) GetCredential(c *gin.Context, credentialId generated.Creden
 
 	credential, err := h.credentialService.GetCredential(c.Request.Context(), uuid.UUID(credentialId), userID)
 	if err != nil {
-		if errors.Is(err, service.ErrCredentialNotFound) || errors.Is(err, service.ErrUnauthorizedCredential) {
-			h.sendError(c, http.StatusNotFound, "Credential not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve credential")
+		h.sendCredentialError(c, err, "Failed to retrieve credential")
 		return
 	}
 
@@ -128,11 +124,7 @@ func (h *APIHandler) UpdateCredential(c *gin.Context, credentialId generated.Cre
 
 	credential, err := h.credentialService.GetCredential(c.Request.Context(), uuid.UUID(credentialId), userID)
 	if err != nil {
-		if errors.Is(err, service.ErrCredentialNotFound) || errors.Is(err, service.ErrUnauthorizedCredential) {
-			h.sendError(c, http.StatusNotFound, "Credential not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve credential")
+		h.sendCredentialError(c, err, "Failed to retrieve credential")
 		return
 	}
 
@@ -182,11 +174,7 @@ func (h *APIHandler) DeleteCredential(c *gin.Context, credentialId generated.Cre
 	}
 
 	if err := h.credentialService.DeleteCredential(c.Request.Context(), uuid.UUID(credentialId), userID); err != nil {
-		if errors.Is(err, service.ErrCredentialNotFound) || errors.Is(err, service.ErrUnauthorizedCredential) {
-			h.sendError(c, http.StatusNotFound, "Credential not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to delete credential")
+		h.sendCredentialError(c, err, "Failed to delete credential")
 		return
 	}
 
@@ -216,4 +204,9 @@ func convertToGeneratedCredential(c *models.Credential) generated.Credential {
 	}
 
 	return cred
+}
+
+// sendCredentialError sends 404 for a missing or foreign credential, else 500 with fallback.
+func (h *APIHandler) sendCredentialError(c *gin.Context, err error, fallback string) {
+	h.sendNotFoundOr500(c, err, "Credential not found", fallback, service.ErrCredentialNotFound, service.ErrUnauthorizedCredential)
 }

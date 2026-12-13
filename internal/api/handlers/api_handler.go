@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -144,6 +145,18 @@ func (h *APIHandler) requireUserID(c *gin.Context) (uuid.UUID, bool) {
 		return uuid.Nil, false
 	}
 	return userID, true
+}
+
+// sendNotFoundOr500 sends 404 with notFound if err matches one of missing,
+// else 500 with fallback.
+func (h *APIHandler) sendNotFoundOr500(c *gin.Context, err error, notFound, fallback string, missing ...error) {
+	for _, target := range missing {
+		if errors.Is(err, target) {
+			h.sendError(c, http.StatusNotFound, notFound)
+			return
+		}
+	}
+	h.sendError(c, http.StatusInternalServerError, fallback)
 }
 
 // getUserNameFromContext returns the authenticated user's display name, or ""
