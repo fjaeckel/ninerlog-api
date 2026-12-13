@@ -153,7 +153,11 @@ var easaMEPSETRule = ratingRule{
 		reqSectors := reqs[0]
 		reqInstructor := reqs[1]
 
-		profCheckDate, _ := rt.dp.GetLastProficiencyCheck(ctx, rt.license.UserID, rt.classes, rt.since)
+		profCheckDate, err := rt.dp.GetLastProficiencyCheck(ctx, rt.license.UserID, rt.classes, rt.since)
+		if err != nil {
+			rt.result.setEvaluationFailed()
+			return
+		}
 		reqProfCheck := profCheckRequirement(profCheckDate)
 		rt.result.Requirements = []Requirement{reqSectors, reqInstructor, reqProfCheck}
 
@@ -181,7 +185,11 @@ var easaIRRule = ratingRule{
 		reqs := buildReqs(progress, rt.rule.baseReqs)
 		reqIFRHours := reqs[0]
 
-		profCheckDate, _ := rt.dp.GetLastProficiencyCheck(ctx, rt.license.UserID, []models.ClassType{models.ClassTypeIR}, rt.since)
+		profCheckDate, err := rt.dp.GetLastProficiencyCheck(ctx, rt.license.UserID, []models.ClassType{models.ClassTypeIR}, rt.since)
+		if err != nil {
+			rt.result.setEvaluationFailed()
+			return
+		}
 		reqProfCheck := profCheckRequirement(profCheckDate)
 		hasProfCheck := reqProfCheck.Met
 
@@ -268,7 +276,11 @@ var easaLAPLRule = ratingRule{
 		}
 		allMetByExperience := allReqsMet(reqs)
 
-		profCheckDate, _ := rt.dp.GetLastProficiencyCheck(ctx, rt.license.UserID, rt.classes, rt.since)
+		profCheckDate, err := rt.dp.GetLastProficiencyCheck(ctx, rt.license.UserID, rt.classes, rt.since)
+		if err != nil {
+			rt.result.setEvaluationFailed()
+			return
+		}
 		reqProfCheck := profCheckRequirement(profCheckDate)
 		rt.result.Requirements = append(reqs, reqProfCheck)
 		setRecencyStatus(rt.result, allMetByExperience || reqProfCheck.Met)
@@ -352,7 +364,11 @@ var easaSPLRule = ratingRule{
 		}
 		allMetByExperience := allReqsMet(reqs)
 
-		profCheckDate, _ := rt.dp.GetLastProficiencyCheck(ctx, rt.license.UserID, []models.ClassType{rt.rating.ClassType}, rt.since)
+		profCheckDate, err := rt.dp.GetLastProficiencyCheck(ctx, rt.license.UserID, []models.ClassType{rt.rating.ClassType}, rt.since)
+		if err != nil {
+			rt.result.setEvaluationFailed()
+			return
+		}
 		reqProfCheck := profCheckRequirement(profCheckDate)
 		rt.result.Requirements = append(reqs, reqProfCheck)
 
@@ -480,7 +496,11 @@ var easaSPLTMGRule = ratingRule{
 		reqs = append(reqs, buildReqs(tmg, rt.rule.baseReqs[2:])...)
 		allMetByExperience := allReqsMet(reqs)
 
-		profCheckDate, _ := rt.dp.GetLastProficiencyCheck(ctx, rt.license.UserID, []models.ClassType{models.ClassTypeTMG}, rt.since)
+		profCheckDate, err := rt.dp.GetLastProficiencyCheck(ctx, rt.license.UserID, []models.ClassType{models.ClassTypeTMG}, rt.since)
+		if err != nil {
+			rt.result.setEvaluationFailed()
+			return
+		}
 		reqProfCheck := profCheckRequirement(profCheckDate)
 		rt.result.Requirements = append(reqs, reqProfCheck)
 
