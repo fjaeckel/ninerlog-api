@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
-	"strconv"
 	"testing"
 	"time"
 
@@ -110,6 +109,11 @@ func TestManualFlightSourceAndIndependentCredits(t *testing.T) {
 	minutes := 90
 	f := models.Flight{FlightTimeMethod: models.FlightTimeManual, ManualTotalTime: &minutes, TotalTime: 90, PICTime: 66, DualTime: 90, PICTimeOverride: true, DualTimeOverride: true}
 	flightcalc.ApplyAutoCalculations(&f, "Pilot", nil)
+	require.ErrorIs(t, f.ValidateTimeDistribution(), models.ErrInvalidTimeDistribution)
+	f.IsPIC, f.IsDual = true, true
+	f.CrewMembers = []models.FlightCrewMember{{Name: "Jane Instructor", Role: models.CrewRoleInstructor}}
+	flightcalc.ApplyAutoCalculations(&f, "Pilot", nil)
+	require.True(t, f.IsPICWhileDual())
 	require.Equal(t, 90, f.TotalTime)
 	require.Equal(t, 66, f.PICTime)
 	require.Equal(t, 90, f.DualTime)
@@ -133,36 +137,62 @@ func TestManualFlightSourceAndIndependentCredits(t *testing.T) {
 	require.Error(t, f.ValidateTimeDistribution())
 }
 
-func TestManualCSVExactRoundTrip(t *testing.T) {
-	for _, credit := range []int{66, 0} {
-		t.Run(strconv.Itoa(credit), func(t *testing.T) {
-			minutes := 83
-			dep, arr := "KORD", "KORD"
-			f := &models.Flight{Date: time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC), AircraftReg: "N12345", AircraftType: "C172", FlightTimeMethod: "manual", ManualTotalTime: &minutes, DepartureICAO: &dep, ArrivalICAO: &arr, TotalTime: 83, PICTime: credit, DualTime: credit, PICTimeOverride: true, DualTimeOverride: true}
-			var buf bytes.Buffer
-			w := csv.NewWriter(&buf)
-			writeStandardCSV(w, []*models.Flight{f}, exportPrefs{DateFormat: "YYYY-MM-DD", DecimalSeparator: "comma"})
-			w.Flush()
-			rows, err := csv.NewReader(&buf).ReadAll()
-			require.NoError(t, err)
-			row := map[string]string{}
-			for i, h := range rows[0] {
-				row[h] = rows[1][i]
-			}
-			mappings := map[string]generated.ImportColumnMapping{}
-			for _, m := range importtemplate.ByID("NINERLOG_CSV").Suggest(rows[0]) {
-				mappings[m.SourceColumn] = generated.ImportColumnMapping{SourceColumn: m.SourceColumn, TargetField: generated.ImportField(m.TargetField)}
-			}
-			mapped, extras, errs := mapImportRow(row, mappings, nil, nil)
-			require.Empty(t, errs)
-			restored := buildImportedFlight(uuid.New(), mapped, extras)
-			flightcalc.ApplyAutoCalculations(&restored, "Pilot", nil)
-			require.Equal(t, 83, restored.TotalTime)
-			require.Equal(t, &minutes, restored.ManualTotalTime)
-			require.Equal(t, credit, restored.PICTime)
-			require.Equal(t, credit, restored.DualTime)
-			require.True(t, restored.PICTimeOverride)
-			require.True(t, restored.DualTimeOverride)
-		})
+func TestManualCSVRoundTrip(t *testing.T) {
+	tests := []struct {
+		name              string
+		manual            int
+		pic, dual         int
+		entered           bool
+		wantTotal         int
+		wantPIC, wantDual int
+	}{
+		{name: "entered credits", manual: 90, pic: 42, dual: 48, entered: true, wantTotal: 90, wantPIC: 42, wantDual: 48},
+		{name: "entered zero credits", manual: 90, entered: true, wantTotal: 90},
+		{name: "derived credits", manual: 90, pic: 90, wantTotal: 90, wantPIC: 90},
+		{name: "decimal hours round to six minutes", manual: 83, pic: 83, wantTotal: 84, wantPIC: 84},
+	}
+	for _, tt := range tests {
+		for _, separator := range []string{"dot", "comma"} {
+			t.Run(tt.name+"/"+separator, func(t *testing.T) {
+				dep, arr := "KORD", "KORD"
+				minutes := tt.manual
+				f := &models.Flight{Date: time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC), AircraftReg: "N12345", AircraftType: "C172", FlightTimeMethod: "manual", ManualTotalTime: &minutes, DepartureICAO: &dep, ArrivalICAO: &arr, TotalTime: tt.manual, IsPIC: true, PICTime: tt.pic, DualTime: tt.dual, PICTimeOverride: tt.entered, DualTimeOverride: tt.entered}
+				var buf bytes.Buffer
+				w := csv.NewWriter(&buf)
+				prefs := exportPrefs{DateFormat: "YYYY-MM-DD", DecimalSeparator: separator}
+				writeStandardCSV(w, []*models.Flight{f}, prefs)
+				w.Flush()
+				rows, err := csv.NewReader(&buf).ReadAll()
+				require.NoError(t, err)
+				row := map[string]string{}
+				for i, h := range rows[0] {
+					row[h] = rows[1][i]
+				}
+				require.Equal(t, prefs.formatDecimal(tt.manual), row["ManualTotalTime"])
+				require.Equal(t, row["TotalTime"], row["ManualTotalTime"])
+				if tt.entered {
+					require.Equal(t, prefs.formatDecimal(tt.pic), row["PICEntered"])
+					require.Equal(t, prefs.formatDecimal(tt.dual), row["DualEntered"])
+				} else {
+					require.Empty(t, row["PICEntered"])
+					require.Empty(t, row["DualEntered"])
+				}
+				mappings := map[string]generated.ImportColumnMapping{}
+				for _, m := range importtemplate.ByID("NINERLOG_CSV").Suggest(rows[0]) {
+					mappings[m.SourceColumn] = generated.ImportColumnMapping{SourceColumn: m.SourceColumn, TargetField: generated.ImportField(m.TargetField)}
+				}
+				mapped, extras, errs := mapImportRow(row, mappings, nil, nil)
+				require.Empty(t, errs)
+				restored := buildImportedFlight(uuid.New(), mapped, extras)
+				flightcalc.ApplyAutoCalculations(&restored, "Pilot", nil)
+				require.Equal(t, tt.wantTotal, restored.TotalTime)
+				require.Equal(t, tt.wantTotal, *restored.ManualTotalTime)
+				require.Equal(t, tt.wantPIC, restored.PICTime)
+				require.Equal(t, tt.wantDual, restored.DualTime)
+				require.Equal(t, tt.entered, restored.PICTimeOverride)
+				require.Equal(t, tt.entered, restored.DualTimeOverride)
+				require.NoError(t, restored.ValidateTimeDistribution())
+			})
+		}
 	}
 }

@@ -43,10 +43,15 @@ func ApplyAutoCalculations(flight *models.Flight, userName string, aircraft *fli
 		return
 	}
 
-	if flight.ManualTotalTime != nil || models.EffectiveFlightTimeMethod(flight.FlightTimeMethod) != models.FlightTimeBlock || flight.TotalTime == 0 {
+	// An entered or Hobbs total is resolved from its source; a zero block
+	// total is recovered from the block times; a non-zero one is kept.
+	switch {
+	case flight.ManualTotalTime != nil || models.EffectiveFlightTimeMethod(flight.FlightTimeMethod) != models.FlightTimeBlock:
 		if minutes, err := ResolveFlightMinutes(flight); err == nil {
 			flight.TotalTime = minutes
 		}
+	case flight.TotalTime == 0:
+		flight.TotalTime = blockMinutes(flight)
 	}
 
 	role := determineUserRole(flight, userName, aircraft)
@@ -185,6 +190,27 @@ func applyPassengerCalculations(flight *models.Flight) {
 	flight.ApproachesCount = 0
 
 	calculateDistance(flight)
+}
+
+// blockMinutes returns the off-block to on-block duration in minutes, or 0
+// when either block time is absent or unparseable. Times after midnight are
+// treated as the following day.
+func blockMinutes(flight *models.Flight) int {
+	if flight.OffBlockTime == nil || flight.OnBlockTime == nil {
+		return 0
+	}
+	off, err := parseTimeOfDay(flight.Date, *flight.OffBlockTime)
+	if err != nil {
+		return 0
+	}
+	on, err := parseTimeOfDay(flight.Date, *flight.OnBlockTime)
+	if err != nil {
+		return 0
+	}
+	if !on.After(off) {
+		on = on.Add(24 * time.Hour)
+	}
+	return int(on.Sub(off).Minutes())
 }
 
 // determineUserRole is a thin wrapper over flightrules.DetermineRole.

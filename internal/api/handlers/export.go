@@ -101,6 +101,23 @@ func (p exportPrefs) formatDecimal(minutes int) string {
 	return s
 }
 
+// formatOptionalDecimal formats minutes like formatDecimal, or "" when nil.
+func (p exportPrefs) formatOptionalDecimal(minutes *int) string {
+	if minutes == nil {
+		return ""
+	}
+	return p.formatDecimal(*minutes)
+}
+
+// formatEntered formats an entered credit like formatDecimal, or "" when
+// the credit is not entered.
+func (p exportPrefs) formatEntered(minutes int, entered bool) string {
+	if !entered {
+		return ""
+	}
+	return p.formatDecimal(minutes)
+}
+
 func (p exportPrefs) formatHobbs(value *int) string {
 	s := models.FormatHobbsReading(value)
 	if p.DecimalSeparator == "comma" {
@@ -277,8 +294,9 @@ func writeStandardCSVWith(w *csv.Writer, flights []*models.Flight, prefs exportP
 			models.EffectiveFlightTimeMethod(f.FlightTimeMethod),
 			prefs.formatHobbs(f.HobbsStartTenths),
 			prefs.formatHobbs(f.HobbsEndTenths),
-			optionalExactDuration(f.ManualTotalTime),
-			exactDuration(f.PICTime), exactDuration(f.DualTime),
+			prefs.formatOptionalDecimal(f.ManualTotalTime),
+			prefs.formatEntered(f.PICTime, f.PICTimeOverride),
+			prefs.formatEntered(f.DualTime, f.DualTimeOverride),
 			strconv.FormatBool(f.PICTimeOverride), strconv.FormatBool(f.DualTimeOverride),
 		}
 		csvWrite(w, marks.row(row, f))
@@ -389,26 +407,4 @@ func (h *APIHandler) BackupPayloadBuilder() *cloudbackup.DefaultJSONBuilder {
 		AttachCrew:     h.AttachCrewMembers,
 		Privileges:     h.licencePrivilegeService,
 	}
-}
-
-func optionalExactDuration(minutes *int) string {
-	if minutes == nil {
-		return ""
-	}
-	return fmtDec(*minutes)
-}
-
-func exactDuration(minutes int) string { return fmt.Sprintf("%d:%02d", minutes/60, minutes%60) }
-
-// standardRecordedDuration encodes decimal hours to minute-roundtrip precision.
-func standardRecordedDuration(minutes int, prefs exportPrefs) string {
-	precision := 4
-	if minutes%6 == 0 {
-		precision = 1
-	}
-	value := strconv.FormatFloat(float64(minutes)/60, 'f', precision, 64)
-	if prefs.DecimalSeparator == "comma" {
-		value = strings.Replace(value, ".", ",", 1)
-	}
-	return value
 }
