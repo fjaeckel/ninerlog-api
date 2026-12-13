@@ -59,6 +59,7 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 	}
 
 	existingFlights, _ := h.flightService.ListFlights(ctx, userID, nil)
+	duplicates := newDuplicateIndex(existingFlights)
 
 	mappingLookup := confirmMappings(session)
 	auxColumns := sessionAuxColumns(session)
@@ -118,7 +119,7 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 			continue
 		}
 
-		if !includeDups && findDuplicate(flight, existingFlights) != nil {
+		if !includeDups && duplicates.find(flight) != nil {
 			dups++
 			skipped++
 			continue
@@ -550,11 +551,33 @@ func firstColumnValue(row map[string]string, cols []string, normalize func(strin
 // duplicateToleranceMinutes is the time difference within which two flights match.
 const duplicateToleranceMinutes = 6
 
-// findDuplicate returns the ID of the existing flight or session that a mapped
+// dupKey is the date (YYYY-MM-DD) and kind of a flight.
+type dupKey struct {
+	date string
+	sim  bool
+}
+
+// duplicateIndex holds existing flights by dupKey, each bucket in input order.
+type duplicateIndex map[dupKey][]*models.Flight
+
+// newDuplicateIndex indexes existing for find.
+func newDuplicateIndex(existing []*models.Flight) duplicateIndex {
+	idx := make(duplicateIndex, len(existing))
+	for _, e := range existing {
+		k := dupKey{date: e.Date.Format("2006-01-02"), sim: e.IsSimulator}
+		idx[k] = append(idx[k], e)
+	}
+	return idx
+}
+
+// find returns the ID of the first indexed flight or session that a mapped
 // row duplicates, or nil.
-func findDuplicate(flight generated.FlightCreate, existing []*models.Flight) *openapi_types.UUID {
+func (idx duplicateIndex) find(flight generated.FlightCreate) *openapi_types.UUID {
 	sim := isSimulatorCreate(&flight)
-	date := flight.Date.String()
+	candidates := idx[dupKey{date: flight.Date.String(), sim: sim}]
+	if len(candidates) == 0 {
+		return nil
+	}
 	within := func(a, b int) bool { return max(a-b, b-a) <= duplicateToleranceMinutes }
 	sameAirport := func(stored *string, imported string) bool {
 		if stored == nil {
@@ -562,19 +585,26 @@ func findDuplicate(flight generated.FlightCreate, existing []*models.Flight) *op
 		}
 		return strings.EqualFold(*stored, imported)
 	}
-	for _, e := range existing {
-		if e.Date.Format("2006-01-02") != date || e.IsSimulator != sim {
-			continue
-		}
+	var fstd, reg, dep, arr string
+	var minutes int
+	if sim {
+		fstd = safeStr(flight.FstdType)
+		minutes = getIntOrDefault(flight.SimulatedFlightTime, 0)
+	} else {
+		reg = safeStr(flight.AircraftReg)
+		dep, arr = safeStr(flight.DepartureIcao), safeStr(flight.ArrivalIcao)
+		minutes = importedTotalTime(flight)
+	}
+	for _, e := range candidates {
 		var match bool
 		if sim {
-			match = strings.EqualFold(safeStr(e.FSTDType), safeStr(flight.FstdType)) &&
-				within(e.SimulatedFlightTime, getIntOrDefault(flight.SimulatedFlightTime, 0))
+			match = strings.EqualFold(safeStr(e.FSTDType), fstd) &&
+				within(e.SimulatedFlightTime, minutes)
 		} else {
-			match = strings.EqualFold(e.AircraftReg, safeStr(flight.AircraftReg)) &&
-				sameAirport(e.DepartureICAO, safeStr(flight.DepartureIcao)) &&
-				sameAirport(e.ArrivalICAO, safeStr(flight.ArrivalIcao)) &&
-				within(e.TotalTime, importedTotalTime(flight))
+			match = strings.EqualFold(e.AircraftReg, reg) &&
+				sameAirport(e.DepartureICAO, dep) &&
+				sameAirport(e.ArrivalICAO, arr) &&
+				within(e.TotalTime, minutes)
 		}
 		if match {
 			id := openapi_types.UUID(e.ID)
