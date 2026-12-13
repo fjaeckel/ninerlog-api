@@ -178,6 +178,7 @@ func (h *APIHandler) PreviewImport(c *gin.Context) {
 	sessionMu.Unlock()
 
 	existingFlights, _ := h.flightService.ListFlights(c.Request.Context(), userID, nil)
+	duplicates := newDuplicateIndex(existingFlights)
 
 	// Type lookup from the fleet, then the ForeFlight Aircraft Table.
 	aircraftTypes := h.newImportTypeLookup(c, userID)
@@ -215,7 +216,7 @@ func (h *APIHandler) PreviewImport(c *gin.Context) {
 		}
 
 		if skipDups {
-			if dupID := findDuplicate(flight, existingFlights); dupID != nil {
+			if dupID := duplicates.find(flight); dupID != nil {
 				flights = append(flights, generated.ImportPreviewFlight{
 					RowIndex:         rowIdx,
 					Status:           "duplicate",

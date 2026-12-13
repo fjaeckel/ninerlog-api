@@ -105,12 +105,12 @@ func TestFindDuplicate_SimulatorSession(t *testing.T) {
 	}}
 	row := map[string]string{"Date": "2026-01-15", "Type": "A320", "Device": "ffs a320", "Sim": "4:00"}
 	flight, _, _ := mapImportRow(row, simMappings(), nil, nil)
-	if findDuplicate(flight, existing) == nil {
+	if newDuplicateIndex(existing).find(flight) == nil {
 		t.Error("same session not found")
 	}
 	row["Sim"] = "2:00"
 	flight, _, _ = mapImportRow(row, simMappings(), nil, nil)
-	if findDuplicate(flight, existing) != nil {
+	if newDuplicateIndex(existing).find(flight) != nil {
 		t.Error("shorter session reported as duplicate")
 	}
 }
@@ -134,7 +134,7 @@ func TestFindDuplicate_BlockTimesWithoutTotal(t *testing.T) {
 	}}
 	row := map[string]string{"Date": "2026-01-15", "Reg": "D-EABC", "Type": "C172", "From": "EDDF", "To": "EDDH", "Off": "08:00", "On": "09:30"}
 	flight, _, _ := mapImportRow(row, simMappings(), nil, nil)
-	if findDuplicate(flight, existing) == nil {
+	if newDuplicateIndex(existing).find(flight) == nil {
 		t.Error("flight with block times not found")
 	}
 }
