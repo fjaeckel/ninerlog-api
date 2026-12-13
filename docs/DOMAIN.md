@@ -83,7 +83,9 @@ function-time sum:
 A 96-minute flight review is therefore 96 minutes of total time, 96 of PIC and 96 of dual
 received — not 192 minutes of function time. Outside such a flight PIC and dual minutes
 never coexist: `PICTime > 0 && DualTime > 0` without both flags fails with
-`ErrInvalidTimeDistribution`.
+`ErrInvalidTimeDistribution`. The one exception is entered PIC or dual credit
+(`PICTimeOverride` / `DualTimeOverride`, see "Hobbs flight time"): there the two may both be
+positive on any flight, as separate minutes that sum to no more than `TotalTime`.
 
 The pilot declares it; it is never inferred from the crew list.
 
@@ -781,12 +783,21 @@ layouts continue to show recorded totals without adding nonstandard meter column
 Quick Log captures block events and remains a block-based workflow.
 
 Direct entry uses `manualTotalTime` as the original positive integer-minute source. Independent PIC
-and dual-received overrides support partial credit, including safety-pilot entries, and may overlap.
+and dual-received overrides support partial credit, including safety-pilot entries.
 Omitted credits retain crew-based derivation; explicit zero differs from automatic calculation.
 Declared PICUS/SPIC/SIC/relief continue to share the remaining function time. Positive dual credit
 suppresses automatic solo time. Existing strict-mode downward-only checks include these overrides.
 
-Currency keeps raw PIC and dual aggregates. For combined PIC-or-dual requirements, independent
-credits are conservatively treated as fully overlapping: each flight contributes the larger credit,
-not their sum. This avoids inventing eligible time without interval/overlap data. The longest training
-flight metric uses recorded dual minutes, so partial instruction cannot qualify an entire flight.
+`ValidateTimeDistribution` checks a flight with either override set as follows: entered PIC and
+dual are each at most `TotalTime` (`ErrInvalidFunctionTime`), and when both are positive their
+sum is at most `TotalTime` (`ErrInvalidTimeDistribution`) unless the flight is declared PIC while
+dual (`IsPIC` and `IsDual`, "PIC while receiving instruction" above). Only that declaration lets
+the two credits share minutes. A flight without overrides keeps the rule above unchanged.
+
+Currency keeps raw PIC and dual aggregates. For combined PIC-or-dual requirements
+(`mPICOrDualMinutes`, SFCL.160) a flight contributes `PICTime + DualTime − overlap`, where the
+overlap (`pic_dual_overlap_minutes`, `Flight.PICDualOverlap`) is the smaller of the two on a flight
+declared PIC while dual and zero on every other flight, overrides or not. A 75-minute glider
+flight with 30 entered PIC minutes and 45 dual minutes therefore credits 75 minutes. The longest
+training flight metric (`mLongestTrainingFlight`) is the largest `TotalTime` among flights with
+`DualTime > 0`, whether the dual minutes are derived or entered.

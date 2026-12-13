@@ -1,0 +1,224 @@
+{
+ "capzlog.csv": {
+  "template": "CAPZLOG_CSV",
+  "rows": [
+   {
+    "total": 127,
+    "pic": 127,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   }
+  ]
+ },
+ "flylog.csv": {
+  "template": "FLYLOG_CSV",
+  "rows": [
+   {
+    "total": 48,
+    "pic": 0,
+    "dual": 48,
+    "session": false,
+    "errFields": []
+   }
+  ]
+ },
+ "foreflight.csv": {
+  "template": "FOREFLIGHT_CSV",
+  "rows": [
+   {
+    "total": 90,
+    "pic": 0,
+    "dual": 90,
+    "session": false,
+    "errFields": []
+   },
+   {
+    "total": 0,
+    "pic": 0,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   }
+  ]
+ },
+ "logten-dynamic-export.txt": {
+  "template": "LOGTEN_CSV",
+  "rows": [
+   {
+    "total": 0,
+    "pic": 0,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   }
+  ]
+ },
+ "myflightbook.csv": {
+  "template": "MYFLIGHTBOOK_CSV",
+  "rows": [
+   {
+    "total": 162,
+    "pic": 162,
+    "dual": 0,
+    "session": false,
+    "errFields": [
+     "arrivalIcao",
+     "departureIcao"
+    ]
+   }
+  ]
+ },
+ "ninerlog-easa.csv": {
+  "template": "EASA_CSV",
+  "rows": [
+   {
+    "total": 0,
+    "pic": 0,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   },
+   {
+    "total": 0,
+    "pic": 0,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   }
+  ]
+ },
+ "ninerlog-faa.csv": {
+  "template": "FAA_CSV",
+  "rows": [
+   {
+    "total": 90,
+    "pic": 90,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   },
+   {
+    "total": 48,
+    "pic": 48,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   }
+  ]
+ },
+ "ninerlog-standard.csv": {
+  "template": "NINERLOG_CSV",
+  "rows": [
+   {
+    "total": 90,
+    "pic": 0,
+    "dual": 90,
+    "session": false,
+    "errFields": []
+   },
+   {
+    "total": 0,
+    "pic": 0,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   }
+  ]
+ },
+ "ninerlog-weblogbook.csv": {
+  "template": "WEB_LOGBOOK_CSV",
+  "rows": [
+   {
+    "total": 90,
+    "pic": 90,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   },
+   {
+    "total": 45,
+    "pic": 45,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   }
+  ]
+ },
+ "skydemon.csv": {
+  "template": "SKYDEMON_CSV",
+  "rows": [
+   {
+    "total": 0,
+    "pic": 0,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   }
+  ]
+ },
+ "vereinsflieger-extended.csv": {
+  "template": "VEREINSFLIEGER_EXTENDED_CSV",
+  "rows": [
+   {
+    "total": 0,
+    "pic": 0,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   },
+   {
+    "total": 0,
+    "pic": 0,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   },
+   {
+    "total": 0,
+    "pic": 0,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   }
+  ]
+ },
+ "vereinsflieger.csv": {
+  "template": "VEREINSFLIEGER_CSV",
+  "rows": [
+   {
+    "total": 0,
+    "pic": 0,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   },
+   {
+    "total": 0,
+    "pic": 0,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   },
+   {
+    "total": 0,
+    "pic": 0,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   }
+  ]
+ },
+ "wader.csv": {
+  "template": "WADER_CSV",
+  "rows": [
+   {
+    "total": 0,
+    "pic": 0,
+    "dual": 0,
+    "session": false,
+    "errFields": []
+   }
+  ]
+ }
+}

@@ -71,7 +71,13 @@ func TestManualFlightIndependentCredits(t *testing.T) {
 	c := NewE2EClient(t)
 	registerAndLogin(t, c, uniqueEmail("manualcredit"), "SecurePass123!", "Manual Pilot")
 	requireStatus(t, c.PATCH("/users/me", map[string]interface{}{"defaultFlightTimeMethod": "manual"}), 200)
-	r := c.POST("/flights", map[string]interface{}{"date": today(), "aircraftReg": "N483MC", "aircraftType": "C172", "departureIcao": "KORD", "arrivalIcao": "KORD", "landings": 1, "manualTotalTime": 90, "overridePicTime": 66, "overrideDualTime": 90, "simulatedInstrumentTime": 30})
+	split := map[string]interface{}{"date": today(), "aircraftReg": "N483MC", "aircraftType": "C172", "departureIcao": "KORD", "arrivalIcao": "KORD", "landings": 1, "manualTotalTime": 75, "overridePicTime": 30, "overrideDualTime": 45}
+	requireStatus(t, c.POST("/flights", split), 201)
+	split["manualTotalTime"], split["overrideDualTime"] = 90, 90
+	split["overridePicTime"] = 66
+	requireStatus(t, c.POST("/flights", split), 400)
+	instructor := []map[string]interface{}{{"name": "Jane Instructor", "role": "Instructor"}}
+	r := c.POST("/flights", map[string]interface{}{"date": today(), "aircraftReg": "N483MC", "aircraftType": "C172", "departureIcao": "KORD", "arrivalIcao": "KORD", "landings": 1, "manualTotalTime": 90, "overridePicTime": 66, "overrideDualTime": 90, "simulatedInstrumentTime": 30, "isPic": true, "crewMembers": instructor})
 	requireStatus(t, r, 201)
 	var f map[string]interface{}
 	r.MustJSON(t, &f)
@@ -99,7 +105,7 @@ func TestManualFlightIndependentCredits(t *testing.T) {
 	requireStatus(t, r, 200)
 	r.MustJSON(t, &f)
 	assertInt(t, "explicit zero PIC", gi(f, "picTime"), 0)
-	assertInt(t, "automatic dual", gi(f, "dualTime"), 0)
+	assertInt(t, "automatic dual", gi(f, "dualTime"), 90)
 }
 
 func TestHobbsUpdateCompatibility(t *testing.T) {

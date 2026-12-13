@@ -316,8 +316,8 @@ var foreFlightTemplate = register(&Template{
 		"distance":        FieldIgnore,
 		"daytakeoffs":     FieldIgnore,
 		"nighttakeoffs":   FieldIgnore,
-		"hobbsstart":      FieldHobbsStart,
-		"hobbsend":        FieldHobbsEnd,
+		"hobbsstart":      FieldIgnore,
+		"hobbsend":        FieldIgnore,
 		"tachstart":       FieldIgnore,
 		"tachend":         FieldIgnore,
 		"onduty":          FieldIgnore,
@@ -359,19 +359,14 @@ var ninerlogTemplate = register(&Template{
 		"To move an entire account — aircraft, licences and credentials as well as flights — use Restore JSON Backup instead.",
 	},
 	DateFormat: "2006-01-02",
-	Columns: merge(coreColumns, foreFlightTemplate.Columns, map[string]Field{
-		"manualtotaltime": FieldManualTotalTime,
-		"picentered":      FieldPICTime, "dualentered": FieldDualTime, "pictimeoverride": FieldPICTimeOverride, "dualtimeoverride": FieldDualTimeOverride,
-		"flighttimemethod": FieldFlightTimeMethod,
-		"hobbsstart":       FieldHobbsStart,
-		"hobbsend":         FieldHobbsEnd,
-		"aircrafttype":     FieldAircraftType,
-		"ifrtime":          FieldIFRTime,
-		"approachescount":  FieldApproachesCount,
-		"picname":          FieldPerson1,
-		"endorsements":     FieldRemarks,
-		"multipilottime":   FieldIgnore,
-		"fstdtype":         FieldIgnore,
+	Columns: merge(coreColumns, foreFlightTemplate.Columns, ninerlogFlightTimeColumns, map[string]Field{
+		"aircrafttype":    FieldAircraftType,
+		"ifrtime":         FieldIFRTime,
+		"approachescount": FieldApproachesCount,
+		"picname":         FieldPerson1,
+		"endorsements":    FieldRemarks,
+		"multipilottime":  FieldIgnore,
+		"fstdtype":        FieldIgnore,
 	}),
 	Signature: []string{
 		"aircrafttype", "ifrtime", "approachescount", "picname",
@@ -1198,21 +1193,14 @@ var genericTemplate = register(&Template{
 // genericExtraColumns are spellings that belong to no single template but show
 // up in hand-kept spreadsheets and one-off exports.
 var genericExtraColumns = map[string]Field{
-	"t/o":               FieldIgnore,
-	"land":              FieldIgnore,
-	"aircraft":          FieldAircraftReg,
-	"aircraft id":       FieldAircraftReg,
-	"aircraftid":        FieldAircraftReg,
-	"aircraftreg":       FieldAircraftReg,
-	"tail number":       FieldAircraftReg,
-	"aircrafttype":      FieldAircraftType,
-	"type":              FieldAircraftType,
-	"total time":        FieldTotalTime,
-	"sim instrument":    FieldSimulatedInstrumentTime,
-	"actual instrument": FieldActualInstrumentTime,
-	"dual received":     FieldDualTime,
-	"typecode":          FieldAircraftType,
-	"type code":         FieldAircraftType,
+	"aircraft":     FieldAircraftReg,
+	"aircraft id":  FieldAircraftReg,
+	"aircraftid":   FieldAircraftReg,
+	"aircraftreg":  FieldAircraftReg,
+	"tail number":  FieldAircraftReg,
+	"aircrafttype": FieldAircraftType,
+	"typecode":     FieldAircraftType,
+	"type code":    FieldAircraftType,
 
 	"departure":      FieldDepartureIcao,
 	"departure icao": FieldDepartureIcao,
@@ -1311,16 +1299,15 @@ var _ = []*Template{
 	skyDemonTemplate, webLogbookTemplate, easaTemplate, faaTemplate,
 }
 
-// flightSourceColumns are the portable source and credit columns.
-var flightSourceColumns = map[string]Field{
-	"picentered":       FieldPICTime,
-	"dualentered":      FieldDualTime,
-	"manualtotaltime":  FieldManualTotalTime,
-	"pictime":          FieldPICTime,
-	"dualtime":         FieldDualTime,
-	"pictimeoverride":  FieldPICTimeOverride,
-	"dualtimeoverride": FieldDualTimeOverride,
+// ninerlogFlightTimeColumns are the flight-time source and credit headers of
+// the NinerLog standard CSV export.
+var ninerlogFlightTimeColumns = map[string]Field{
 	"flighttimemethod": FieldFlightTimeMethod,
 	"hobbsstart":       FieldHobbsStart,
 	"hobbsend":         FieldHobbsEnd,
+	"manualtotaltime":  FieldManualTotalTime,
+	"picentered":       FieldPICTime,
+	"dualentered":      FieldDualTime,
+	"pictimeoverride":  FieldPICTimeOverride,
+	"dualtimeoverride": FieldDualTimeOverride,
 }

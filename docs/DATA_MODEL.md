@@ -572,3 +572,5 @@ and explicitly convert those records/preferences before downgrading.
   entered flights and optional as a recorded-total override when a calculated source is selected. Migration does not convert legacy manual `total_time` overrides to this source.
 - `flights.pic_time_override` / `dual_time_override`: false by default; retain independently entered
   minute credits. Existing rows preserve crew-based behavior and PIC-while-dual declarations.
+  The flags never mark PIC and dual minutes as shared: currency's `pic_dual_overlap_minutes`
+  counts only rows with `is_pic AND is_dual`.

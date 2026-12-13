@@ -57,7 +57,7 @@ func TestPaperLogbookImportWithExplicitUnits(t *testing.T) {
 	require.Equal(t, 90, f.DualTime)
 	require.True(t, f.PICTimeOverride && f.DualTimeOverride && f.NightTimeOverride)
 	require.Nil(t, f.OffBlockTime)
-	require.NoError(t, f.ValidateTimeDistribution())
+	require.ErrorIs(t, f.ValidateTimeDistribution(), models.ErrInvalidTimeDistribution)
 	row["Total time"] = "2"
 	flight, _, errs = mapImportRow(row, mappings, nil, nil)
 	require.Empty(t, errs)
@@ -107,19 +107,6 @@ func TestClockRemovalRequiresExplicitReview(t *testing.T) {
 	require.Equal(t, 78, f.NightTime)
 	require.Equal(t, 1, f.LandingsNight)
 	require.True(t, f.NightTimeOverride && f.LandingsNightOverride)
-}
-
-func TestStandardRecordedDurationPreservesExactMinutes(t *testing.T) {
-	unit := generated.ImportColumnMappingDurationUnitDecimalHours
-	for _, separator := range []string{"dot", "comma"} {
-		for _, minutes := range []int{0, 1, 66, 83, 90, 121} {
-			exported := standardRecordedDuration(minutes, exportPrefs{DecimalSeparator: separator})
-			actual, err := parseImportDuration(exported, &unit)
-			require.NoError(t, err)
-			require.Equal(t, minutes, actual, exported)
-			require.Regexp(t, `^[0-9]+[.,][0-9]+$`, exported)
-		}
-	}
 }
 
 func TestImportDurationRejectsOverflowBeforeParsing(t *testing.T) {

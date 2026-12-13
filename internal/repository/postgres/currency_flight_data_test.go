@@ -162,3 +162,25 @@ func TestGetLandingDaysByULKind(t *testing.T) {
 		t.Errorf("expectations: %v", err)
 	}
 }
+
+func TestGetProgressAll_PICDualOverlapOnlyOnPICWhileDual(t *testing.T) {
+	p, mock, done := newCurrencyDataProvider(t)
+	defer done()
+
+	userID := uuid.New()
+	since := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+	mock.ExpectQuery(regexp.QuoteMeta("COALESCE(SUM(LEAST(f.pic_time, f.dual_time)) FILTER (WHERE f.is_pic AND f.is_dual), 0) as pic_dual_overlap_minutes")).
+		WithArgs(userID, since, nil).
+		WillReturnRows(sqlmock.NewRows(progressColumns).AddRow(1, 75, 30, 0, 45, 0, 1, 1, 0, 0, 0, 1, 1, 75, 0))
+
+	got, err := p.GetProgressAll(context.Background(), userID, since)
+	if err != nil {
+		t.Fatalf("GetProgressAll: %v", err)
+	}
+	if got.PICMinutes+got.InstructorMinutes-got.PICDualOverlapMinutes != 75 {
+		t.Errorf("PIC-or-dual minutes = %+v, want 75", got)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Errorf("expectations: %v", err)
+	}
+}

@@ -344,6 +344,9 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 	return flight, extras, errs
 }
 
+// importMaxRowMinutes bounds a row's Hobbs difference and entered total.
+const importMaxRowMinutes = 24 * 60
+
 // resolveImportedFlightTime sets the row's flight-time method and total. An
 // unset method is hobbs when the row has a meter reading, manual when it has
 // an entered total, and block otherwise.
@@ -383,9 +386,16 @@ func resolveImportedFlightTime(flight *generated.FlightCreate, mappings map[stri
 		case errors.Is(err, models.ErrHobbsReadings), errors.Is(err, models.ErrHobbsOrder):
 			*errs = append(*errs, fieldError{"hobbsEnd", err.Error()})
 		}
+	} else if source.ManualTotalTime == nil && source.FlightTimeMethod == models.FlightTimeHobbs && minutes > importMaxRowMinutes {
+		*errs = append(*errs, fieldError{"hobbsEnd", fmt.Sprintf("Hobbs difference of %s exceeds 24:00 for one flight", fmtDecTotal(minutes))})
+	} else if source.ManualTotalTime != nil && minutes > importMaxRowMinutes {
+		*errs = append(*errs, fieldError{"manualTotalTime", fmt.Sprintf("Entered flight time of %s exceeds 24:00 for one flight", fmtDecTotal(minutes))})
 	} else if source.ManualTotalTime != nil || flight.TotalTime == nil || *flight.TotalTime == minutes || policy == generated.Calculated {
 		flight.TotalTime = &minutes
 	} else if policy == generated.Recorded {
+		if *flight.TotalTime > importMaxRowMinutes {
+			*errs = append(*errs, fieldError{"totalTime", fmt.Sprintf("Recorded flight time of %s exceeds 24:00 for one flight", fmtDecTotal(*flight.TotalTime))})
+		}
 		flight.ManualTotalTime = flight.TotalTime
 	} else {
 		*errs = append(*errs, fieldError{"totalTime", fmt.Sprintf("Recorded total %d min differs from calculated %d min; choose which total to use", *flight.TotalTime, minutes)})
