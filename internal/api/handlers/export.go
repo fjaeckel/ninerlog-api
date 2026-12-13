@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -94,6 +95,31 @@ func (p exportPrefs) formatDate(t time.Time) string {
 
 func (p exportPrefs) formatDecimal(minutes int) string {
 	s := duration.FormatDecimal(minutes)
+	if p.DecimalSeparator == "comma" {
+		return strings.Replace(s, ".", ",", 1)
+	}
+	return s
+}
+
+// exactOptionalDuration formats minutes as H:MM, or "" when nil.
+func exactOptionalDuration(minutes *int) string {
+	if minutes == nil {
+		return ""
+	}
+	return duration.FormatColonHM(*minutes)
+}
+
+// exactEnteredDuration formats an entered credit as H:MM, or "" when the
+// credit is not entered.
+func exactEnteredDuration(minutes int, entered bool) string {
+	if !entered {
+		return ""
+	}
+	return duration.FormatColonHM(minutes)
+}
+
+func (p exportPrefs) formatHobbs(value *int) string {
+	s := models.FormatHobbsReading(value)
 	if p.DecimalSeparator == "comma" {
 		return strings.Replace(s, ".", ",", 1)
 	}
@@ -215,6 +241,7 @@ func writeStandardCSVWith(w *csv.Writer, flights []*models.Flight, prefs exportP
 		"IFRTime", "Remarks",
 		"PICName", "MultiPilotTime", "FSTDType", "Endorsements",
 		"PICUS", "SPIC", "ExaminerTime", "ReliefTime",
+		"FlightTimeMethod", "HobbsStart", "HobbsEnd", "ManualTotalTime", "PICEntered", "DualEntered", "PICTimeOverride", "DualTimeOverride",
 	}
 	csvWrite(w, marks.header(headers))
 
@@ -264,6 +291,13 @@ func writeStandardCSVWith(w *csv.Writer, flights []*models.Flight, prefs exportP
 			prefs.formatDecimal(f.SPICTime),
 			prefs.formatDecimal(f.ExaminerTime),
 			prefs.formatDecimal(f.ReliefTime),
+			models.EffectiveFlightTimeMethod(f.FlightTimeMethod),
+			prefs.formatHobbs(f.HobbsStartTenths),
+			prefs.formatHobbs(f.HobbsEndTenths),
+			exactOptionalDuration(f.ManualTotalTime),
+			exactEnteredDuration(f.PICTime, f.PICTimeOverride),
+			exactEnteredDuration(f.DualTime, f.DualTimeOverride),
+			strconv.FormatBool(f.PICTimeOverride), strconv.FormatBool(f.DualTimeOverride),
 		}
 		csvWrite(w, marks.row(row, f))
 	}

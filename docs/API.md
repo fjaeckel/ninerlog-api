@@ -968,3 +968,124 @@ history. See [FEATURES.md](./FEATURES.md#cloud-backups).
 > When you add or change an endpoint, update `api-spec/openapi.yaml` first, regenerate,
 > implement the handler/service, add tests, and update this document and
 > [FEATURES.md](./FEATURES.md) if the feature surface changed.
+
+## Flight time source (frontend issue #483)
+
+`User.defaultFlightTimeMethod` and `PATCH /users/me.defaultFlightTimeMethod` accept `block`
+(default), `hobbs`, or `manual`. The preference applies when creating a flight without an explicit method or block timestamps.
+Older clients that send block timestamps and omit `flightTimeMethod` continue to create block
+flights. The preference never changes existing flights, and FSTD creation defaults to block.
+
+Flight responses, creates, updates and backup flights carry `flightTimeMethod`,
+`hobbsStartTenths` and `hobbsEndTenths`. Meter readings are integers in tenths of an hour:
+15234 represents 1523.4 hours. Readings range from 0 to 99999999; both are required when
+calculating a Hobbs duration, and the end must exceed the start. Invalid methods or readings return 400.
+Create totals are calculated by the server. Hobbs total minutes equal `(end - start) * 6`.
+Block timestamps remain optional on Hobbs flights and never replace the meter-based total.
+
+Updates retain an omitted method and omitted readings. Switching to block requires a complete
+pair of block timestamps unless an explicit total is retained. Meter observations remain in the
+record unless explicitly cleared with JSON null. Editing unrelated fields preserves recorded totals.
+Simulator entries reject Hobbs methods/readings; passenger entries retain the readings but log
+zero flight time, following the existing passenger rules. Converting a Hobbs or Entered flight,
+or one with an entered total, to an FSTD session (`isSimulator: true`) returns 400 unless the
+same request sends `flightTimeMethod: "block"` and null `hobbsStartTenths`, `hobbsEndTenths` and
+`manualTotalTime`; the message names those fields, and nothing is cleared implicitly.
+
+`PUT /flights/{id}` and `totalTime`:
+
+- A block flight without an entered total keeps the legacy rules: a complete pair of new block
+  times recomputes `totalTime` and wins over a `totalTime` in the same request; otherwise
+  `totalTime` is stored as sent.
+- On a Hobbs or Entered flight, a flight with an entered total, or a request that changes
+  `flightTimeMethod`, a `totalTime` equal to the stored total, the stored source minutes or the
+  minutes the updated source resolves to is an echo and changes nothing. Any other value is
+  the pilot setting the total: it is stored as `manualTotalTime`, so it stays authoritative,
+  and the method and Hobbs readings are kept.
+- Block times sent for such a flight are stored; they recompute the total only on a block flight
+  without an entered total.
+- A request that changes `manualTotalTime` and sends a `totalTime` that is not an echo and
+  differs from the resolved total returns 400. Echoing the stored pair, including a passenger
+  flight's stored `totalTime` of 0 with its `manualTotalTime`, succeeds.
+- A Hobbs or entered duration over 24 hours (1440 minutes) returns 400; legacy block totals are
+  not bounded.
+
+Clearing `offBlockTime`, `onBlockTime`, `departureTime` or `arrivalTime` on a Hobbs, Entered or
+entered-total flight takes an optional `clockTimePolicy`: `preserve` freezes the night time and
+take-off/landing splits as overrides, `recalculate` resets the automatic night time. Without a
+policy the clocks are cleared and the regular auto-calculation runs, as for any older client;
+the policy is required (400) only when the request also sends `flightTimeMethod`,
+`manualTotalTime`, `hobbsStartTenths` or `hobbsEndTenths`. A signed flight answers 409 before
+any of these validations.
+
+Times of day on create and update accept `HH:MM` or `HH:MM:SS`; fractional seconds and a zone
+suffix (`Z`, `+02`, `+02:00`) are dropped. Departure and arrival times are otherwise stored as
+sent; invalid block times return 400 `Invalid block times format`. Flight time errors carry
+fixed messages.
+
+CSV import adds the target fields `flightTimeMethod`, `hobbsStart`, `hobbsEnd`,
+`manualTotalTime`, `picTime`, `dualTime`, `picTimeOverride` and `dualTimeOverride`. Only the
+NinerLog Standard CSV template suggests them, and only for its own export headers
+(`FlightTimeMethod`, `HobbsStart`, `HobbsEnd`, `ManualTotalTime`, `PICEntered`, `DualEntered`,
+`PICTimeOverride`, `DualTimeOverride`). Every other template suggests exactly what it did
+before these fields existed: ForeFlight's `HobbsStart`/`HobbsEnd` stay ignored, and headers
+such as `PIC Time`, `Dual Time` or `Dual Received` keep their previous suggestion (the
+`isPic`/`isDual` crew-role fields, or unmapped). An existing file therefore imports as Block
+with the same totals and calculated credits as before. A pilot opts in by mapping a column to
+one of the new fields by hand on the mapping screen.
+
+Row rules for the new fields:
+
+- Meter readings are decimal hours with at most one decimal place (dot or comma), independent
+  of the duration format. A mapped reading makes the row Hobbs unless a method column is
+  mapped; a Hobbs row needs both readings, and the end must exceed the start.
+- A mapped entered total (`manualTotalTime`) makes the row Entered unless a method is mapped.
+- A Hobbs difference or entered total above 24:00 on one row is a row error. The legacy
+  `totalTime` column of a Block row is not bounded.
+- `picTime` / `dualTime`: an empty cell is not set, and the credit is derived from the crew as
+  usual. Any duration, including `0` or `0:00`, is an explicit credit stored with its override
+  flag. A mapped `picTimeOverride` / `dualTimeOverride` cell of `false` drops the credit.
+  A credit above the row's total is a row error. When both credits are positive and together
+  exceed the total (a paper logbook with PIC 1.5 and dual 1.5 in 1.5 h), the row is declared
+  PIC-while-dual, as with a mapped `isPic` column; a PIC/dual split within the total stays
+  undeclared. Auto-calculation keeps an explicit PIC-while-dual declaration with an entered dual
+  credit even without an instructor in the crew.
+- Rows without a method, reading or entered total import as Block, independent of the user's
+  default method.
+- A mapped total that conflicts with the calculated source uses the calculated total by
+  default. Set `totalTimePolicy` to `review` to reject a conflicting row or `recorded` to keep
+  that row's recorded total (also bounded at 24:00).
+
+The Entered source (API enum `manual`) requires a positive `manualTotalTime` in whole
+minutes. Block and Hobbs entries may use the same field to keep a recorded total without
+discarding their optional clocks or meter readings. The recorded total survives edits and
+recalculation until explicitly removed. An older client's `totalTime` echo does not change
+an existing recorded duration; a changed `totalTime` sets it, as described above. Strict mode
+treats `manualTotalTime` as an override: entering or raising it after the flight day is a
+correction, and under a downward-only licence it must not exceed the source minutes.
+
+`overridePicTime` and `overrideDualTime` on create or update are optional independent minute credits.
+Echoed `picTime` and `dualTime` response fields do not change these credits.
+JSON null restores crew derivation, omission preserves the existing setting, and zero is an explicit
+zero. `picTimeOverride` / `dualTimeOverride` describe their state in responses/backups. Each credit
+must fit within the flight duration, and positive PIC and dual credits together must fit within it
+unless the flight is declared PIC while dual (`isPic` with a dual-received crew or a positive `overrideDualTime`); otherwise `400`. Other function columns still
+share the remaining duration. Strict downward-only policies still apply. Crew-role booleans retain the existing PIC-while-dual declaration; minute overrides are independent.
+
+Standard CSV adds `ManualTotalTime`, `PICEntered` and `DualEntered` columns and the
+`PICTimeOverride` / `DualTimeOverride` flags. The three durations are always exact `H:MM`,
+whatever the decimal separator preference, so a reimport restores the entered minutes exactly;
+every other duration column, `TotalTime` included, stays in one-decimal hours. `ManualTotalTime`
+is blank without an entered total, and `PICEntered` / `DualEntered` are blank unless the
+matching override is set. Map these to `manualTotalTime`, `picTime`, `dualTime`,
+`picTimeOverride`, `dualTimeOverride`.
+
+### Acceptance scenarios
+
+- C1 (Tom, FAA instrument pilot): log a Hobbs flight or enter recorded duration and independent
+  training credits; the method and exact minutes survive edits and recalculation.
+- C4 (Heinz, migrating pilot): import exact recorded credits from a CSV by mapping the columns,
+  without inventing clock observations. A ForeFlight export imports as Block with its Hobbs
+  columns ignored, exactly as before.
+- G1/G2/G3: legacy clients and new block-default accounts continue to enter block flights.
+  Echoing computed response values does not opt in to a new credit override.

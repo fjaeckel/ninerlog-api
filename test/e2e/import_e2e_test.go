@@ -424,6 +424,30 @@ func TestImportForeFlight_NightLandingsKept(t *testing.T) {
 	assertBool(t, "takeoffsNightOverride", gb(f, "takeoffsNightOverride"), true)
 }
 
+// A ForeFlight file's Hobbs columns are ignored; the row imports as block.
+func TestImportForeFlight_HobbsColumnsIgnored(t *testing.T) {
+	c := NewE2EClient(t)
+	registerAndLogin(t, c, uniqueEmail("import-ff-hobbs"), "SecurePass123!", "Alex Rivera")
+
+	ff := "Date,AircraftID,From,To,TimeOut,TimeIn,TotalTime,PIC,SIC,DayTakeoffs,DayLandingsFullStop,AllLandings,HobbsStart,HobbsEnd,PilotComments\n" +
+		"2025-11-03,N54321,KSFO,KOAK,08:00,09:30,1.5,1.5,0.0,1,1,1,1523.4,1525.0,Hobbs differs\n" +
+		"2025-11-04,N54321,KOAK,KSFO,08:00,09:30,1.5,1.5,0.0,1,1,1,1525.0,,Single reading\n"
+	flights := importWithSuggestedMappings(t, c, "foreflight.csv", ff)
+	if len(flights) != 2 {
+		t.Fatalf("imported %d flights, want 2", len(flights))
+	}
+	for _, f := range flights {
+		assertInt(t, "totalTime", gi(f, "totalTime"), 90)
+		if f["flightTimeMethod"] != "block" {
+			t.Errorf("flightTimeMethod = %v, want block", f["flightTimeMethod"])
+		}
+		if f["hobbsStartTenths"] != nil || f["hobbsEndTenths"] != nil {
+			t.Errorf("hobbs readings = %v/%v, want none", f["hobbsStartTenths"], f["hobbsEndTenths"])
+		}
+		assertBool(t, "picTimeOverride", gb(f, "picTimeOverride"), false)
+	}
+}
+
 // G1: an airline first officer's EASA logbook keeps its co-pilot time.
 func TestImportEASA_FirstOfficerKeepsCoPilotTime(t *testing.T) {
 	c := NewE2EClient(t)

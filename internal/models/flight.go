@@ -39,13 +39,17 @@ type Flight struct {
 	ArrivalTime   *string `json:"arrivalTime,omitempty"`   // HH:MM:SS format - landing time (UTC)
 
 	// Flight times (in minutes)
-	TotalTime int  `json:"totalTime"`
-	IsPIC     bool `json:"isPic"`
-	IsDual    bool `json:"isDual"`
-	PICTime   int  `json:"picTime"`
-	DualTime  int  `json:"dualTime"`
-	NightTime int  `json:"nightTime"`
-	IFRTime   int  `json:"ifrTime"`
+	ManualTotalTime  *int   `json:"manualTotalTime,omitempty"`
+	FlightTimeMethod string `json:"flightTimeMethod,omitempty"`
+	HobbsStartTenths *int   `json:"hobbsStartTenths,omitempty"`
+	HobbsEndTenths   *int   `json:"hobbsEndTenths,omitempty"`
+	TotalTime        int    `json:"totalTime"`
+	IsPIC            bool   `json:"isPic"`
+	IsDual           bool   `json:"isDual"`
+	PICTime          int    `json:"picTime"`
+	DualTime         int    `json:"dualTime"`
+	NightTime        int    `json:"nightTime"`
+	IFRTime          int    `json:"ifrTime"`
 
 	// Landings
 	LandingsDay   int `json:"landingsDay"`
@@ -70,6 +74,8 @@ type Flight struct {
 	TakeoffsNightOverride    bool `json:"takeoffsNightOverride,omitempty"`
 	LandingsDayOverride      bool `json:"landingsDayOverride,omitempty"`
 	LandingsNightOverride    bool `json:"landingsNightOverride,omitempty"`
+	PICTimeOverride          bool `json:"picTimeOverride,omitempty"`
+	DualTimeOverride         bool `json:"dualTimeOverride,omitempty"`
 	SICTimeOverride          bool `json:"sicTimeOverride,omitempty"`
 	MultiPilotTimeOverride   bool `json:"multiPilotTimeOverride,omitempty"`
 	NightTimeOverride        bool `json:"nightTimeOverride,omitempty"`
@@ -166,7 +172,9 @@ func (f *Flight) IsValid() bool {
 // PIC — so each is bounded by TotalTime only.
 //
 // A flight logged as both PIC and dual received (14 CFR §61.51(e)(1)(i))
-// counts the minutes the two columns share once.
+// counts the minutes the two columns share once. Any other flight logs PIC
+// and dual time together only as entered credits (PICTimeOverride or
+// DualTimeOverride) that sum to no more than TotalTime.
 func (f *Flight) ValidateTimeDistribution() error {
 	if f.IsSimulator {
 		return f.validateSessionTimes()
@@ -195,7 +203,11 @@ func (f *Flight) ValidateTimeDistribution() error {
 	}
 
 	// PIC and dual time share minutes only on a flight logged as both
-	if f.PICTime > 0 && f.DualTime > 0 && !f.IsPICWhileDual() {
+	if f.PICTimeOverride || f.DualTimeOverride {
+		if err := f.validateEnteredPICDual(); err != nil {
+			return err
+		}
+	} else if f.PICTime > 0 && f.DualTime > 0 && !f.IsPICWhileDual() {
 		return ErrInvalidTimeDistribution
 	}
 
@@ -243,6 +255,19 @@ func (f *Flight) PICDualOverlap() int {
 		return 0
 	}
 	return min(f.PICTime, f.DualTime)
+}
+
+// validateEnteredPICDual checks entered PIC and dual credits: each is within
+// TotalTime, and together they are within it unless the flight is logged as
+// both PIC and dual.
+func (f *Flight) validateEnteredPICDual() error {
+	if f.PICTime > f.TotalTime || f.DualTime > f.TotalTime {
+		return ErrInvalidFunctionTime
+	}
+	if f.PICTime > 0 && f.DualTime > 0 && !f.IsPICWhileDual() && f.PICTime+f.DualTime > f.TotalTime {
+		return ErrInvalidTimeDistribution
+	}
+	return nil
 }
 
 // validateSessionTimes enforces the FSTD invariants: a session carries a

@@ -359,7 +359,7 @@ var ninerlogTemplate = register(&Template{
 		"To move an entire account — aircraft, licences and credentials as well as flights — use Restore JSON Backup instead.",
 	},
 	DateFormat: "2006-01-02",
-	Columns: merge(coreColumns, foreFlightTemplate.Columns, map[string]Field{
+	Columns: merge(coreColumns, foreFlightTemplate.Columns, ninerlogFlightTimeColumns, map[string]Field{
 		"aircrafttype":    FieldAircraftType,
 		"ifrtime":         FieldIFRTime,
 		"approachescount": FieldApproachesCount,
@@ -1297,4 +1297,17 @@ var _ = []*Template{
 	ninerlogTemplate, logTenTemplate, myFlightbookTemplate, capzlogTemplate,
 	flylogTemplate, waderTemplate, vereinsfliegerTemplate, vereinsfliegerExtendedTemplate,
 	skyDemonTemplate, webLogbookTemplate, easaTemplate, faaTemplate,
+}
+
+// ninerlogFlightTimeColumns are the flight-time source and credit headers of
+// the NinerLog standard CSV export.
+var ninerlogFlightTimeColumns = map[string]Field{
+	"flighttimemethod": FieldFlightTimeMethod,
+	"hobbsstart":       FieldHobbsStart,
+	"hobbsend":         FieldHobbsEnd,
+	"manualtotaltime":  FieldManualTotalTime,
+	"picentered":       FieldPICTime,
+	"dualentered":      FieldDualTime,
+	"pictimeoverride":  FieldPICTimeOverride,
+	"dualtimeoverride": FieldDualTimeOverride,
 }

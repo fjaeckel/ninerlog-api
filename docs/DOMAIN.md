@@ -83,7 +83,9 @@ function-time sum:
 A 96-minute flight review is therefore 96 minutes of total time, 96 of PIC and 96 of dual
 received — not 192 minutes of function time. Outside such a flight PIC and dual minutes
 never coexist: `PICTime > 0 && DualTime > 0` without both flags fails with
-`ErrInvalidTimeDistribution`.
+`ErrInvalidTimeDistribution`. The one exception is entered PIC or dual credit
+(`PICTimeOverride` / `DualTimeOverride`, see "Hobbs flight time"): there the two may both be
+positive on any flight, as separate minutes that sum to no more than `TotalTime`.
 
 The pilot declares it; it is never inferred from the crew list.
 
@@ -606,7 +608,8 @@ For a `user_edit` update of a flight owned by a strict-mode user, the edit is a
 3. the flight's date (existing or new, whichever is earlier) is on or before the latest
    `certified_through`;
 4. a `*Override` flag goes from false to true, or an overridden value changes, and now is
-   after the end of the flight day.
+   after the end of the flight day. An entered total (`manualTotalTime`) counts as an
+   override: setting one, or changing its value, after the flight day is a correction.
 
 A correction needs a non-blank `correctionReason`; the void reason of a voided signature never
 stands in for it. Without one, `PUT /flights/{id}` answers `422`
@@ -638,7 +641,9 @@ auto-calculated value (FOCA: calculated times "may only reduce"). The service co
 calculated value on a copy of the flight with the override flags and values cleared and
 `flightcalc.ApplyAutoCalculations` run. A violation is `422` `override_exceeds_calculated`
 with one `details[].field` per offending field. Overrides already stored and left unchanged
-are not rechecked.
+are not rechecked. A new or changed `manualTotalTime` must not exceed the minutes of the
+flight's own source (block times or Hobbs readings); an Entered flight without a source is
+checked against its previous total, and an Entered flight created without one is not checked.
 
 ### Certification
 
@@ -742,3 +747,57 @@ event after the backup's own events. A restored flight keeps its `createdAt`; a 
 becomes the flight date at 00:00 UTC, and no value is later than the time of the restore.
 `MaxRestoreRevisions` is 1,000,000; the 200 MiB request body limit is the constraint that
 binds first.
+
+## Hobbs flight time
+
+[Frontend issue #483](https://github.com/fjaeckel/ninerlog-frontend/issues/483) adds a per-user
+new-flight default and a retained per-flight source, `block`, `hobbs`, or `manual`. Original Hobbs meter
+readings use integer tenths; the existing `total_time` and derived pilot-function columns
+remain integer minutes. The Hobbs difference multiplied by six is exact and does not depend
+on binary floating-point arithmetic or the duration display preference.
+
+Only a flight's saved source controls its calculation. Block timestamp edits cannot replace a
+Hobbs or entered total; default-preference changes never touch flights. A resolved Hobbs or
+entered duration over 24 hours (1440 minutes) is rejected (`models.ErrFlightTimeTooLong`);
+legacy block totals are not bounded.
+
+An update's `totalTime` on a Hobbs, Entered or entered-total flight, or one whose method the
+request changes, is the pilot setting the total when it differs from the stored total, the
+stored source minutes and the minutes the updated source resolves to: it is stored as
+`manualTotalTime` and the method and readings are kept. A block flight without an entered
+total keeps the legacy rule: new block times recompute the total and win over `totalTime`,
+otherwise `totalTime` is stored as sent. Clearing a time of day without `clockTimePolicy`
+runs the regular auto-calculation, as before Hobbs existed; the policy is required only
+when the request also sends `flightTimeMethod`, `manualTotalTime` or a Hobbs reading. Historical block/import/manual
+totals remain unchanged unless the pilot changes their timing fields. Recalculation retains
+nonzero block totals and derives Hobbs totals from their original readings. Both paths feed
+the existing reporting, summaries and currency pipeline. Simulator time stays separate from
+flight time; passenger flights still contribute zero pilot-function time.
+
+Hobbs readings are not clock instants. Solar day/night classification still uses available
+clock times and locations; Hobbs does not invent takeoff/landing times. Pilots can retain
+those timestamps and use the existing night-time overrides when appropriate.
+
+Standard CSV and JSON backups preserve both method and readings. Regulatory EASA/FAA CSV/PDF
+layouts continue to show recorded totals without adding nonstandard meter columns. Live
+Quick Log captures block events and remains a block-based workflow.
+
+Direct entry uses `manualTotalTime` as the original positive integer-minute source. Independent PIC
+and dual-received overrides support partial credit, including safety-pilot entries.
+Omitted credits retain crew-based derivation; explicit zero differs from automatic calculation.
+Declared PICUS/SPIC/SIC/relief continue to share the remaining function time. Positive dual credit
+suppresses automatic solo time. Existing strict-mode downward-only checks include these overrides.
+
+`ValidateTimeDistribution` checks a flight with either override set as follows: entered PIC and
+dual are each at most `TotalTime` (`ErrInvalidFunctionTime`), and when both are positive their
+sum is at most `TotalTime` (`ErrInvalidTimeDistribution`) unless the flight is declared PIC while
+dual (`IsPIC` and `IsDual`, "PIC while receiving instruction" above). Only that declaration lets
+the two credits share minutes. A flight without overrides keeps the rule above unchanged.
+
+Currency keeps raw PIC and dual aggregates. For combined PIC-or-dual requirements
+(`mPICOrDualMinutes`, SFCL.160) a flight contributes `PICTime + DualTime − overlap`, where the
+overlap (`pic_dual_overlap_minutes`, `Flight.PICDualOverlap`) is the smaller of the two on a flight
+declared PIC while dual and zero on every other flight, overrides or not. A 75-minute glider
+flight with 30 entered PIC minutes and 45 dual minutes therefore credits 75 minutes. The longest
+training flight metric (`mLongestTrainingFlight`) is the largest `TotalTime` among flights with
+`DualTime > 0`, whether the dual minutes are derived or entered.

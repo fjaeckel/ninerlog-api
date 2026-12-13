@@ -389,6 +389,8 @@ type overrideField struct {
 }
 
 var overrideFields = []overrideField{
+	{"picTime", func(f *models.Flight) *bool { return &f.PICTimeOverride }, func(f *models.Flight) *int { return &f.PICTime }},
+	{"dualTime", func(f *models.Flight) *bool { return &f.DualTimeOverride }, func(f *models.Flight) *int { return &f.DualTime }},
 	{"nightTime", func(f *models.Flight) *bool { return &f.NightTimeOverride }, func(f *models.Flight) *int { return &f.NightTime }},
 	{"crossCountryTime", func(f *models.Flight) *bool { return &f.CrossCountryTimeOverride }, func(f *models.Flight) *int { return &f.CrossCountryTime }},
 	{"takeoffsDay", func(f *models.Flight) *bool { return &f.TakeoffsDayOverride }, func(f *models.Flight) *int { return &f.TakeoffsDay }},
@@ -411,7 +413,34 @@ func overrideChanged(f overrideField, previous, updated *models.Flight) bool {
 	return *f.value(previous) != *f.value(updated)
 }
 
+// manualTotalChanged reports whether updated carries an entered total that
+// previous did not, or with another value.
+func manualTotalChanged(previous, updated *models.Flight) bool {
+	if updated.ManualTotalTime == nil {
+		return false
+	}
+	return previous == nil || previous.ManualTotalTime == nil || *previous.ManualTotalTime != *updated.ManualTotalTime
+}
+
+// manualTotalBaseline returns the total an entered total is checked against:
+// the minutes of the flight's own source, else the previous flight's total.
+func manualTotalBaseline(previous, calculated *models.Flight) (int, bool) {
+	if minutes, err := flightcalc.ResolveFlightMinutes(calculated); err == nil {
+		return minutes, true
+	}
+	if previous == nil {
+		return 0, false
+	}
+	if previous.ManualTotalTime != nil {
+		return *previous.ManualTotalTime, true
+	}
+	return previous.TotalTime, true
+}
+
 func overridesTouched(previous, updated *models.Flight) bool {
+	if manualTotalChanged(previous, updated) {
+		return true
+	}
 	for _, f := range overrideFields {
 		if overrideChanged(f, previous, updated) {
 			return true
@@ -448,9 +477,19 @@ func (s *LogbookService) CheckDownwardOverridesWith(state *StrictState, previous
 		*f.flag(&calculated) = false
 		*f.value(&calculated) = 0
 	}
+	calculated.ManualTotalTime = nil
+	baseline, baselineOK := manualTotalBaseline(previous, &calculated)
+	if flight.ManualTotalTime != nil && baselineOK {
+		calculated.TotalTime = baseline
+	}
 	flightcalc.ApplyAutoCalculations(&calculated, userName, facts)
 
 	var exceeded []string
+	if manualTotalChanged(previous, flight) {
+		if baselineOK && *flight.ManualTotalTime > baseline {
+			exceeded = append(exceeded, "manualTotalTime")
+		}
+	}
 	for _, f := range overrideFields {
 		if overrideChanged(f, previous, flight) && *f.value(flight) > *f.value(&calculated) {
 			exceeded = append(exceeded, f.name)
@@ -463,6 +502,9 @@ func (s *LogbookService) CheckDownwardOverridesWith(state *StrictState, previous
 }
 
 func hasOverride(f *models.Flight) bool {
+	if f.ManualTotalTime != nil {
+		return true
+	}
 	for _, o := range overrideFields {
 		if *o.flag(f) {
 			return true
