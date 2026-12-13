@@ -57,7 +57,33 @@ func TestPaperLogbookImportWithExplicitUnits(t *testing.T) {
 	require.Equal(t, 90, f.DualTime)
 	require.True(t, f.PICTimeOverride && f.DualTimeOverride && f.NightTimeOverride)
 	require.Nil(t, f.OffBlockTime)
-	require.ErrorIs(t, f.ValidateTimeDistribution(), models.ErrInvalidTimeDistribution)
+	require.True(t, f.IsPIC && f.IsDual)
+	require.NoError(t, f.ValidateTimeDistribution())
+
+	split := map[string]string{"Total time": "1.25", "PIC": "0.5", "Dual Received": "0.75", "Sim instrument": "0.5"}
+	for k, v := range split {
+		row[k] = v
+	}
+	flight, extras, errs = mapImportRow(row, mappings, nil, nil)
+	require.Empty(t, errs)
+	require.Nil(t, flight.IsPic)
+	f = buildImportedFlight(uuid.New(), flight, extras)
+	flightcalc.ApplyAutoCalculations(&f, "Pilot", nil)
+	require.Equal(t, 75, f.TotalTime)
+	require.Equal(t, 30, f.PICTime)
+	require.Equal(t, 45, f.DualTime)
+	require.False(t, f.IsPIC && f.IsDual)
+	require.NoError(t, f.ValidateTimeDistribution())
+
+	over := map[string]string{"Total time": "1.5", "PIC": "1.6667", "Dual Received": "0"}
+	for k, v := range over {
+		row[k] = v
+	}
+	_, _, errs = mapImportRow(row, mappings, nil, nil)
+	require.Len(t, errs, 1)
+	require.Equal(t, "picTime", errs[0].field)
+
+	row["PIC"], row["Dual Received"] = "1.5", "1.5"
 	row["Total time"] = "2"
 	flight, _, errs = mapImportRow(row, mappings, nil, nil)
 	require.Empty(t, errs)

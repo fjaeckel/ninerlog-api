@@ -62,6 +62,9 @@ func ApplyAutoCalculations(flight *models.Flight, userName string, aircraft *fli
 			role = roleDualReceiving
 		}
 	}
+	if role == rolePIC && flight.IsPICWhileDual() && flight.DualTimeOverride && flight.DualTime > 0 {
+		role = roleDualReceiving
+	}
 	flight.IsPassenger = role == rolePassenger
 	if flight.IsPassenger {
 		applyPassengerCalculations(flight)
