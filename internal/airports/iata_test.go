@@ -45,7 +45,7 @@ func TestSearch_IgnoresIATA(t *testing.T) {
 	setupIATATestDB()
 	defer SetTestDB(nil)
 
-	if got := Search("FRA", 10); len(got) != 0 {
-		t.Errorf("Search(FRA) = %v, want no IATA matches", got)
+	if got := Search("MUC", 10); len(got) != 0 {
+		t.Errorf("Search(MUC) = %v, want no IATA matches", got)
 	}
 }
