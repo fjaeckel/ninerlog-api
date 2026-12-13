@@ -515,13 +515,8 @@ func splitRouteEndpoints(route string) (dep, arr string) {
 			tokens = append(tokens, tok)
 		}
 	}
-	switch len(tokens) {
-	case 0:
+	if len(tokens) == 0 {
 		return "", ""
-	case 1:
-		loc := normalizeLocation(tokens[0])
-		return loc, loc
-	default:
-		return normalizeLocation(tokens[0]), normalizeLocation(tokens[len(tokens)-1])
 	}
+	return normalizeLocation(tokens[0]), normalizeLocation(tokens[len(tokens)-1])
 }

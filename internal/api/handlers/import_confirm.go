@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,9 +25,8 @@ import (
 
 // ConfirmImport implements POST /imports/confirm
 func (h *APIHandler) ConfirmImport(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -36,17 +36,13 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 		return
 	}
 
-	sessionMu.Lock()
-	session, ok := uploadSessions[req.UploadToken]
-	sessionMu.Unlock()
-	if !ok || session.userID != userID {
+	session := lookupSession(req.UploadToken, userID)
+	if session == nil {
 		h.sendError(c, http.StatusNotFound, "Upload session not found or expired")
 		return
 	}
+	ctx := c.Request.Context()
 
-	// Re-parse to get validated flights.
-
-	// Build selected row set
 	selectedSet := make(map[int]bool)
 	importAll := req.SelectedRows == nil || len(*req.SelectedRows) == 0
 	if !importAll {
@@ -57,141 +53,47 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 	isSelected := func(rowIdx int) bool { return importAll || selectedSet[rowIdx] }
 	includeDups := req.IncludeDuplicates != nil && *req.IncludeDuplicates
 
-	// Resolve the user display name once for flight auto-calculations.
 	userName := ""
-	if user, err := h.authService.GetUserByID(c.Request.Context(), userID); err == nil && user != nil {
+	if user, err := h.authService.GetUserByID(ctx, userID); err == nil && user != nil {
 		userName = user.Name
 	}
 
-	// Get existing flights for duplicate check
-	existingFlights, _ := h.flightService.ListFlights(c.Request.Context(), userID, nil)
+	existingFlights, _ := h.flightService.ListFlights(ctx, userID, nil)
 
-	// Use the mappings stored during preview; fall back to suggested mappings
-	// when none are stored.
-	mappingLookup := make(map[string]generated.ImportColumnMapping)
-	if len(session.mappings) > 0 {
-		for _, m := range session.mappings {
-			mappingLookup[m.SourceColumn] = m
-		}
-	} else {
-		// Re-derive from the template that matched at upload time rather than
-		// re-detecting, so a confirm always replays the same mapping the
-		// preview was built from.
-		tpl := importtemplate.ByID(string(session.format))
-		for _, m := range toGeneratedMappings(importtemplate.Suggest(tpl, session.columns)) {
-			mappingLookup[m.SourceColumn] = m
-		}
-	}
+	mappingLookup := confirmMappings(session)
 	auxColumns := sessionAuxColumns(session)
 	resolveDurationFormats(mappingLookup, auxColumns, session.rows)
 	multiPilotRegs := collectMultiPilotRegistrations(session.rows, mappingLookup, auxColumns, isSelected)
 	aircraftAttrs := collectAircraftAttributesFromRows(session.rows, mappingLookup, isSelected)
 
-	aircraftCreated := 0
-
-	// Auto-create aircraft from ForeFlight Aircraft Table if present
-	if len(session.aircraft) > 0 {
-		existingAircraft, _ := h.aircraftService.ListAircraft(c.Request.Context(), userID)
-		existingRegs := make(map[string]bool)
-		for _, a := range existingAircraft {
-			existingRegs[registration.Canonical(a.Registration)] = true
-		}
-		for _, acRow := range session.aircraft {
-			reg := registration.Canonical(acRow["AircraftID"])
-			if reg == "" || existingRegs[reg] {
-				continue
-			}
-			typeCode := strings.ToUpper(strings.TrimSpace(acRow["TypeCode"]))
-			make_ := strings.TrimSpace(acRow["Make"])
-			model_ := strings.TrimSpace(acRow["Model"])
-			if typeCode == "" {
-				typeCode = reg
-			}
-			if make_ == "" {
-				make_ = typeCode
-			}
-			if model_ == "" {
-				model_ = typeCode
-			}
-
-			aircraftClass := foreFlightAircraftClass(acRow["Class"], acRow["EngineType"])
-
-			newAircraft := &models.Aircraft{
-				UserID:        userID,
-				Registration:  reg,
-				Type:          typeCode,
-				Make:          make_,
-				Model:         model_,
-				IsActive:      true,
-				AircraftClass: aircraftClass,
-				IsMultiPilot:  multiPilotRegs[reg],
-			}
-			aircraftAttrs[reg].applyTo(newAircraft)
-			if err := h.aircraftService.CreateAircraft(c.Request.Context(), newAircraft); err == nil {
-				aircraftCreated++
-			}
-			existingRegs[reg] = true
-		}
-	}
+	aircraftCreated := h.createAircraftTableEntries(ctx, userID, session.aircraft, multiPilotRegs, aircraftAttrs)
 
 	var importedIDs []openapi_types.UUID
-	var importErrors []struct {
-		Field    string  `json:"field"`
-		Message  string  `json:"message"`
-		RawValue *string `json:"rawValue,omitempty"`
-		RowIndex int     `json:"rowIndex"`
+	var importErrors []importRowError
+	rowError := func(rowIdx int, field, message string) {
+		importErrors = append(importErrors, importRowError{Field: field, Message: message, RowIndex: rowIdx})
 	}
 	imported, skipped, errored, dups := 0, 0, 0, 0
 	// One linker for the whole import; it caches name lookups across flights.
 	crewLinker := h.contactService.NewCrewLinker(userID)
 
-	// Build a registration → type lookup from the user's now-augmented fleet;
-	// runs AFTER the ForeFlight Aircraft Table auto-create block above.
+	// Type lookup from the fleet including the Aircraft Table entries above.
 	aircraftTypes := h.newImportTypeLookup(c, userID)
 
-	// A simulator session's registration is a device, not an aircraft.
+	// Selected rows that are not simulator sessions.
 	isAircraftRow := func(rowIdx int) bool {
 		return isSelected(rowIdx) && !importedSessionRow(session.rows[rowIdx-1], mappingLookup)
 	}
-
-	// Auto-create fleet entries for registrations that appear in the file but
-	// are not in the user's fleet yet. Rows that will be skipped as duplicates
-	// still count here; rows the user deselected do not.
-	for reg, typeCode := range collectAircraftFromRows(session.rows, mappingLookup, isAircraftRow) {
-		if aircraftTypes.has(reg) {
-			continue
-		}
-		if typeCode == "" {
-			// Same last-resort fallback mapRowToFlight applies to the flight's
-			// aircraftType.
-			typeCode = reg
-		}
-		// Make/Model are required by Aircraft.Validate but a flight row carries
-		// neither; seed them from the type code, as the ForeFlight path does.
-		newAircraft := &models.Aircraft{
-			UserID:       userID,
-			Registration: reg,
-			Type:         typeCode,
-			Make:         typeCode,
-			Model:        typeCode,
-			IsActive:     true,
-			IsMultiPilot: multiPilotRegs[reg],
-		}
-		aircraftAttrs[reg].applyTo(newAircraft)
-		if err := h.aircraftService.CreateAircraft(c.Request.Context(), newAircraft); err != nil {
-			// Fleet-entry failures are non-fatal; the flights still import.
-			continue
-		}
-		aircraftCreated++
-		aircraftTypes.extra[reg] = typeCode
-	}
+	aircraftCreated += h.createRowAircraft(ctx, userID,
+		collectAircraftFromRows(session.rows, mappingLookup, isAircraftRow),
+		aircraftTypes, multiPilotRegs, aircraftAttrs)
 
 	// Fleet facts, including the aircraft created above.
-	fleet := h.aircraftService.AircraftFactsIndexFor(c.Request.Context(), userID)
+	fleet := h.aircraftService.AircraftFactsIndexFor(ctx, userID)
 
 	var strictState *service.StrictState
 	if h.logbookService != nil {
-		state, err := h.logbookService.LoadState(c.Request.Context(), userID)
+		state, err := h.logbookService.LoadState(ctx, userID)
 		if err != nil {
 			slog.Error("import: failed to load logbook state", "user_id", userID, "error", err)
 			h.sendError(c, http.StatusInternalServerError, "Failed to import flights")
@@ -210,23 +112,16 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 		flight, extras, errs := mapImportRow(row, mappingLookup, auxColumns, aircraftTypes)
 		if len(errs) > 0 {
 			for _, e := range errs {
-				importErrors = append(importErrors, struct {
-					Field    string  `json:"field"`
-					Message  string  `json:"message"`
-					RawValue *string `json:"rawValue,omitempty"`
-					RowIndex int     `json:"rowIndex"`
-				}{Field: e.field, Message: e.message, RowIndex: rowIdx})
+				rowError(rowIdx, e.field, e.message)
 			}
 			errored++
 			continue
 		}
 
-		if !includeDups {
-			if findDuplicate(flight, existingFlights) != nil {
-				dups++
-				skipped++
-				continue
-			}
+		if !includeDups && findDuplicate(flight, existingFlights) != nil {
+			dups++
+			skipped++
+			continue
 		}
 
 		newFlight := buildImportedFlight(userID, flight, extras)
@@ -237,78 +132,43 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 			var exceeds *service.OverrideExceedsError
 			if err := h.logbookService.CheckDownwardOverridesWith(strictState, nil, &newFlight, userName, facts); errors.As(err, &exceeds) {
 				for _, field := range exceeds.Fields {
-					importErrors = append(importErrors, struct {
-						Field    string  `json:"field"`
-						Message  string  `json:"message"`
-						RawValue *string `json:"rawValue,omitempty"`
-						RowIndex int     `json:"rowIndex"`
-					}{Field: field, Message: overrideRowMessage, RowIndex: rowIdx})
+					rowError(rowIdx, field, overrideRowMessage)
 				}
 				errored++
 				continue
 			}
 		}
 
-		createOpts := service.FlightWriteOptions{}
-		if len(newFlight.CrewMembers) > 0 {
-			createOpts.Crew = &newFlight.CrewMembers
-			createOpts.BeforeWrite = func(ctx context.Context, repos repository.TxRepos) error {
-				return crewLinker.LinkIn(ctx, repos.Contacts(), newFlight.CrewMembers)
-			}
-		}
-		err := h.flightService.CreateFlightWith(c.Request.Context(), &newFlight, createOpts)
-		if err == nil {
-			crewLinker.Confirm()
-		} else {
-			crewLinker.Discard()
-		}
-		crewSaved := true
-		if err != nil && createOpts.Crew != nil && errors.Is(err, repository.ErrCrewWrite) {
-			crewErr := err
-			if err = h.flightService.CreateFlightWith(c.Request.Context(), &newFlight, service.FlightWriteOptions{}); err == nil {
-				slog.Warn("import: failed to save crew members",
-					"flightId", newFlight.ID, "error", crewErr)
-				crewSaved = false
-			}
-		}
+		crewSaved, err := h.createImportedFlight(ctx, &newFlight, crewLinker)
 		if err != nil {
-			importErrors = append(importErrors, struct {
-				Field    string  `json:"field"`
-				Message  string  `json:"message"`
-				RawValue *string `json:"rawValue,omitempty"`
-				RowIndex int     `json:"rowIndex"`
-			}{Field: "flight", Message: fmt.Sprintf("Failed to import flight: %s", err.Error()), RowIndex: rowIdx})
+			rowError(rowIdx, "flight", fmt.Sprintf("Failed to import flight: %s", err.Error()))
 			errored++
 			continue
 		}
 		if !crewSaved {
-			importErrors = append(importErrors, struct {
-				Field    string  `json:"field"`
-				Message  string  `json:"message"`
-				RawValue *string `json:"rawValue,omitempty"`
-				RowIndex int     `json:"rowIndex"`
-			}{Field: "crewMembers", Message: "Flight imported, but its crew members could not be saved", RowIndex: rowIdx})
+			rowError(rowIdx, "crewMembers", "Flight imported, but its crew members could not be saved")
 		}
 
 		importedIDs = append(importedIDs, openapi_types.UUID(newFlight.ID))
 		imported++
 	}
 
-	// Determine status; a crew-save error on an imported flight makes it partial.
+	// A crew-save error on an imported flight makes the import partial.
 	var status generated.ImportStatus
-	if errored == 0 && len(importErrors) == 0 {
+	switch {
+	case errored == 0 && len(importErrors) == 0:
 		status = "completed"
-	} else if imported > 0 {
+	case imported > 0:
 		status = "partial"
-	} else {
+	default:
 		status = "failed"
 	}
 
-	// Save import record to DB; a failed write is logged, not returned.
+	// A failed history write is logged, not returned.
 	importID := uuid.New()
 	errorsJSON, _ := json.Marshal(importErrors)
 	mappingsJSON, _ := json.Marshal(mappingLookup)
-	if err := h.flightImportRepo.Create(c.Request.Context(), &models.FlightImport{
+	if err := h.flightImportRepo.Create(ctx, &models.FlightImport{
 		ID:                importID,
 		UserID:            userID,
 		FileName:          session.fileName,
@@ -326,45 +186,141 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 		slog.Warn("import: failed to save import history record", "importId", importID, "error", err)
 	}
 
-	// Clean up session
-	sessionMu.Lock()
-	delete(uploadSessions, req.UploadToken)
-	sessionMu.Unlock()
+	deleteSession(req.UploadToken)
 
-	var errorsPtr *[]struct {
-		Field    string  `json:"field"`
-		Message  string  `json:"message"`
-		RawValue *string `json:"rawValue,omitempty"`
-		RowIndex int     `json:"rowIndex"`
+	result := generated.ImportResult{
+		Id:              openapi_types.UUID(importID),
+		UserId:          openapi_types.UUID(userID),
+		FileName:        session.fileName,
+		Format:          session.format,
+		Status:          status,
+		TotalRows:       len(session.rows),
+		ImportedCount:   imported,
+		SkippedCount:    skipped,
+		ErrorCount:      errored,
+		DuplicateCount:  dups,
+		ContactsCreated: ptrInt(crewLinker.Created()),
+		AircraftCreated: &aircraftCreated,
+		CreatedAt:       time.Now(),
 	}
 	if len(importErrors) > 0 {
-		errorsPtr = &importErrors
+		result.Errors = &importErrors
 	}
-
-	var idsPtr *[]openapi_types.UUID
 	if len(importedIDs) > 0 {
-		idsPtr = &importedIDs
+		result.ImportedFlightIds = &importedIDs
 	}
+	c.JSON(http.StatusCreated, result)
+}
 
-	contactsCreated := crewLinker.Created()
+// importRowError is one row error of an import result.
+type importRowError = struct {
+	Field    string  `json:"field"`
+	Message  string  `json:"message"`
+	RawValue *string `json:"rawValue,omitempty"`
+	RowIndex int     `json:"rowIndex"`
+}
 
-	c.JSON(http.StatusCreated, generated.ImportResult{
-		Id:                openapi_types.UUID(importID),
-		UserId:            openapi_types.UUID(userID),
-		FileName:          session.fileName,
-		Format:            session.format,
-		Status:            status,
-		TotalRows:         len(session.rows),
-		ImportedCount:     imported,
-		SkippedCount:      skipped,
-		ErrorCount:        errored,
-		DuplicateCount:    dups,
-		ContactsCreated:   &contactsCreated,
-		AircraftCreated:   &aircraftCreated,
-		ImportedFlightIds: idsPtr,
-		Errors:            errorsPtr,
-		CreatedAt:         time.Now(),
-	})
+// confirmMappings returns the session's preview mappings by source column, or
+// the upload-time template's suggested mappings when none were stored.
+func confirmMappings(session *uploadSession) map[string]generated.ImportColumnMapping {
+	if len(session.mappings) > 0 {
+		return mappingsByColumn(session.mappings)
+	}
+	tpl := importtemplate.ByID(string(session.format))
+	return mappingsByColumn(toGeneratedMappings(importtemplate.Suggest(tpl, session.columns)))
+}
+
+// createAircraftTableEntries creates a fleet entry for each ForeFlight
+// Aircraft Table row not yet in the fleet and returns how many it created.
+func (h *APIHandler) createAircraftTableEntries(ctx context.Context, userID uuid.UUID, table []map[string]string, multiPilotRegs map[string]bool, attrs map[string]importedAircraftAttrs) int {
+	if len(table) == 0 {
+		return 0
+	}
+	existingAircraft, _ := h.aircraftService.ListAircraft(ctx, userID)
+	existingRegs := make(map[string]bool)
+	for _, a := range existingAircraft {
+		existingRegs[registration.Canonical(a.Registration)] = true
+	}
+	created := 0
+	for _, acRow := range table {
+		reg := registration.Canonical(acRow["AircraftID"])
+		if reg == "" || existingRegs[reg] {
+			continue
+		}
+		typeCode := cmp.Or(strings.ToUpper(strings.TrimSpace(acRow["TypeCode"])), reg)
+		newAircraft := &models.Aircraft{
+			UserID:        userID,
+			Registration:  reg,
+			Type:          typeCode,
+			Make:          cmp.Or(strings.TrimSpace(acRow["Make"]), typeCode),
+			Model:         cmp.Or(strings.TrimSpace(acRow["Model"]), typeCode),
+			IsActive:      true,
+			AircraftClass: foreFlightAircraftClass(acRow["Class"], acRow["EngineType"]),
+			IsMultiPilot:  multiPilotRegs[reg],
+		}
+		attrs[reg].applyTo(newAircraft)
+		if err := h.aircraftService.CreateAircraft(ctx, newAircraft); err == nil {
+			created++
+		}
+		existingRegs[reg] = true
+	}
+	return created
+}
+
+// createRowAircraft creates a fleet entry, with make and model seeded from the
+// type code, for each registration in regs not yet known to aircraftTypes,
+// records it there, and returns how many it created. A failed create is skipped.
+func (h *APIHandler) createRowAircraft(ctx context.Context, userID uuid.UUID, regs map[string]string, aircraftTypes *importTypeLookup, multiPilotRegs map[string]bool, attrs map[string]importedAircraftAttrs) int {
+	created := 0
+	for reg, typeCode := range regs {
+		if aircraftTypes.has(reg) {
+			continue
+		}
+		typeCode = cmp.Or(typeCode, reg)
+		newAircraft := &models.Aircraft{
+			UserID:       userID,
+			Registration: reg,
+			Type:         typeCode,
+			Make:         typeCode,
+			Model:        typeCode,
+			IsActive:     true,
+			IsMultiPilot: multiPilotRegs[reg],
+		}
+		attrs[reg].applyTo(newAircraft)
+		if err := h.aircraftService.CreateAircraft(ctx, newAircraft); err != nil {
+			continue
+		}
+		created++
+		aircraftTypes.extra[reg] = typeCode
+	}
+	return created
+}
+
+// createImportedFlight stores f, linking its crew to contacts through linker.
+// When only the crew write fails, f is stored without crew and crewSaved is false.
+func (h *APIHandler) createImportedFlight(ctx context.Context, f *models.Flight, linker *service.CrewLinker) (crewSaved bool, err error) {
+	opts := service.FlightWriteOptions{}
+	if len(f.CrewMembers) > 0 {
+		opts.Crew = &f.CrewMembers
+		opts.BeforeWrite = func(ctx context.Context, repos repository.TxRepos) error {
+			return linker.LinkIn(ctx, repos.Contacts(), f.CrewMembers)
+		}
+	}
+	err = h.flightService.CreateFlightWith(ctx, f, opts)
+	if err == nil {
+		linker.Confirm()
+	} else {
+		linker.Discard()
+	}
+	if err == nil || opts.Crew == nil || !errors.Is(err, repository.ErrCrewWrite) {
+		return true, err
+	}
+	crewErr := err
+	if retryErr := h.flightService.CreateFlightWith(ctx, f, service.FlightWriteOptions{}); retryErr != nil {
+		return true, retryErr
+	}
+	slog.Warn("import: failed to save crew members", "flightId", f.ID, "error", crewErr)
+	return false, nil
 }
 
 // importTypeLookup resolves a registration and flight date to an aircraft

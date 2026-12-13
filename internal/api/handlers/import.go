@@ -71,8 +71,7 @@ func toGeneratedTemplate(t *importtemplate.Template) generated.ImportTemplate {
 
 // ListImportTemplates implements GET /imports/templates
 func (h *APIHandler) ListImportTemplates(c *gin.Context) {
-	if _, err := h.getUserIDFromContext(c); err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	if _, ok := h.requireUserID(c); !ok {
 		return
 	}
 
@@ -86,9 +85,8 @@ func (h *APIHandler) ListImportTemplates(c *gin.Context) {
 
 // UploadImportFile implements POST /imports/upload
 func (h *APIHandler) UploadImportFile(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -113,28 +111,18 @@ func (h *APIHandler) UploadImportFile(c *gin.Context) {
 	}
 
 	fileName := header.Filename
-	var columns []string
-	var rows []map[string]string
-	var aircraftData []map[string]string
-	var format generated.ImportFormat
-	var detected *importtemplate.Template
-	var suggested []generated.ImportColumnMapping
-
 	lower := strings.ToLower(fileName)
-	if strings.HasSuffix(lower, ".csv") || strings.HasSuffix(lower, ".txt") {
-		columns, rows, aircraftData, err = parseCSV(data)
-		if err != nil {
-			// The specific reason matters: "no flights in this file" and
-			// "this is not a CSV" send the pilot to two different places.
-			h.sendError(c, http.StatusBadRequest, "Failed to parse CSV file: "+err.Error())
-			return
-		}
-		detected, format, suggested = detectImportFormat(columns)
-		suggestDurationFormats(suggested, rows)
-	} else {
+	if !strings.HasSuffix(lower, ".csv") && !strings.HasSuffix(lower, ".txt") {
 		h.sendError(c, http.StatusBadRequest, "Unsupported file format. Please upload a CSV file.")
 		return
 	}
+	columns, rows, aircraftData, err := parseCSV(data)
+	if err != nil {
+		h.sendError(c, http.StatusBadRequest, "Failed to parse CSV file: "+err.Error())
+		return
+	}
+	detected, format, suggested := detectImportFormat(columns)
+	suggestDurationFormats(suggested, rows)
 
 	token := newUploadToken()
 	if err := storeSession(token, &uploadSession{
@@ -151,17 +139,11 @@ func (h *APIHandler) UploadImportFile(c *gin.Context) {
 		return
 	}
 
-	// Build preview rows (first 5)
-	previewRows := rows
-	if len(previewRows) > 5 {
-		previewRows = previewRows[:5]
-	}
-
 	resp := generated.ImportUploadResponse{
 		UploadToken:       token,
 		Format:            format,
 		Columns:           columns,
-		PreviewRows:       previewRows,
+		PreviewRows:       rows[:min(len(rows), 5)],
 		TotalRows:         len(rows),
 		SuggestedMappings: suggested,
 	}
@@ -185,41 +167,31 @@ func (h *APIHandler) PreviewImport(c *gin.Context) {
 		return
 	}
 
-	sessionMu.Lock()
-	session, ok := uploadSessions[req.UploadToken]
-	sessionMu.Unlock()
-	if !ok || session.userID != userID {
+	session := lookupSession(req.UploadToken, userID)
+	if session == nil {
 		h.sendError(c, http.StatusNotFound, "Upload session not found or expired")
 		return
 	}
 
-	// Build mapping lookup: sourceColumn → targetField
-	mappingLookup := make(map[string]generated.ImportColumnMapping)
-	for _, m := range req.Mappings {
-		mappingLookup[m.SourceColumn] = m
-	}
+	mappingLookup := mappingsByColumn(req.Mappings)
 
-	// Persist user-confirmed mappings on the session; the confirm endpoint
-	// does not re-send mappings.
+	// Store the mappings for the confirm step.
 	sessionMu.Lock()
 	session.mappings = append(session.mappings[:0], req.Mappings...)
 	sessionMu.Unlock()
 
-	// Get existing flights for duplicate detection
 	existingFlights, _ := h.flightService.ListFlights(c.Request.Context(), userID, nil)
 
-	// Build a registration → type lookup from the user's fleet.
+	// Type lookup from the fleet, then the ForeFlight Aircraft Table.
 	aircraftTypes := h.newImportTypeLookup(c, userID)
-	// Also seed from the ForeFlight Aircraft Table in this upload session.
 	for _, acRow := range session.aircraft {
 		reg := registration.Canonical(acRow["AircraftID"])
 		typeCode := strings.ToUpper(strings.TrimSpace(acRow["TypeCode"]))
-		if reg != "" && typeCode != "" {
-			if !aircraftTypes.has(reg) {
-				aircraftTypes.extra[reg] = typeCode
-			}
+		if reg != "" && typeCode != "" && !aircraftTypes.has(reg) {
+			aircraftTypes.extra[reg] = typeCode
 		}
 	}
+	skipDups := req.SkipDuplicates == nil || *req.SkipDuplicates
 
 	var flights []generated.ImportPreviewFlight
 	validCount, dupCount, errCount := 0, 0, 0
@@ -231,15 +203,9 @@ func (h *APIHandler) PreviewImport(c *gin.Context) {
 		rowIdx := i + 1
 
 		if len(errs) > 0 {
-			errDetails := make([]struct {
-				Field   *string `json:"field,omitempty"`
-				Message *string `json:"message,omitempty"`
-			}, len(errs))
+			errDetails := make([]importPreviewError, len(errs))
 			for j, e := range errs {
-				errDetails[j] = struct {
-					Field   *string `json:"field,omitempty"`
-					Message *string `json:"message,omitempty"`
-				}{Field: &e.field, Message: &e.message}
+				errDetails[j] = importPreviewError{Field: &e.field, Message: &e.message}
 			}
 			flights = append(flights, generated.ImportPreviewFlight{
 				RowIndex: rowIdx,
@@ -251,8 +217,6 @@ func (h *APIHandler) PreviewImport(c *gin.Context) {
 			continue
 		}
 
-		// Duplicate detection
-		skipDups := req.SkipDuplicates == nil || *req.SkipDuplicates
 		if skipDups {
 			if dupID := findDuplicate(flight, existingFlights); dupID != nil {
 				flights = append(flights, generated.ImportPreviewFlight{
@@ -282,6 +246,21 @@ func (h *APIHandler) PreviewImport(c *gin.Context) {
 		ErrorCount:     errCount,
 		Flights:        flights,
 	})
+}
+
+// importPreviewError is one row error of an import preview.
+type importPreviewError = struct {
+	Field   *string `json:"field,omitempty"`
+	Message *string `json:"message,omitempty"`
+}
+
+// mappingsByColumn indexes mappings by source column.
+func mappingsByColumn(mappings []generated.ImportColumnMapping) map[string]generated.ImportColumnMapping {
+	out := make(map[string]generated.ImportColumnMapping, len(mappings))
+	for _, m := range mappings {
+		out[m.SourceColumn] = m
+	}
+	return out
 }
 
 // ListImports implements GET /imports

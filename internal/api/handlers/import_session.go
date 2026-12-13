@@ -65,6 +65,23 @@ func storeSession(token string, sess *uploadSession) error {
 	return nil
 }
 
+// lookupSession returns userID's upload session for token, or nil.
+func lookupSession(token string, userID uuid.UUID) *uploadSession {
+	sessionMu.Lock()
+	defer sessionMu.Unlock()
+	if s, ok := uploadSessions[token]; ok && s.userID == userID {
+		return s
+	}
+	return nil
+}
+
+// deleteSession removes the upload session for token.
+func deleteSession(token string) {
+	sessionMu.Lock()
+	delete(uploadSessions, token)
+	sessionMu.Unlock()
+}
+
 func newUploadToken() string {
 	b := make([]byte, 32)
 	rand.Read(b)
