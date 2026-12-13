@@ -19,10 +19,10 @@ Checks:
      catching here with a readable message.
 
 Method: a static scan, because the router is assembled inline in
-cmd/api/main.go and cannot be built without a database. It resolves
+cmd/api/router.go and cannot be built without a database. It resolves
 `x := y.Group("/prefix")` chains within a file, and treats a
 `*gin.RouterGroup` parameter of an exported Register* function as the group
-that main.go passes in — which the scan confirms by reading the call site.
+that cmd/api passes in — which the scan confirms by reading the call site.
 
 Usage: python3 scripts/check-routes.py   (exit 1 on failure)
 """

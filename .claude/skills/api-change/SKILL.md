@@ -38,7 +38,7 @@ operation to the spec — never to add the route to the allow-list.
 2. **`make generate`** (= `scripts/generate-server-types.sh` + `go mod tidy`) regenerates
    `internal/api/generated/{types.go,server.go,spec.go}`.
 3. **Implement the handler method** on `APIHandler` in `internal/api/handlers/` (one file per
-   resource). Keep it thin: `getUserIDFromContext`, bind/validate the body, call the service,
+   resource). Keep it thin: `requireUserID`, bind/validate the body, call the service,
    map sentinel errors to status codes.
 4. **Implement/extend the service** in `internal/service/` — this is where validation, ownership
    checks, and business rules live.
@@ -80,7 +80,7 @@ feature when the bare word is something another feature could plausibly want.
 
 ## Routing and security
 
-Routes are wired in `cmd/api/main.go`:
+Routes are wired in `registerAPI` (`cmd/api/router.go`):
 
 ```go
 api := router.Group("/api/v1")

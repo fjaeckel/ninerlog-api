@@ -68,7 +68,7 @@ operation is a method on `APIHandler` (organised across files like `flight.go`,
 extract `userID` from context, bind/validate the request, call a service, map the result
 or sentinel error to a status code.
 
-Routes are wired in `cmd/api/main.go`:
+Routes are wired in `registerAPI` (`cmd/api/router.go`):
 
 ```go
 api := router.Group("/api/v1")

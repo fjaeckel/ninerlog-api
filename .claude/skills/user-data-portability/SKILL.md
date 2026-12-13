@@ -27,7 +27,7 @@ what a backup contains. Three paths use it, and they must never diverge:
 | Cloud backup run | the same builder's `BuildJSON()`, which gathers then gzips |
 | `POST /users/me/data` (`POST /imports/json`) | decodes into `cloudbackup.Payload` and hands it to `cloudbackup.Restorer` |
 
-`cmd/api/main.go` hands the cloud backup service the very builder the export handler uses, so
+`newBackupScheduler` (`cmd/api/wiring.go`) hands the cloud backup service the very builder the export handler uses, so
 adding a section reaches both at once. The restorer is the half that does *not* update itself:
 adding a field to `Payload` without restoring it produces a backup that looks complete and
 silently drops data on restore.

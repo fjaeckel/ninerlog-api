@@ -6,7 +6,7 @@ description: Database schema changes in this repo — creating golang-migrate mi
 # Database migrations
 
 Schema lives in `db/migrations/`, applied by `golang-migrate` **automatically at startup**
-(`m.Up()` in `cmd/api/main.go`, ignoring `ErrNoChange`). There is no sqlc; repositories in
+(`m.Up()` in `cmd/api/database.go`, ignoring `ErrNoChange`). There is no sqlc; repositories in
 `internal/repository/postgres` are hand-written parameterized SQL.
 
 ## Creating one
