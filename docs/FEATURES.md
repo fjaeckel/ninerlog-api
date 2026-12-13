@@ -319,7 +319,7 @@ evaluator-registry engine in `internal/service/currency` (handlers in
 
 ## Import & export
 
-- **Import** (`internal/api/handlers/import.go`) — upload a file
+- **Import** (`internal/api/handlers/import*.go`) — upload a file
   (CSV/XLSX) → preview → confirm. Restoring a JSON backup is `POST /users/me/data`
   (`internal/api/handlers/user_data.go`, `internal/service/cloudbackup/restore.go`).
   Import sessions are tracked (history endpoints).

@@ -76,7 +76,7 @@ At the service layer, so every write path is covered by one choke point:
 | --- | --- |
 | `POST /aircraft`, `PATCH /aircraft/{id}` | `AircraftService.CreateAircraft` / `UpdateAircraft` |
 | `POST /flights`, `PATCH /flights/{id}`, flight sessions | `FlightService.CreateFlight` / `UpdateFlight` |
-| CSV / ForeFlight / JSON-backup import | the services above, plus canonical keying in `internal/api/handlers/import.go` so one aircraft spelled two ways in one file yields one fleet entry |
+| CSV / ForeFlight / JSON-backup import | the services above, plus canonical keying in `collectAircraftFromRows` / `createRowAircraft` (`internal/api/handlers/import_confirm.go`) so one aircraft spelled two ways in one file yields one fleet entry |
 | `POST /flights/recalculate` | the services above, plus a fleet pass — see below |
 
 Two consequences worth knowing:
