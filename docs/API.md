@@ -1006,11 +1006,16 @@ Row rules for the new fields:
   of the duration format. A mapped reading makes the row Hobbs unless a method column is
   mapped; a Hobbs row needs both readings, and the end must exceed the start.
 - A mapped entered total (`manualTotalTime`) makes the row Entered unless a method is mapped.
+- A Hobbs difference or entered total above 24:00 on one row is a row error. The legacy
+  `totalTime` column of a Block row is not bounded.
+- `picTime` / `dualTime`: an empty cell is not set, and the credit is derived from the crew as
+  usual. Any duration, including `0` or `0:00`, is an explicit credit stored with its override
+  flag. A mapped `picTimeOverride` / `dualTimeOverride` cell of `false` drops the credit.
 - Rows without a method, reading or entered total import as Block, independent of the user's
   default method.
 - A mapped total that conflicts with the calculated source uses the calculated total by
   default. Set `totalTimePolicy` to `review` to reject a conflicting row or `recorded` to keep
-  that row's recorded total.
+  that row's recorded total (also bounded at 24:00).
 
 The Entered source (API enum `manual`) requires a positive `manualTotalTime` in whole
 minutes. Block and Hobbs entries may use the same field to keep a recorded total without

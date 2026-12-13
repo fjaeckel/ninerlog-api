@@ -431,7 +431,8 @@ duplicates flagged; lifetime totals that reconcile with the snapshot plus import
   total. A standard export and reimport preserve Hobbs readings and explicitly entered
   totals and credits. A ForeFlight or other third-party file imports exactly as before: Block,
   the same totals, Hobbs columns ignored and credits calculated. Hobbs, entered-time and credit
-  columns are used only when he maps them by hand.
+  columns are used only when he maps them by hand; a Hobbs difference or entered total above
+  24 h on one row is reported as a row error.
 
 ---
 
