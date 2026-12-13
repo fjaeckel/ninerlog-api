@@ -57,7 +57,7 @@ func TestPaperLogbookImportWithExplicitUnits(t *testing.T) {
 	require.Equal(t, 90, f.DualTime)
 	require.True(t, f.PICTimeOverride && f.DualTimeOverride && f.NightTimeOverride)
 	require.Nil(t, f.OffBlockTime)
-	require.NoError(t, f.ValidateTimeDistribution())
+	require.ErrorIs(t, f.ValidateTimeDistribution(), models.ErrInvalidTimeDistribution)
 	row["Total time"] = "2"
 	flight, _, errs = mapImportRow(row, mappings, nil, nil)
 	require.Empty(t, errs)

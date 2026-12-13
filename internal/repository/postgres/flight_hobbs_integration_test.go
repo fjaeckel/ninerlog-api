@@ -95,7 +95,7 @@ func TestHobbsMigration_H1PreservesHistoricalManualTotal(t *testing.T) {
 	require.Nil(t, end)
 }
 
-func TestManualCreditsPersistAndCurrencyAvoidsOverlap(t *testing.T) {
+func TestManualCreditsPersistWithoutPICDualOverlap(t *testing.T) {
 	db := testutil.SetupTestDB(t)
 	defer testutil.TeardownTestDB(t, db)
 	ctx := context.Background()
@@ -120,7 +120,7 @@ func TestManualCreditsPersistAndCurrencyAvoidsOverlap(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 66, progress.PICMinutes)
 	require.Equal(t, 6, progress.InstructorMinutes)
-	require.Equal(t, 6, progress.PICDualOverlapMinutes)
+	require.Zero(t, progress.PICDualOverlapMinutes)
 	require.Equal(t, 90, progress.LongestTrainingFlightMinutes)
 	list, err := repo.GetByUserID(ctx, user.ID, nil)
 	require.NoError(t, err)
@@ -134,11 +134,27 @@ func TestLegacySplitPICDualCurrencyUnchanged(t *testing.T) {
 	user := testutil.CreateTestUser("legacy-split@example.test", "Pilot", "hashed")
 	require.NoError(t, postgres.NewUserRepository(db).Create(ctx, user))
 	f := &models.Flight{UserID: user.ID, Date: time.Now(), AircraftReg: "N483LS", AircraftType: "C172", TotalTime: 60, PICTime: 30, DualTime: 30}
-	require.NoError(t, f.ValidateTimeDistribution())
+	require.ErrorIs(t, f.ValidateTimeDistribution(), models.ErrInvalidTimeDistribution)
 	require.NoError(t, postgres.NewFlightRepository(db).Create(ctx, f))
 	progress, err := postgres.NewCurrencyFlightDataProvider(db).GetProgressAll(ctx, user.ID, time.Now().AddDate(0, 0, -1))
 	require.NoError(t, err)
 	require.Equal(t, 30, progress.PICMinutes)
 	require.Equal(t, 30, progress.InstructorMinutes)
+	require.Zero(t, progress.PICDualOverlapMinutes)
+}
+
+func TestSplitPICDualOverrideCreditsFullPICOrDualTime(t *testing.T) {
+	db := testutil.SetupTestDB(t)
+	defer testutil.TeardownTestDB(t, db)
+	ctx := context.Background()
+	user := testutil.CreateTestUser("split-override@example.test", "Pilot", "hashed")
+	require.NoError(t, postgres.NewUserRepository(db).Create(ctx, user))
+	f := &models.Flight{UserID: user.ID, Date: time.Now(), AircraftReg: "D-KSPL", AircraftType: "ASK21", TotalTime: 75, IsDual: true, PICTime: 30, DualTime: 45, PICTimeOverride: true}
+	require.NoError(t, f.ValidateTimeDistribution())
+	require.NoError(t, postgres.NewFlightRepository(db).Create(ctx, f))
+	progress, err := postgres.NewCurrencyFlightDataProvider(db).GetProgressAll(ctx, user.ID, time.Now().AddDate(0, 0, -1))
+	require.NoError(t, err)
+	require.Equal(t, 30, progress.PICMinutes)
+	require.Equal(t, 45, progress.InstructorMinutes)
 	require.Zero(t, progress.PICDualOverlapMinutes)
 }

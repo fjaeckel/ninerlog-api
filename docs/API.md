@@ -1008,7 +1008,8 @@ both an explicit duration and a conflicting legacy total is rejected.
 Echoed `picTime` and `dualTime` response fields do not change these credits.
 JSON null restores crew derivation, omission preserves the existing setting, and zero is an explicit
 zero. `picTimeOverride` / `dualTimeOverride` describe their state in responses/backups. Each credit
-must fit within the flight duration; explicit PIC/dual may overlap. Other function columns still
+must fit within the flight duration, and positive PIC and dual credits together must fit within it
+unless the flight is declared PIC while dual (`isPic` with a dual-received crew); otherwise `400`. Other function columns still
 share the remaining duration. Strict downward-only policies still apply. Crew-role booleans retain the existing PIC-while-dual declaration; minute overrides are independent.
 
 Standard CSV adds exact `ManualTotalTime`, `PICEntered`, `DualEntered` H:MM source columns and

@@ -110,6 +110,11 @@ func TestManualFlightSourceAndIndependentCredits(t *testing.T) {
 	minutes := 90
 	f := models.Flight{FlightTimeMethod: models.FlightTimeManual, ManualTotalTime: &minutes, TotalTime: 90, PICTime: 66, DualTime: 90, PICTimeOverride: true, DualTimeOverride: true}
 	flightcalc.ApplyAutoCalculations(&f, "Pilot", nil)
+	require.ErrorIs(t, f.ValidateTimeDistribution(), models.ErrInvalidTimeDistribution)
+	f.IsPIC, f.IsDual = true, true
+	f.CrewMembers = []models.FlightCrewMember{{Name: "Jane Instructor", Role: models.CrewRoleInstructor}}
+	flightcalc.ApplyAutoCalculations(&f, "Pilot", nil)
+	require.True(t, f.IsPICWhileDual())
 	require.Equal(t, 90, f.TotalTime)
 	require.Equal(t, 66, f.PICTime)
 	require.Equal(t, 90, f.DualTime)
