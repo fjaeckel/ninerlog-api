@@ -136,12 +136,8 @@ func (h *APIHandler) UpdateCurrentUser(c *gin.Context) {
 			user.PreferredLocale = locale
 		}
 	}
-	if req.RecencyPerModel != nil {
-		user.RecencyPerModel = *req.RecencyPerModel
-	}
-	if req.RecencyPerRegistration != nil {
-		user.RecencyPerRegistration = *req.RecencyPerRegistration
-	}
+	assignIfSet(&user.RecencyPerModel, req.RecencyPerModel)
+	assignIfSet(&user.RecencyPerRegistration, req.RecencyPerRegistration)
 	if req.FlightListColumnMode != nil {
 		mode := string(*req.FlightListColumnMode)
 		if mode == models.FlightListColumnModeAuto || mode == models.FlightListColumnModeCustom {

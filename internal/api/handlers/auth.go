@@ -437,9 +437,7 @@ func (h *APIHandler) ResetPassword(c *gin.Context) {
 	}
 
 	twoFactorCode := ""
-	if req.TwoFactorCode != nil {
-		twoFactorCode = *req.TwoFactorCode
-	}
+	assignIfSet(&twoFactorCode, req.TwoFactorCode)
 
 	result, err := h.authService.ResetPassword(c.Request.Context(), req.Token, req.NewPassword, twoFactorCode)
 	if err != nil {

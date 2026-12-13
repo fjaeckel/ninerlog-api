@@ -88,7 +88,7 @@ func (h *APIHandler) sendSignatureServiceError(c *gin.Context, err error) {
 	case errors.Is(err, service.ErrFlightNotFound), errors.Is(err, service.ErrUnauthorizedFlight), errors.Is(err, service.ErrSignatureNotFound):
 		h.sendError(c, http.StatusNotFound, "Not found")
 	case errors.Is(err, service.ErrFlightLocked):
-		h.sendError(c, http.StatusConflict, "This flight is locked by a completed signature. Void the signature to make changes.")
+		h.sendError(c, http.StatusConflict, flightLockedMessage)
 	case errors.Is(err, service.ErrSignaturePendingExists):
 		h.sendError(c, http.StatusConflict, "A pending signature request already exists for this flight")
 	case errors.Is(err, service.ErrSignatureNotPending):

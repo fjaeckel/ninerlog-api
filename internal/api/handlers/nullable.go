@@ -8,6 +8,13 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// assignIfSet sets *dst to *src when src is non-nil.
+func assignIfSet[T any](dst *T, src *T) {
+	if src != nil {
+		*dst = *src
+	}
+}
+
 // applyNullable implements JSON Merge Patch (RFC 7386) semantics for a single
 // optional, nullable request field: if the field was omitted, dst is left
 // untouched; if it was explicitly set to JSON null, dst is cleared; otherwise

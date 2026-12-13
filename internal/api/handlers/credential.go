@@ -149,9 +149,7 @@ func (h *APIHandler) UpdateCredential(c *gin.Context, credentialId generated.Cre
 			credential.ExpiryDate = &expiry
 		}
 	}
-	if req.IssuingAuthority != nil {
-		credential.IssuingAuthority = *req.IssuingAuthority
-	}
+	assignIfSet(&credential.IssuingAuthority, req.IssuingAuthority)
 	applyNullable(&credential.Notes, req.Notes)
 
 	if err := h.credentialService.UpdateCredential(c.Request.Context(), credential, userID); err != nil {

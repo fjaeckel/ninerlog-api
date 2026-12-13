@@ -97,18 +97,10 @@ func (h *APIHandler) CreateAircraft(c *gin.Context) {
 		Model:        req.Model,
 		IsActive:     true,
 	}
-	if req.IsComplex != nil {
-		aircraft.IsComplex = *req.IsComplex
-	}
-	if req.IsHighPerformance != nil {
-		aircraft.IsHighPerformance = *req.IsHighPerformance
-	}
-	if req.IsTailwheel != nil {
-		aircraft.IsTailwheel = *req.IsTailwheel
-	}
-	if req.IsMultiPilot != nil {
-		aircraft.IsMultiPilot = *req.IsMultiPilot
-	}
+	assignIfSet(&aircraft.IsComplex, req.IsComplex)
+	assignIfSet(&aircraft.IsHighPerformance, req.IsHighPerformance)
+	assignIfSet(&aircraft.IsTailwheel, req.IsTailwheel)
+	assignIfSet(&aircraft.IsMultiPilot, req.IsMultiPilot)
 	if req.Notes != nil {
 		aircraft.Notes = req.Notes
 	}
@@ -187,34 +179,16 @@ func (h *APIHandler) UpdateAircraft(c *gin.Context, aircraftId generated.Aircraf
 		return
 	}
 
-	if req.Registration != nil {
-		aircraft.Registration = *req.Registration
-	}
-	if req.Type != nil {
-		aircraft.Type = *req.Type
-	}
-	if req.Make != nil {
-		aircraft.Make = *req.Make
-	}
-	if req.Model != nil {
-		aircraft.Model = *req.Model
-	}
-	if req.IsComplex != nil {
-		aircraft.IsComplex = *req.IsComplex
-	}
-	if req.IsHighPerformance != nil {
-		aircraft.IsHighPerformance = *req.IsHighPerformance
-	}
-	if req.IsTailwheel != nil {
-		aircraft.IsTailwheel = *req.IsTailwheel
-	}
-	if req.IsMultiPilot != nil {
-		aircraft.IsMultiPilot = *req.IsMultiPilot
-	}
+	assignIfSet(&aircraft.Registration, req.Registration)
+	assignIfSet(&aircraft.Type, req.Type)
+	assignIfSet(&aircraft.Make, req.Make)
+	assignIfSet(&aircraft.Model, req.Model)
+	assignIfSet(&aircraft.IsComplex, req.IsComplex)
+	assignIfSet(&aircraft.IsHighPerformance, req.IsHighPerformance)
+	assignIfSet(&aircraft.IsTailwheel, req.IsTailwheel)
+	assignIfSet(&aircraft.IsMultiPilot, req.IsMultiPilot)
 	applyNullable(&aircraft.Notes, req.Notes)
-	if req.IsActive != nil {
-		aircraft.IsActive = *req.IsActive
-	}
+	assignIfSet(&aircraft.IsActive, req.IsActive)
 	applyNullable(&aircraft.AircraftClass, req.AircraftClass)
 	applyNullableULKind(&aircraft.ULKind, req.UlKind)
 	applyNullable(&aircraft.MTOMKg, req.MaxTakeoffMassKg)

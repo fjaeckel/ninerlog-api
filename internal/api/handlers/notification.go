@@ -48,9 +48,7 @@ func (h *APIHandler) UpdateNotificationPreferences(c *gin.Context) {
 	prefs.UserID = userID
 
 	// Apply updates
-	if req.EmailEnabled != nil {
-		prefs.EmailEnabled = *req.EmailEnabled
-	}
+	assignIfSet(&prefs.EmailEnabled, req.EmailEnabled)
 	if req.EnabledCategories != nil {
 		categories := make(pq.StringArray, len(*req.EnabledCategories))
 		for i, c := range *req.EnabledCategories {

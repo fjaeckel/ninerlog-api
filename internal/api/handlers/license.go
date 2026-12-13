@@ -71,9 +71,7 @@ func (h *APIHandler) CreateLicense(c *gin.Context) {
 		IssueDate:           issueDate,
 		IssuingAuthority:    req.IssuingAuthority,
 	}
-	if req.RequiresSeparateLogbook != nil {
-		license.RequiresSeparateLogbook = *req.RequiresSeparateLogbook
-	}
+	assignIfSet(&license.RequiresSeparateLogbook, req.RequiresSeparateLogbook)
 	license.IssuingCountry = req.IssuingCountry
 
 	if err := h.licenseService.CreateLicense(c.Request.Context(), &license); err != nil {
@@ -132,21 +130,11 @@ func (h *APIHandler) UpdateLicense(c *gin.Context, licenseId generated.LicenseId
 	}
 
 	// Apply updates
-	if req.RegulatoryAuthority != nil {
-		license.RegulatoryAuthority = *req.RegulatoryAuthority
-	}
-	if req.LicenseType != nil {
-		license.LicenseType = *req.LicenseType
-	}
-	if req.LicenseNumber != nil {
-		license.LicenseNumber = *req.LicenseNumber
-	}
-	if req.IssuingAuthority != nil {
-		license.IssuingAuthority = *req.IssuingAuthority
-	}
-	if req.RequiresSeparateLogbook != nil {
-		license.RequiresSeparateLogbook = *req.RequiresSeparateLogbook
-	}
+	assignIfSet(&license.RegulatoryAuthority, req.RegulatoryAuthority)
+	assignIfSet(&license.LicenseType, req.LicenseType)
+	assignIfSet(&license.LicenseNumber, req.LicenseNumber)
+	assignIfSet(&license.IssuingAuthority, req.IssuingAuthority)
+	assignIfSet(&license.RequiresSeparateLogbook, req.RequiresSeparateLogbook)
 	applyNullable(&license.IssuingCountry, req.IssuingCountry)
 
 	if err := h.licenseService.UpdateLicense(c.Request.Context(), license, userID); err != nil {
