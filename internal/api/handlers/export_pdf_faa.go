@@ -152,12 +152,6 @@ func faaRemarks(f *models.Flight, max int, strict *strictExport) string {
 	return strict.remarks(f.ID, flightrules.CombinedRemarks(f, flightrules.FlagIPC, flightrules.FlagFlightReview), max)
 }
 
-// generateFAAPDF renders the FAA layouts. `sigs` carries the instructor
-// sign-off of each signed flight, keyed by flight ID.
-func generateFAAPDF(flights []*models.Flight, g pageGeometry, userName, layout string, b *models.FlightBaseline, sigs map[uuid.UUID]*models.FlightSignature) *fpdf.Fpdf {
-	return generateFAAPDFWith(flights, g, userName, layout, b, sigs, nil)
-}
-
 // generateFAAPDFWith renders the FAA PDF with the audit trail of a strict-mode
 // export; a nil strict renders the standard document.
 func generateFAAPDFWith(flights []*models.Flight, g pageGeometry, userName, layout string, b *models.FlightBaseline, sigs map[uuid.UUID]*models.FlightSignature, strict *strictExport) *fpdf.Fpdf {
@@ -165,201 +159,121 @@ func generateFAAPDFWith(flights []*models.Flight, g pageGeometry, userName, layo
 	d.note = joinNotes(baselineFooterNote(b), strict.footerNote())
 	d.sigs = sigs
 	d.strict = strict
+	var cum faaTotals
+	cum.addBaseline(b)
+	page := func(fl []*models.Flight) []*models.Flight { return fl }
 	if layout == layoutSingle {
-		renderFAASingle(d, flights, b)
+		renderLogbookPages(d, flights, page, cum, faaSingleSheet(strict))
 	} else {
-		renderFAASpread(d, flights, b)
+		renderLogbookPages(d, flights, page, cum, faaLeftSheet(strict), faaRightSheet)
 	}
 	addGrandSummaryPage(d, flights, b)
 	d.drawStrictAppendix(flights)
 	return d.pdf
 }
 
-func renderFAASpread(d *pdfDoc, flights []*models.Flight, b *models.FlightBaseline) {
-	g, pdf := d.g, d.pdf
-	leftW := scaleWidths(faaLeftBaseW, g.usableWidth())
-	rightW := scaleWidths(faaRightBaseW, g.usableWidth())
-
-	rpp := g.logRowsPerPage()
-	totalSpreads := (len(flights) + rpp - 1) / rpp
-	spreadNum := 0
-
-	// Filler page so duplex printing opens each spread as facing pages.
-	if len(flights) > 0 {
-		d.addBlankPage()
+func faaLeftSheet(strict *strictExport) logbookSheet[*models.Flight, faaTotals] {
+	cells := func(f *models.Flight) []string {
+		return []string{
+			f.Date.Format("01/02/06"),
+			f.AircraftType, f.AircraftReg,
+			exportPlace(f.DepartureICAO), exportPlace(f.ArrivalICAO),
+			fmt.Sprintf("%d", f.LandingsDay),
+			fmt.Sprintf("%d", f.LandingsNight),
+			fmt.Sprintf("%d", f.ApproachesCount),
+			fmt.Sprintf("%d", f.Holds),
+			faaDec(f.TotalTime),
+			faaRemarks(f, 64, strict),
+		}
 	}
-
-	// Cumulative running total across all spreads, opened with the baseline.
-	var cum faaTotals
-	cum.addBaseline(b)
-
-	for startIdx := 0; startIdx < len(flights); startIdx += rpp {
-		endIdx := startIdx + rpp
-		if endIdx > len(flights) {
-			endIdx = len(flights)
+	totals := func(t faaTotals) []string {
+		return []string{
+			fmt.Sprintf("%d", t.ldgD), fmt.Sprintf("%d", t.ldgN),
+			fmt.Sprintf("%d", t.appr), fmt.Sprintf("%d", t.holds),
+			faaDecTotal(t.total), "",
 		}
-		spreadNum++
-		page := flights[startIdx:endIdx]
-
-		var pt faaTotals
-		for _, f := range page {
-			pt.add(f)
-		}
-
-		// ── LEFT PAGE ───────────────────────────────────────────────────────
-		d.startPage(fmt.Sprintf("Spread %d of %d %s Left", spreadNum, totalSpreads, emdash()))
-		d.drawHeader(leftW, faaLeftGroups, faaLeftSub)
-
-		pdf.SetFont("Helvetica", "", g.fontBody)
-		for i, f := range page {
-			cells := []string{
-				f.Date.Format("01/02/06"),
-				f.AircraftType, f.AircraftReg,
-				exportPlace(f.DepartureICAO), exportPlace(f.ArrivalICAO),
-				fmt.Sprintf("%d", f.LandingsDay),
-				fmt.Sprintf("%d", f.LandingsNight),
-				fmt.Sprintf("%d", f.ApproachesCount),
-				fmt.Sprintf("%d", f.Holds),
-				faaDec(f.TotalTime),
-				faaRemarks(f, 64, d.strict),
-			}
-			d.drawDataRow(leftW, cells, faaLeftAlign, i, f.ID)
-		}
-		leftCells := func(t faaTotals) []string {
-			return []string{
-				fmt.Sprintf("%d", t.ldgD), fmt.Sprintf("%d", t.ldgN),
-				fmt.Sprintf("%d", t.appr), fmt.Sprintf("%d", t.holds),
-				faaDecTotal(t.total), "",
-			}
-		}
-		cumAfter := cum
-		cumAfter.addAll(pt)
-		d.drawTotalsRow(leftW, 5, "TOTAL THIS PAGE", leftCells(pt), faaLeftAlign, false)
-		d.drawTotalsRow(leftW, 5, "TOTAL FROM PREVIOUS PAGES", leftCells(cum), faaLeftAlign, false)
-		d.drawTotalsRow(leftW, 5, "TOTAL TIME", leftCells(cumAfter), faaLeftAlign, true)
-
-		// ── RIGHT PAGE ──────────────────────────────────────────────────────
-		d.startPage(fmt.Sprintf("Spread %d of %d %s Right", spreadNum, totalSpreads, emdash()))
-		d.drawHeader(rightW, faaRightGroups, faaRightSub)
-
-		pdf.SetFont("Helvetica", "", g.fontBody)
-		for i, f := range page {
-			cells := []string{
-				f.Date.Format("01/02/06"),
-				faaDec(f.SoloTime),
-				faaDec(f.PICTime),
-				faaDec(flightrules.FAASICColumnTime(f)),
-				faaDec(flightrules.FAADualColumnTime(f)),
-				faaDec(f.DualGivenTime),
-				faaDec(f.ActualInstrumentTime),
-				faaDec(f.SimulatedInstrumentTime),
-				faaDec(f.CrossCountryTime),
-				faaDec(f.NightTime),
-				faaDec(f.TotalTime),
-			}
-			d.drawDataRow(rightW, cells, faaRightAlign, i, f.ID)
-		}
-		rightCells := func(t faaTotals) []string {
-			return []string{
-				faaDecTotal(t.solo),
-				faaDecTotal(t.pic),
-				faaDecTotal(t.sic),
-				faaDecTotal(t.dual),
-				faaDecTotal(t.instr),
-				faaDecTotal(t.act),
-				faaDecTotal(t.sim),
-				faaDecTotal(t.xc),
-				faaDecTotal(t.night),
-				faaDecTotal(t.total),
-			}
-		}
-		d.drawTotalsRow(rightW, 1, "TOTAL THIS PAGE", rightCells(pt), faaRightAlign, false)
-		d.drawTotalsRow(rightW, 1, "FROM PREV PAGES", rightCells(cum), faaRightAlign, false)
-		cum.addAll(pt)
-		d.drawTotalsRow(rightW, 1, "TOTAL TIME", rightCells(cum), faaRightAlign, true)
-
-		d.drawSignatureBlock()
 	}
-
-	// Filler page so the totals summary starts on its own sheet.
-	if len(flights) > 0 {
-		d.addBlankPage()
+	return logbookSheet[*models.Flight, faaTotals]{
+		faaLeftGroups, faaLeftSub, faaLeftBaseW, faaLeftAlign,
+		5, "TOTAL FROM PREVIOUS PAGES", cells, totals,
 	}
 }
 
-func renderFAASingle(d *pdfDoc, flights []*models.Flight, b *models.FlightBaseline) {
-	g, pdf := d.g, d.pdf
-	colW := scaleWidths(faaSingleBaseW, g.usableWidth())
-
-	rpp := g.logRowsPerPage()
-	totalPages := (len(flights) + rpp - 1) / rpp
-	pageNum := 0
-
-	// Cumulative running total, opened with the baseline.
-	var cum faaTotals
-	cum.addBaseline(b)
-
-	for startIdx := 0; startIdx < len(flights); startIdx += rpp {
-		endIdx := startIdx + rpp
-		if endIdx > len(flights) {
-			endIdx = len(flights)
+var faaRightSheet = logbookSheet[*models.Flight, faaTotals]{
+	faaRightGroups, faaRightSub, faaRightBaseW, faaRightAlign,
+	1, "FROM PREV PAGES",
+	func(f *models.Flight) []string {
+		return []string{
+			f.Date.Format("01/02/06"),
+			faaDec(f.SoloTime),
+			faaDec(f.PICTime),
+			faaDec(flightrules.FAASICColumnTime(f)),
+			faaDec(flightrules.FAADualColumnTime(f)),
+			faaDec(f.DualGivenTime),
+			faaDec(f.ActualInstrumentTime),
+			faaDec(f.SimulatedInstrumentTime),
+			faaDec(f.CrossCountryTime),
+			faaDec(f.NightTime),
+			faaDec(f.TotalTime),
 		}
-		pageNum++
-		page := flights[startIdx:endIdx]
-
-		d.startPage(fmt.Sprintf("Logbook Page %d of %d", pageNum, totalPages))
-		d.drawHeader(colW, faaSingleGroups, faaSingleSub)
-
-		var pt faaTotals
-		pdf.SetFont("Helvetica", "", g.fontBody)
-		for i, f := range page {
-			cells := []string{
-				f.Date.Format("01/02/06"),
-				f.AircraftType, f.AircraftReg,
-				exportPlace(f.DepartureICAO), exportPlace(f.ArrivalICAO),
-				faaDec(f.SoloTime),
-				faaDec(f.PICTime),
-				faaDec(flightrules.FAASICColumnTime(f)),
-				faaDec(flightrules.FAADualColumnTime(f)),
-				faaDec(f.DualGivenTime),
-				faaDec(f.ActualInstrumentTime),
-				faaDec(f.SimulatedInstrumentTime),
-				fmt.Sprintf("%d", f.ApproachesCount),
-				fmt.Sprintf("%d", f.Holds),
-				faaDec(f.CrossCountryTime),
-				faaDec(f.NightTime),
-				fmt.Sprintf("%d", f.LandingsDay),
-				fmt.Sprintf("%d", f.LandingsNight),
-				faaDec(f.TotalTime),
-				faaRemarks(f, 58, d.strict),
-			}
-			d.drawDataRow(colW, cells, faaSingleAlign, i, f.ID)
-			pt.add(f)
+	},
+	func(t faaTotals) []string {
+		return []string{
+			faaDecTotal(t.solo),
+			faaDecTotal(t.pic),
+			faaDecTotal(t.sic),
+			faaDecTotal(t.dual),
+			faaDecTotal(t.instr),
+			faaDecTotal(t.act),
+			faaDecTotal(t.sim),
+			faaDecTotal(t.xc),
+			faaDecTotal(t.night),
+			faaDecTotal(t.total),
 		}
+	},
+}
 
-		singleCells := func(t faaTotals) []string {
-			return []string{
-				faaDecTotal(t.solo),
-				faaDecTotal(t.pic),
-				faaDecTotal(t.sic),
-				faaDecTotal(t.dual),
-				faaDecTotal(t.instr),
-				faaDecTotal(t.act),
-				faaDecTotal(t.sim),
-				fmt.Sprintf("%d", t.appr), fmt.Sprintf("%d", t.holds),
-				faaDecTotal(t.xc),
-				faaDecTotal(t.night),
-				fmt.Sprintf("%d", t.ldgD), fmt.Sprintf("%d", t.ldgN),
-				faaDecTotal(t.total), "",
-			}
+func faaSingleSheet(strict *strictExport) logbookSheet[*models.Flight, faaTotals] {
+	cells := func(f *models.Flight) []string {
+		return []string{
+			f.Date.Format("01/02/06"),
+			f.AircraftType, f.AircraftReg,
+			exportPlace(f.DepartureICAO), exportPlace(f.ArrivalICAO),
+			faaDec(f.SoloTime),
+			faaDec(f.PICTime),
+			faaDec(flightrules.FAASICColumnTime(f)),
+			faaDec(flightrules.FAADualColumnTime(f)),
+			faaDec(f.DualGivenTime),
+			faaDec(f.ActualInstrumentTime),
+			faaDec(f.SimulatedInstrumentTime),
+			fmt.Sprintf("%d", f.ApproachesCount),
+			fmt.Sprintf("%d", f.Holds),
+			faaDec(f.CrossCountryTime),
+			faaDec(f.NightTime),
+			fmt.Sprintf("%d", f.LandingsDay),
+			fmt.Sprintf("%d", f.LandingsNight),
+			faaDec(f.TotalTime),
+			faaRemarks(f, 58, strict),
 		}
-		cumAfter := cum
-		cumAfter.addAll(pt)
-		d.drawTotalsRow(colW, 5, "TOTAL THIS PAGE", singleCells(pt), faaSingleAlign, false)
-		d.drawTotalsRow(colW, 5, "TOTAL FROM PREVIOUS PAGES", singleCells(cum), faaSingleAlign, false)
-		cum = cumAfter
-		d.drawTotalsRow(colW, 5, "TOTAL TIME", singleCells(cum), faaSingleAlign, true)
-
-		d.drawSignatureBlock()
+	}
+	totals := func(t faaTotals) []string {
+		return []string{
+			faaDecTotal(t.solo),
+			faaDecTotal(t.pic),
+			faaDecTotal(t.sic),
+			faaDecTotal(t.dual),
+			faaDecTotal(t.instr),
+			faaDecTotal(t.act),
+			faaDecTotal(t.sim),
+			fmt.Sprintf("%d", t.appr), fmt.Sprintf("%d", t.holds),
+			faaDecTotal(t.xc),
+			faaDecTotal(t.night),
+			fmt.Sprintf("%d", t.ldgD), fmt.Sprintf("%d", t.ldgN),
+			faaDecTotal(t.total), "",
+		}
+	}
+	return logbookSheet[*models.Flight, faaTotals]{
+		faaSingleGroups, faaSingleSub, faaSingleBaseW, faaSingleAlign,
+		5, "TOTAL FROM PREVIOUS PAGES", cells, totals,
 	}
 }

@@ -202,7 +202,7 @@ func (d *pdfDoc) drawEndorsement(x, y, w, h float64, remarks string, sig *models
 		// CellFormat applies its own left padding, so the text lines up with
 		// the unsigned rows above and below.
 		avail := w - zone - 0.8
-		setText(pdf, [3]int{0, 0, 0})
+		setText(pdf, colInk)
 		pdf.SetXY(x, y)
 		// Truncated rather than shrunk, so a signed row's remark reads at the
 		// same size as the rows above and below it.
@@ -312,7 +312,7 @@ func (d *pdfDoc) drawEndorsement(x, y, w, h float64, remarks string, sig *models
 	}
 
 	pdf.SetFont("Helvetica", "", g.fontBody)
-	setText(pdf, [3]int{0, 0, 0})
+	setText(pdf, colInk)
 }
 
 // fitAny renders the first candidate that fits maxW whole, falling back to

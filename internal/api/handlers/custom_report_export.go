@@ -36,16 +36,11 @@ var customReportGroupTitles = map[string]string{
 	models.ReportGroupRoute:        "Route",
 }
 
-// reportHM formats minutes as H:MM, including zero.
-func reportHM(minutes int) string {
-	return fmt.Sprintf("%d:%02d", minutes/60, minutes%60)
-}
-
 // reportCell formats one metric of t.
 func reportCell(t models.CustomReportTotals, metric string) string {
 	v := t.Metric(metric)
 	if models.IsDurationMetric(metric) {
-		return reportHM(v)
+		return fmtDecTotal(v)
 	}
 	return strconv.Itoa(v)
 }

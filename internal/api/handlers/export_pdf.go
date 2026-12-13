@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-pdf/fpdf"
 	"github.com/google/uuid"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // maxPDFExportFlights caps how many flights a single PDF export will render.
@@ -146,12 +148,26 @@ func (g pageGeometry) fpdfSize() fpdf.SizeType {
 	return fpdf.SizeType{Wd: g.height, Ht: g.width}
 }
 
-// scaleWidths scales a slice of base column widths to fit `target` mm exactly.
-func scaleWidths(base []float64, target float64) []float64 {
-	var sum float64
-	for _, w := range base {
+// sumWidths returns the total of widths.
+func sumWidths(widths []float64) float64 {
+	sum := 0.0
+	for _, w := range widths {
 		sum += w
 	}
+	return sum
+}
+
+// cellAt returns cells[i], or def when i is out of range.
+func cellAt(cells []string, i int, def string) string {
+	if i < len(cells) {
+		return cells[i]
+	}
+	return def
+}
+
+// scaleWidths scales a slice of base column widths to fit `target` mm exactly.
+func scaleWidths(base []float64, target float64) []float64 {
+	sum := sumWidths(base)
 	if sum <= 0 {
 		return base
 	}
@@ -181,6 +197,7 @@ var (
 	colBorder       = [3]int{187, 194, 205} // data cell borders
 	colBorderStrong = [3]int{112, 122, 140} // header/totals borders
 	colMuted        = [3]int{110, 118, 132} // footer, signature labels
+	colInk          = [3]int{0, 0, 0}       // body text
 )
 
 func setFill(pdf *fpdf.Fpdf, c [3]int) { pdf.SetFillColor(c[0], c[1], c[2]) }
@@ -270,7 +287,7 @@ func (d *pdfDoc) startPage(context string) {
 	d.drawFooter()
 
 	pdf.SetXY(g.marginLR, g.gridTop())
-	setText(pdf, [3]int{0, 0, 0})
+	setText(pdf, colInk)
 }
 
 // drawFooter draws the footer line: generation info left, page number right.
@@ -304,7 +321,7 @@ func (d *pdfDoc) addBlankPage() {
 	pdf.SetXY(g.marginLR, g.height/2-4)
 	pdf.CellFormat(g.usableWidth(), 8, d.tr("This page was intentionally left blank."), "", 0, "C", false, 0, "")
 	d.drawFooter()
-	setText(pdf, [3]int{0, 0, 0})
+	setText(pdf, colInk)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -346,10 +363,7 @@ func (d *pdfDoc) drawHeader(widths []float64, groups []colGroup, sub []string) {
 	col := 0
 	merged := make([]bool, len(widths))
 	for _, gr := range groups {
-		w := 0.0
-		for i := 0; i < gr.span && col+i < len(widths); i++ {
-			w += widths[col+i]
-		}
+		w := sumWidths(widths[col:min(col+gr.span, len(widths))])
 		label := gr.label
 		h := g.headerH
 		fill := colGroupFill
@@ -394,7 +408,7 @@ func (d *pdfDoc) drawDataRow(widths []float64, cells, align []string, rowIdx int
 	if zebra {
 		setFill(pdf, colZebra)
 	}
-	setText(pdf, [3]int{0, 0, 0})
+	setText(pdf, colInk)
 	setDraw(pdf, colBorder)
 	pdf.SetLineWidth(0.15)
 
@@ -405,14 +419,7 @@ func (d *pdfDoc) drawDataRow(widths []float64, cells, align []string, rowIdx int
 	x0, y0 := pdf.GetX(), pdf.GetY()
 
 	for i, w := range widths {
-		val := ""
-		if i < len(cells) {
-			val = cells[i]
-		}
-		a := "C"
-		if i < len(align) {
-			a = align[i]
-		}
+		val, a := cellAt(cells, i, ""), cellAt(align, i, "C")
 		if endorsed && i == last {
 			// Contents come from drawEndorsement, over the empty cell.
 			pdf.CellFormat(w, g.rowH, "", "1", 0, a, zebra, 0, "")
@@ -427,17 +434,10 @@ func (d *pdfDoc) drawDataRow(widths []float64, cells, align []string, rowIdx int
 	pdf.Ln(-1)
 
 	if endorsed {
-		xLast := x0
-		for i := 0; i < last; i++ {
-			xLast += widths[i]
-		}
-		val := ""
-		if last < len(cells) {
-			val = cells[last]
-		}
+		xLast := x0 + sumWidths(widths[:last])
 		// drawEndorsement leaves the cursor wherever its last cell ended.
 		nx, ny := pdf.GetX(), pdf.GetY()
-		d.drawEndorsement(xLast, y0, widths[last], g.rowH, val, sig)
+		d.drawEndorsement(xLast, y0, widths[last], g.rowH, cellAt(cells, last, ""), sig)
 		pdf.SetXY(nx, ny)
 	}
 }
@@ -527,7 +527,7 @@ func (d *pdfDoc) drawTotalsRow(widths []float64, span int, label string, cells, 
 		setText(pdf, colBand)
 	} else {
 		setFill(pdf, colTotFill)
-		setText(pdf, [3]int{0, 0, 0})
+		setText(pdf, colInk)
 	}
 	setDraw(pdf, colBorderStrong)
 	pdf.SetLineWidth(0.2)
@@ -535,23 +535,12 @@ func (d *pdfDoc) drawTotalsRow(widths []float64, span int, label string, cells, 
 	if span < 1 {
 		span = 1
 	}
-	labelW := 0.0
-	for i := 0; i < span && i < len(widths); i++ {
-		labelW += widths[i]
-	}
+	labelW := sumWidths(widths[:min(span, len(widths))])
 	d.setFontFit("B", g.fontBody, d.tr(label+"  "), labelW-0.8)
 	pdf.CellFormat(labelW, g.rowH, d.tr(label+"  "), "1", 0, "R", true, 0, "")
 	pdf.SetFont("Helvetica", "B", g.fontBody)
 	for i := span; i < len(widths); i++ {
-		val := ""
-		if i-span < len(cells) {
-			val = cells[i-span]
-		}
-		a := "C"
-		if i < len(align) {
-			a = align[i]
-		}
-		pdf.CellFormat(widths[i], g.rowH, d.tr(val), "1", 0, a, true, 0, "")
+		pdf.CellFormat(widths[i], g.rowH, d.tr(cellAt(cells, i-span, "")), "1", 0, cellAt(align, i, "C"), true, 0, "")
 	}
 	pdf.Ln(-1)
 }
@@ -585,7 +574,85 @@ func (d *pdfDoc) drawSignatureBlock() {
 	pdf.CellFormat(sx2-sx1, 3, "PILOT'S SIGNATURE", "", 0, "C", false, 0, "")
 	pdf.SetXY(dx1, lineY+0.8)
 	pdf.CellFormat(dx2-dx1, 3, "DATE", "", 0, "C", false, 0, "")
-	setText(pdf, [3]int{0, 0, 0})
+	setText(pdf, colInk)
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Logbook pages
+// ─────────────────────────────────────────────────────────────────────────────
+
+// logbookSheet is one column table of a logbook page: R is the per-flight
+// row, T the page totals.
+type logbookSheet[R, T any] struct {
+	groups    []colGroup
+	sub       []string
+	baseW     []float64
+	align     []string
+	span      int    // leading columns merged into the totals label
+	prevLabel string // label of the previous-pages totals row
+	cells     func(R) []string
+	totals    func(T) []string
+}
+
+// pageTotals is a *T that accumulates rows of type R and other totals.
+type pageTotals[R, T any] interface {
+	*T
+	add(R)
+	addAll(T)
+}
+
+// spreadSides names the sheets of a spread in page context lines.
+var spreadSides = []string{"Left", "Right"}
+
+// renderLogbookPages draws flights in batches of logRowsPerPage, each batch
+// on one page per sheet with three totals rows, and the signature block on
+// the batch's last page. Two sheets render as a spread framed by blank
+// pages. rows builds a batch's rows in flight order; cum is the opening
+// balance.
+func renderLogbookPages[R, T any, P pageTotals[R, T]](d *pdfDoc, flights []*models.Flight, rows func([]*models.Flight) []R, cum T, sheets ...logbookSheet[R, T]) {
+	g, pdf := d.g, d.pdf
+	spread := len(sheets) > 1
+	widths := make([][]float64, len(sheets))
+	for i, s := range sheets {
+		widths[i] = scaleWidths(s.baseW, g.usableWidth())
+	}
+
+	rpp := g.logRowsPerPage()
+	batches := (len(flights) + rpp - 1) / rpp
+	if spread && len(flights) > 0 {
+		d.addBlankPage()
+	}
+	for num := 1; num <= batches; num++ {
+		batch := flights[(num-1)*rpp : min(num*rpp, len(flights))]
+		page := rows(batch)
+		var pt T
+		for _, r := range page {
+			P(&pt).add(r)
+		}
+		cumAfter := cum
+		P(&cumAfter).addAll(pt)
+
+		for i, s := range sheets {
+			if spread {
+				d.startPage(fmt.Sprintf("Spread %d of %d %s %s", num, batches, emdash(), spreadSides[i]))
+			} else {
+				d.startPage(fmt.Sprintf("Logbook Page %d of %d", num, batches))
+			}
+			d.drawHeader(widths[i], s.groups, s.sub)
+			pdf.SetFont("Helvetica", "", g.fontBody)
+			for j, r := range page {
+				d.drawDataRow(widths[i], s.cells(r), s.align, j, batch[j].ID)
+			}
+			d.drawTotalsRow(widths[i], s.span, "TOTAL THIS PAGE", s.totals(pt), s.align, false)
+			d.drawTotalsRow(widths[i], s.span, s.prevLabel, s.totals(cum), s.align, false)
+			d.drawTotalsRow(widths[i], s.span, "TOTAL TIME", s.totals(cumAfter), s.align, true)
+		}
+		d.drawSignatureBlock()
+		cum = cumAfter
+	}
+	if spread && len(flights) > 0 {
+		d.addBlankPage()
+	}
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -605,9 +672,8 @@ func dropEmptyRows(flights []*models.Flight) []*models.Flight {
 
 // ExportFlightsPDF implements GET /exports/pdf
 func (h *APIHandler) ExportFlightsPDF(c *gin.Context, params generated.ExportFlightsPDFParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -634,29 +700,7 @@ func (h *APIHandler) ExportFlightsPDF(c *gin.Context, params generated.ExportFli
 	flights = dropEmptyRows(flights)
 	h.attachCrewMembers(c.Request.Context(), flights)
 
-	classFiltered := false
-	if params.LogbookLicenseId != nil {
-		licenseID := uuid.UUID(*params.LogbookLicenseId)
-		classRatings, err := h.classRatingService.ListClassRatings(c.Request.Context(), licenseID, userID)
-		if err == nil && len(classRatings) > 0 {
-			classFiltered = true
-			allowedClasses := make(map[string]bool)
-			for _, cr := range classRatings {
-				allowedClasses[string(cr.ClassType)] = true
-			}
-			aircraftList, _ := h.aircraftService.ListAircraft(c.Request.Context(), userID)
-			classes := fleetClasses{service.NewFleetIndex(aircraftList)}
-			var filtered []*models.Flight
-			for _, f := range flights {
-				acClass := classOf(classes, f)
-				if acClass != "" && allowedClasses[acClass] {
-					filtered = append(filtered, f)
-				}
-			}
-			flights = filtered
-		}
-	}
-
+	flights, classFiltered := h.filterToLicenceClasses(c.Request.Context(), userID, params.LogbookLicenseId, flights)
 	sortFlightsChronological(flights)
 
 	// Prior experience opens the balance on every sheet; omitted for a
@@ -715,7 +759,8 @@ func (h *APIHandler) ExportFlightsPDF(c *gin.Context, params generated.ExportFli
 	case "summary":
 		pdf = generateSummaryPDF(flights, geom, userName, baseline)
 	default:
-		pdf = generateEASAPDF(flights, geom, h, c, userID, layout, baseline, sigs, strict)
+		classes := h.fleetClassLookup(c.Request.Context(), userID)
+		pdf = renderEASAWith(flights, geom, classes, userName, layout, baseline, sigs, strict)
 	}
 	name := fmt.Sprintf("ninerlog_%s_%s_%s_%s.pdf",
 		format, layout, strings.ToLower(geom.sizeName), time.Now().Format("2006-01-02"))
@@ -728,6 +773,37 @@ func (h *APIHandler) ExportFlightsPDF(c *gin.Context, params generated.ExportFli
 	if err := pdf.Output(c.Writer); err != nil {
 		slog.Error("pdf export output error", "error", err)
 	}
+}
+
+// fleetClassLookup returns the class lookup over the user's fleet.
+func (h *APIHandler) fleetClassLookup(ctx context.Context, userID uuid.UUID) fleetClasses {
+	aircraftList, _ := h.aircraftService.ListAircraft(ctx, userID)
+	return fleetClasses{service.NewFleetIndex(aircraftList)}
+}
+
+// filterToLicenceClasses keeps the flights flown in a class rated on the
+// licence, reporting whether a filter applied. A nil licence, or one without
+// class ratings, keeps every flight.
+func (h *APIHandler) filterToLicenceClasses(ctx context.Context, userID uuid.UUID, licenseID *openapi_types.UUID, flights []*models.Flight) ([]*models.Flight, bool) {
+	if licenseID == nil {
+		return flights, false
+	}
+	classRatings, err := h.classRatingService.ListClassRatings(ctx, uuid.UUID(*licenseID), userID)
+	if err != nil || len(classRatings) == 0 {
+		return flights, false
+	}
+	allowed := make(map[string]bool)
+	for _, cr := range classRatings {
+		allowed[string(cr.ClassType)] = true
+	}
+	classes := h.fleetClassLookup(ctx, userID)
+	var filtered []*models.Flight
+	for _, f := range flights {
+		if acClass := classOf(classes, f); acClass != "" && allowed[acClass] {
+			filtered = append(filtered, f)
+		}
+	}
+	return filtered, true
 }
 
 // Layout identifiers for the `layout` query parameter.
@@ -803,6 +879,9 @@ func computeSummaryTotals(flights []*models.Flight, b *models.FlightBaseline) su
 	return t
 }
 
+// summaryRow is one label/value line of the totals summary table.
+type summaryRow struct{ label, value string }
+
 func addGrandSummaryPage(d *pdfDoc, flights []*models.Flight, b *models.FlightBaseline) {
 	g, pdf := d.g, d.pdf
 	d.startPage("Totals Summary")
@@ -818,7 +897,7 @@ func addGrandSummaryPage(d *pdfDoc, flights []*models.Flight, b *models.FlightBa
 	valW := g.usableWidth() * 0.22
 	x0 := g.marginLR + (g.usableWidth()-summaryW-valW)/2
 
-	rows := []struct{ label, value string }{
+	rows := []summaryRow{
 		{"Total Flights", fmt.Sprintf("%d", t.flights)},
 		{"Total Block Time", fmtDec(t.total)},
 		{"PIC Time", fmtDec(t.pic)},
@@ -838,10 +917,10 @@ func addGrandSummaryPage(d *pdfDoc, flights []*models.Flight, b *models.FlightBa
 		{t.relief, "Cruise Relief Time"},
 	} {
 		if extra.minutes > 0 {
-			rows = append(rows, struct{ label, value string }{extra.label, fmtDec(extra.minutes)})
+			rows = append(rows, summaryRow{extra.label, fmtDec(extra.minutes)})
 		}
 	}
-	rows = append(rows, []struct{ label, value string }{
+	rows = append(rows, []summaryRow{
 		{"Night Time", fmtDec(t.night)},
 		{"IFR Time", fmtDec(t.ifr)},
 		{"Cross-Country Time", fmtDec(t.xc)},
@@ -852,7 +931,7 @@ func addGrandSummaryPage(d *pdfDoc, flights []*models.Flight, b *models.FlightBa
 	}...)
 	// Lead with the carried-forward block.
 	if baselineApplies(b) {
-		rows = append([]struct{ label, value string }{
+		rows = append([]summaryRow{
 			{"Brought Forward (prior logbooks)", fmtDecTotal(b.TotalMinutes)},
 		}, rows...)
 	}
@@ -887,7 +966,7 @@ func addGrandSummaryPage(d *pdfDoc, flights []*models.Flight, b *models.FlightBa
 		if fill {
 			setFill(pdf, colZebra)
 		}
-		setText(pdf, [3]int{0, 0, 0})
+		setText(pdf, colInk)
 		pdf.SetFont("Helvetica", "", g.fontSub)
 		pdf.CellFormat(summaryW, rowH, d.tr(row.label), "1", 0, "L", fill, 0, "")
 		pdf.SetFont("Helvetica", "B", g.fontSub)
@@ -900,7 +979,7 @@ func addGrandSummaryPage(d *pdfDoc, flights []*models.Flight, b *models.FlightBa
 		pdf.SetFont("Helvetica", "I", g.fontFoot)
 		setText(pdf, colMuted)
 		pdf.MultiCell(summaryW+valW, noteLineH, note, "", "L", false)
-		setText(pdf, [3]int{0, 0, 0})
+		setText(pdf, colInk)
 	}
 
 	d.drawSignatureBlock()
