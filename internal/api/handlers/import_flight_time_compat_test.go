@@ -93,14 +93,14 @@ func TestNinerlogStandardCSVRoundTripsFlightTimeSources(t *testing.T) {
 	dep, arr := "EDDF", "EDDF"
 	off, on := "08:00:00", "09:30:00"
 	start, end := 15234, 15247
-	entered := 84
+	entered := 83
 	date := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)
 	flights := []*models.Flight{
 		{Date: date, AircraftReg: "D-EABC", AircraftType: "C172", DepartureICAO: &dep, ArrivalICAO: &arr,
 			OffBlockTime: &off, OnBlockTime: &on, FlightTimeMethod: models.FlightTimeHobbs,
 			HobbsStartTenths: &start, HobbsEndTenths: &end, TotalTime: 78, AllLandings: 1},
 		{Date: date, AircraftReg: "D-EABC", AircraftType: "C172", DepartureICAO: &dep, ArrivalICAO: &arr,
-			FlightTimeMethod: models.FlightTimeManual, ManualTotalTime: &entered, TotalTime: 84, AllLandings: 1},
+			FlightTimeMethod: models.FlightTimeManual, ManualTotalTime: &entered, TotalTime: 83, AllLandings: 1},
 		{Date: date, AircraftReg: "D-EABC", AircraftType: "C172", DepartureICAO: &dep, ArrivalICAO: &arr,
 			OffBlockTime: &off, OnBlockTime: &on, FlightTimeMethod: models.FlightTimeBlock, TotalTime: 90, AllLandings: 1},
 	}
