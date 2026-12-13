@@ -597,7 +597,7 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 		if h.sendOverrideError(c, err) {
 			return
 		}
-		slog.Warn("flight update rejected", "flightId", flightId, "error", err)
+		slog.Warn("flight update rejected", "flightId", flightId, "error", err, "zzTotal", flight.TotalTime, "zzManual", flight.ManualTotalTime, "zzMethod", flight.FlightTimeMethod, "zzXC", flight.CrossCountryTime, "zzXCO", flight.CrossCountryTimeOverride, "zzPassenger", flight.IsPassenger, "zzPIC", flight.IsPIC, "zzDual", flight.IsDual, "zzPICName", flight.PICName, "zzCrew", len(flight.CrewMembers))
 		h.sendError(c, http.StatusBadRequest, "Failed to update flight")
 		return
 	}
