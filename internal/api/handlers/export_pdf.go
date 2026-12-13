@@ -148,12 +148,26 @@ func (g pageGeometry) fpdfSize() fpdf.SizeType {
 	return fpdf.SizeType{Wd: g.height, Ht: g.width}
 }
 
-// scaleWidths scales a slice of base column widths to fit `target` mm exactly.
-func scaleWidths(base []float64, target float64) []float64 {
-	var sum float64
-	for _, w := range base {
+// sumWidths returns the total of widths.
+func sumWidths(widths []float64) float64 {
+	sum := 0.0
+	for _, w := range widths {
 		sum += w
 	}
+	return sum
+}
+
+// cellAt returns cells[i], or def when i is out of range.
+func cellAt(cells []string, i int, def string) string {
+	if i < len(cells) {
+		return cells[i]
+	}
+	return def
+}
+
+// scaleWidths scales a slice of base column widths to fit `target` mm exactly.
+func scaleWidths(base []float64, target float64) []float64 {
+	sum := sumWidths(base)
 	if sum <= 0 {
 		return base
 	}
@@ -183,6 +197,7 @@ var (
 	colBorder       = [3]int{187, 194, 205} // data cell borders
 	colBorderStrong = [3]int{112, 122, 140} // header/totals borders
 	colMuted        = [3]int{110, 118, 132} // footer, signature labels
+	colInk          = [3]int{0, 0, 0}       // body text
 )
 
 func setFill(pdf *fpdf.Fpdf, c [3]int) { pdf.SetFillColor(c[0], c[1], c[2]) }
@@ -272,7 +287,7 @@ func (d *pdfDoc) startPage(context string) {
 	d.drawFooter()
 
 	pdf.SetXY(g.marginLR, g.gridTop())
-	setText(pdf, [3]int{0, 0, 0})
+	setText(pdf, colInk)
 }
 
 // drawFooter draws the footer line: generation info left, page number right.
@@ -306,7 +321,7 @@ func (d *pdfDoc) addBlankPage() {
 	pdf.SetXY(g.marginLR, g.height/2-4)
 	pdf.CellFormat(g.usableWidth(), 8, d.tr("This page was intentionally left blank."), "", 0, "C", false, 0, "")
 	d.drawFooter()
-	setText(pdf, [3]int{0, 0, 0})
+	setText(pdf, colInk)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -348,10 +363,7 @@ func (d *pdfDoc) drawHeader(widths []float64, groups []colGroup, sub []string) {
 	col := 0
 	merged := make([]bool, len(widths))
 	for _, gr := range groups {
-		w := 0.0
-		for i := 0; i < gr.span && col+i < len(widths); i++ {
-			w += widths[col+i]
-		}
+		w := sumWidths(widths[col:min(col+gr.span, len(widths))])
 		label := gr.label
 		h := g.headerH
 		fill := colGroupFill
@@ -396,7 +408,7 @@ func (d *pdfDoc) drawDataRow(widths []float64, cells, align []string, rowIdx int
 	if zebra {
 		setFill(pdf, colZebra)
 	}
-	setText(pdf, [3]int{0, 0, 0})
+	setText(pdf, colInk)
 	setDraw(pdf, colBorder)
 	pdf.SetLineWidth(0.15)
 
@@ -407,14 +419,7 @@ func (d *pdfDoc) drawDataRow(widths []float64, cells, align []string, rowIdx int
 	x0, y0 := pdf.GetX(), pdf.GetY()
 
 	for i, w := range widths {
-		val := ""
-		if i < len(cells) {
-			val = cells[i]
-		}
-		a := "C"
-		if i < len(align) {
-			a = align[i]
-		}
+		val, a := cellAt(cells, i, ""), cellAt(align, i, "C")
 		if endorsed && i == last {
 			// Contents come from drawEndorsement, over the empty cell.
 			pdf.CellFormat(w, g.rowH, "", "1", 0, a, zebra, 0, "")
@@ -429,17 +434,10 @@ func (d *pdfDoc) drawDataRow(widths []float64, cells, align []string, rowIdx int
 	pdf.Ln(-1)
 
 	if endorsed {
-		xLast := x0
-		for i := 0; i < last; i++ {
-			xLast += widths[i]
-		}
-		val := ""
-		if last < len(cells) {
-			val = cells[last]
-		}
+		xLast := x0 + sumWidths(widths[:last])
 		// drawEndorsement leaves the cursor wherever its last cell ended.
 		nx, ny := pdf.GetX(), pdf.GetY()
-		d.drawEndorsement(xLast, y0, widths[last], g.rowH, val, sig)
+		d.drawEndorsement(xLast, y0, widths[last], g.rowH, cellAt(cells, last, ""), sig)
 		pdf.SetXY(nx, ny)
 	}
 }
@@ -529,7 +527,7 @@ func (d *pdfDoc) drawTotalsRow(widths []float64, span int, label string, cells, 
 		setText(pdf, colBand)
 	} else {
 		setFill(pdf, colTotFill)
-		setText(pdf, [3]int{0, 0, 0})
+		setText(pdf, colInk)
 	}
 	setDraw(pdf, colBorderStrong)
 	pdf.SetLineWidth(0.2)
@@ -537,23 +535,12 @@ func (d *pdfDoc) drawTotalsRow(widths []float64, span int, label string, cells, 
 	if span < 1 {
 		span = 1
 	}
-	labelW := 0.0
-	for i := 0; i < span && i < len(widths); i++ {
-		labelW += widths[i]
-	}
+	labelW := sumWidths(widths[:min(span, len(widths))])
 	d.setFontFit("B", g.fontBody, d.tr(label+"  "), labelW-0.8)
 	pdf.CellFormat(labelW, g.rowH, d.tr(label+"  "), "1", 0, "R", true, 0, "")
 	pdf.SetFont("Helvetica", "B", g.fontBody)
 	for i := span; i < len(widths); i++ {
-		val := ""
-		if i-span < len(cells) {
-			val = cells[i-span]
-		}
-		a := "C"
-		if i < len(align) {
-			a = align[i]
-		}
-		pdf.CellFormat(widths[i], g.rowH, d.tr(val), "1", 0, a, true, 0, "")
+		pdf.CellFormat(widths[i], g.rowH, d.tr(cellAt(cells, i-span, "")), "1", 0, cellAt(align, i, "C"), true, 0, "")
 	}
 	pdf.Ln(-1)
 }
@@ -587,7 +574,7 @@ func (d *pdfDoc) drawSignatureBlock() {
 	pdf.CellFormat(sx2-sx1, 3, "PILOT'S SIGNATURE", "", 0, "C", false, 0, "")
 	pdf.SetXY(dx1, lineY+0.8)
 	pdf.CellFormat(dx2-dx1, 3, "DATE", "", 0, "C", false, 0, "")
-	setText(pdf, [3]int{0, 0, 0})
+	setText(pdf, colInk)
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -892,6 +879,9 @@ func computeSummaryTotals(flights []*models.Flight, b *models.FlightBaseline) su
 	return t
 }
 
+// summaryRow is one label/value line of the totals summary table.
+type summaryRow struct{ label, value string }
+
 func addGrandSummaryPage(d *pdfDoc, flights []*models.Flight, b *models.FlightBaseline) {
 	g, pdf := d.g, d.pdf
 	d.startPage("Totals Summary")
@@ -907,7 +897,7 @@ func addGrandSummaryPage(d *pdfDoc, flights []*models.Flight, b *models.FlightBa
 	valW := g.usableWidth() * 0.22
 	x0 := g.marginLR + (g.usableWidth()-summaryW-valW)/2
 
-	rows := []struct{ label, value string }{
+	rows := []summaryRow{
 		{"Total Flights", fmt.Sprintf("%d", t.flights)},
 		{"Total Block Time", fmtDec(t.total)},
 		{"PIC Time", fmtDec(t.pic)},
@@ -927,10 +917,10 @@ func addGrandSummaryPage(d *pdfDoc, flights []*models.Flight, b *models.FlightBa
 		{t.relief, "Cruise Relief Time"},
 	} {
 		if extra.minutes > 0 {
-			rows = append(rows, struct{ label, value string }{extra.label, fmtDec(extra.minutes)})
+			rows = append(rows, summaryRow{extra.label, fmtDec(extra.minutes)})
 		}
 	}
-	rows = append(rows, []struct{ label, value string }{
+	rows = append(rows, []summaryRow{
 		{"Night Time", fmtDec(t.night)},
 		{"IFR Time", fmtDec(t.ifr)},
 		{"Cross-Country Time", fmtDec(t.xc)},
@@ -941,7 +931,7 @@ func addGrandSummaryPage(d *pdfDoc, flights []*models.Flight, b *models.FlightBa
 	}...)
 	// Lead with the carried-forward block.
 	if baselineApplies(b) {
-		rows = append([]struct{ label, value string }{
+		rows = append([]summaryRow{
 			{"Brought Forward (prior logbooks)", fmtDecTotal(b.TotalMinutes)},
 		}, rows...)
 	}
@@ -976,7 +966,7 @@ func addGrandSummaryPage(d *pdfDoc, flights []*models.Flight, b *models.FlightBa
 		if fill {
 			setFill(pdf, colZebra)
 		}
-		setText(pdf, [3]int{0, 0, 0})
+		setText(pdf, colInk)
 		pdf.SetFont("Helvetica", "", g.fontSub)
 		pdf.CellFormat(summaryW, rowH, d.tr(row.label), "1", 0, "L", fill, 0, "")
 		pdf.SetFont("Helvetica", "B", g.fontSub)
@@ -989,7 +979,7 @@ func addGrandSummaryPage(d *pdfDoc, flights []*models.Flight, b *models.FlightBa
 		pdf.SetFont("Helvetica", "I", g.fontFoot)
 		setText(pdf, colMuted)
 		pdf.MultiCell(summaryW+valW, noteLineH, note, "", "L", false)
-		setText(pdf, [3]int{0, 0, 0})
+		setText(pdf, colInk)
 	}
 
 	d.drawSignatureBlock()
