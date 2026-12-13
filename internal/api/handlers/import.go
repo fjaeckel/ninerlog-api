@@ -288,12 +288,9 @@ func (h *APIHandler) ListImports(c *gin.Context, params generated.ListImportsPar
 		return
 	}
 
-	var results []generated.ImportResult
+	results := make([]generated.ImportResult, 0, len(records))
 	for _, rec := range records {
 		results = append(results, importResultFromModel(rec))
-	}
-	if results == nil {
-		results = []generated.ImportResult{}
 	}
 
 	totalPages := (total + pageSize - 1) / pageSize
