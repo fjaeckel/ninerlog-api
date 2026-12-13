@@ -44,8 +44,7 @@ func (h *APIHandler) RegisterUser(c *gin.Context) {
 			h.sendError(c, http.StatusConflict, "Email already exists")
 			return
 		}
-		if errors.Is(err, service.ErrPasswordTooShort) || errors.Is(err, service.ErrPasswordTooLong) ||
-			errors.Is(err, service.ErrPasswordTooWeak) ||
+		if isPasswordPolicyError(err) ||
 			errors.Is(err, service.ErrEmailRequired) || errors.Is(err, service.ErrPasswordRequired) ||
 			errors.Is(err, service.ErrNameRequired) || errors.Is(err, service.ErrInvalidEmail) ||
 			errors.Is(err, service.ErrEmailTooLong) {
@@ -102,7 +101,7 @@ func (h *APIHandler) VerifyEmail(c *gin.Context) {
 
 	user, tokens, err := h.authService.VerifyEmail(c.Request.Context(), req.Token)
 	if err != nil {
-		if errors.Is(err, service.ErrInvalidToken) || errors.Is(err, service.ErrTokenUsed) || errors.Is(err, service.ErrTokenExpired) {
+		if isOneTimeTokenError(err) {
 			h.sendError(c, http.StatusBadRequest, err.Error())
 			return
 		}
@@ -185,32 +184,7 @@ func (h *APIHandler) LoginUser(c *gin.Context) {
 	})
 
 	if err != nil {
-		if errors.Is(err, service.ErrInvalidCredentials) {
-			AuthLoginAttemptsTotal.WithLabelValues("invalid_credentials").Inc()
-			h.sendCodedError(c, http.StatusUnauthorized, errcode.InvalidCredentials, "Invalid credentials")
-			return
-		}
-		if errors.Is(err, service.ErrAccountLocked) {
-			AuthLoginAttemptsTotal.WithLabelValues("account_locked").Inc()
-			h.sendError(c, http.StatusTooManyRequests, "Account temporarily locked due to too many failed login attempts. Please try again later.")
-			return
-		}
-		if errors.Is(err, service.ErrAccountDisabled) {
-			AuthLoginAttemptsTotal.WithLabelValues("account_disabled").Inc()
-			h.sendError(c, http.StatusForbidden, "Account disabled. Contact the administrator.")
-			return
-		}
-		if errors.Is(err, service.ErrEmailNotVerified) {
-			AuthLoginAttemptsTotal.WithLabelValues("email_not_verified").Inc()
-			code := "email_not_verified"
-			c.JSON(http.StatusForbidden, generated.Error{
-				Error: "Email address not verified. Please check your inbox for the verification link.",
-				Code:  &code,
-			})
-			return
-		}
-		AuthLoginAttemptsTotal.WithLabelValues("error").Inc()
-		h.sendError(c, http.StatusInternalServerError, "Login failed")
+		h.sendLoginError(c, err)
 		return
 	}
 
@@ -232,6 +206,31 @@ func (h *APIHandler) LoginUser(c *gin.Context) {
 
 	AuthLoginAttemptsTotal.WithLabelValues("success").Inc()
 	c.JSON(http.StatusOK, h.convertAuthResponse(user, tokens))
+}
+
+// sendLoginError counts and answers a failed password login.
+func (h *APIHandler) sendLoginError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, service.ErrInvalidCredentials):
+		AuthLoginAttemptsTotal.WithLabelValues("invalid_credentials").Inc()
+		h.sendCodedError(c, http.StatusUnauthorized, errcode.InvalidCredentials, "Invalid credentials")
+	case errors.Is(err, service.ErrAccountLocked):
+		AuthLoginAttemptsTotal.WithLabelValues("account_locked").Inc()
+		h.sendError(c, http.StatusTooManyRequests, "Account temporarily locked due to too many failed login attempts. Please try again later.")
+	case errors.Is(err, service.ErrAccountDisabled):
+		AuthLoginAttemptsTotal.WithLabelValues("account_disabled").Inc()
+		h.sendError(c, http.StatusForbidden, "Account disabled. Contact the administrator.")
+	case errors.Is(err, service.ErrEmailNotVerified):
+		AuthLoginAttemptsTotal.WithLabelValues("email_not_verified").Inc()
+		code := "email_not_verified"
+		c.JSON(http.StatusForbidden, generated.Error{
+			Error: "Email address not verified. Please check your inbox for the verification link.",
+			Code:  &code,
+		})
+	default:
+		AuthLoginAttemptsTotal.WithLabelValues("error").Inc()
+		h.sendError(c, http.StatusInternalServerError, "Login failed")
+	}
 }
 
 // RefreshToken implements POST /auth/refresh
@@ -307,8 +306,7 @@ func (h *APIHandler) ChangePassword(c *gin.Context) {
 			h.sendCodedError(c, http.StatusUnauthorized, errcode.InvalidCredentials, "Current password is incorrect")
 			return
 		}
-		if errors.Is(err, service.ErrPasswordTooShort) || errors.Is(err, service.ErrPasswordTooLong) ||
-			errors.Is(err, service.ErrPasswordTooWeak) {
+		if isPasswordPolicyError(err) {
 			h.sendError(c, http.StatusBadRequest, err.Error())
 			return
 		}
@@ -399,23 +397,28 @@ func (h *APIHandler) RequestPasswordReset(c *gin.Context) {
 		return
 	}
 
-	// Send the reset email if a token was generated. The recipient is the
-	// canonical address loaded from the database, not the HTTP request body.
-	if reset.Token != "" && reset.Email != "" && h.emailSender != nil {
-		resetLink := fmt.Sprintf("%s/new-password?token=%s", frontendBaseURL(), reset.Token)
-		tmpl := emailpkg.Templates(reset.Locale)
-		subject, body := tmpl.PasswordReset(emailpkg.PasswordResetParams{
-			UserName:         reset.Name,
-			Link:             resetLink,
-			TwoFactorEnabled: reset.TwoFactorEnabled,
-		})
-		_ = h.emailSender.SendMessage(c.Request.Context(), emailpkg.Message{
-			To: reset.Email, Subject: subject, HTMLBody: body, Type: emailpkg.TypePasswordReset,
-		})
-	}
+	h.sendPasswordResetEmail(c.Request.Context(), reset)
 
 	// Always 204.
 	c.Status(http.StatusNoContent)
+}
+
+// sendPasswordResetEmail mails the reset link to the account's stored address
+// when a token was generated. Errors are swallowed.
+func (h *APIHandler) sendPasswordResetEmail(ctx context.Context, reset *service.PasswordResetRequest) {
+	if reset.Token == "" || reset.Email == "" || h.emailSender == nil {
+		return
+	}
+	resetLink := fmt.Sprintf("%s/new-password?token=%s", frontendBaseURL(), reset.Token)
+	tmpl := emailpkg.Templates(reset.Locale)
+	subject, body := tmpl.PasswordReset(emailpkg.PasswordResetParams{
+		UserName:         reset.Name,
+		Link:             resetLink,
+		TwoFactorEnabled: reset.TwoFactorEnabled,
+	})
+	_ = h.emailSender.SendMessage(ctx, emailpkg.Message{
+		To: reset.Email, Subject: subject, HTMLBody: body, Type: emailpkg.TypePasswordReset,
+	})
 }
 
 // ResetPassword implements POST /auth/password-reset
@@ -441,12 +444,11 @@ func (h *APIHandler) ResetPassword(c *gin.Context) {
 
 	result, err := h.authService.ResetPassword(c.Request.Context(), req.Token, req.NewPassword, twoFactorCode)
 	if err != nil {
-		if errors.Is(err, service.ErrInvalidToken) || errors.Is(err, service.ErrTokenUsed) || errors.Is(err, service.ErrTokenExpired) {
+		if isOneTimeTokenError(err) {
 			h.sendError(c, http.StatusBadRequest, err.Error())
 			return
 		}
-		if errors.Is(err, service.ErrPasswordTooShort) || errors.Is(err, service.ErrPasswordTooLong) ||
-			errors.Is(err, service.ErrPasswordTooWeak) {
+		if isPasswordPolicyError(err) {
 			h.sendError(c, http.StatusBadRequest, err.Error())
 			return
 		}
@@ -486,6 +488,17 @@ func (h *APIHandler) sendPasswordChangedEmail(ctx context.Context, result *servi
 	_ = h.emailSender.SendMessage(ctx, emailpkg.Message{
 		To: result.Email, Subject: subject, HTMLBody: body, Type: emailpkg.TypePasswordChanged,
 	})
+}
+
+// isPasswordPolicyError reports whether err rejects a new password's length or strength.
+func isPasswordPolicyError(err error) bool {
+	return errors.Is(err, service.ErrPasswordTooShort) || errors.Is(err, service.ErrPasswordTooLong) ||
+		errors.Is(err, service.ErrPasswordTooWeak)
+}
+
+// isOneTimeTokenError reports whether err rejects an emailed verification or reset token.
+func isOneTimeTokenError(err error) bool {
+	return errors.Is(err, service.ErrInvalidToken) || errors.Is(err, service.ErrTokenUsed) || errors.Is(err, service.ErrTokenExpired)
 }
 
 func (h *APIHandler) convertAuthResponse(user *models.User, tokens *service.TokenPair) generated.AuthResponse {
