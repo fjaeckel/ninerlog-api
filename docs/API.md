@@ -1012,11 +1012,12 @@ must fit within the flight duration, and positive PIC and dual credits together 
 unless the flight is declared PIC while dual (`isPic` with a dual-received crew); otherwise `400`. Other function columns still
 share the remaining duration. Strict downward-only policies still apply. Crew-role booleans retain the existing PIC-while-dual declaration; minute overrides are independent.
 
-Standard CSV adds exact `ManualTotalTime`, `PICEntered`, `DualEntered` H:MM source columns and
-PIC/dual override flags, so decimal display rounding does not change exact minutes on reimport.
-Map these to `manualTotalTime`, `picTime`, `dualTime`, `picTimeOverride`, `dualTimeOverride`.
-The standard TotalTime CSV column uses only decimal values with sufficient precision to
-round-trip the original integer minutes.
+Standard CSV adds `ManualTotalTime`, `PICEntered` and `DualEntered` columns and the
+`PICTimeOverride` / `DualTimeOverride` flags. The three durations use the same decimal-hour
+format and separator as every other duration column (one decimal, so a reimport rounds to six
+minutes); `ManualTotalTime` is blank without an entered total, and `PICEntered` / `DualEntered`
+are blank unless the matching override is set. Map these to `manualTotalTime`, `picTime`,
+`dualTime`, `picTimeOverride`, `dualTimeOverride`. The JSON backup keeps exact minutes.
 
 ### Acceptance scenarios
 

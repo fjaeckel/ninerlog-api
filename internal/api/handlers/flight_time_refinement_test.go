@@ -109,19 +109,6 @@ func TestClockRemovalRequiresExplicitReview(t *testing.T) {
 	require.True(t, f.NightTimeOverride && f.LandingsNightOverride)
 }
 
-func TestStandardRecordedDurationPreservesExactMinutes(t *testing.T) {
-	unit := generated.ImportColumnMappingDurationUnitDecimalHours
-	for _, separator := range []string{"dot", "comma"} {
-		for _, minutes := range []int{0, 1, 66, 83, 90, 121} {
-			exported := standardRecordedDuration(minutes, exportPrefs{DecimalSeparator: separator})
-			actual, err := parseImportDuration(exported, &unit)
-			require.NoError(t, err)
-			require.Equal(t, minutes, actual, exported)
-			require.Regexp(t, `^[0-9]+[.,][0-9]+$`, exported)
-		}
-	}
-}
-
 func TestImportDurationRejectsOverflowBeforeParsing(t *testing.T) {
 	decimal := generated.ImportColumnMappingDurationUnitDecimalHours
 	for _, unit := range []*generated.ImportColumnMappingDurationUnit{nil, &decimal} {
