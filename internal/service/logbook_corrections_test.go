@@ -176,6 +176,15 @@ func TestFlightService_UpdateClassification(t *testing.T) {
 			wantErr: ErrCorrectionReasonRequired,
 		},
 		{
+			name: "CH entering a total after the flight day is a correction", strict: true, countries: []string{"CH"},
+			daysAgo: 1, off: strp("08:00"), on: strp("14:00"),
+			mutate: func(f *models.Flight) {
+				entered := 300
+				f.ManualTotalTime, f.TotalTime, f.PICTime = &entered, entered, entered
+			},
+			wantErr: ErrCorrectionReasonRequired,
+		},
+		{
 			name: "raising an override on the flight day is free", strict: true, daysAgo: 0,
 			mutate: func(f *models.Flight) { f.NightTime = 10; f.NightTimeOverride = true }, wantWrite: true,
 		},
@@ -364,6 +373,47 @@ func TestFlightService_DownwardOverrides(t *testing.T) {
 		if err := e.svc.UpdateFlightWith(context.Background(), updated, e.userID, FlightWriteOptions{}); err != nil {
 			t.Fatalf("error = %v", err)
 		}
+	})
+}
+
+func TestFlightService_DownwardEnteredTotal(t *testing.T) {
+	entered := func(minutes int) func(*models.Flight) {
+		return func(f *models.Flight) {
+			f.ManualTotalTime, f.TotalTime, f.PICTime = &minutes, minutes, minutes
+		}
+	}
+	for _, tt := range []struct {
+		name       string
+		minutes    int
+		wantFields []string
+	}{
+		{"an inflated entered total is rejected", 90, []string{"manualTotalTime"}},
+		{"a lower entered total is accepted", 45, nil},
+	} {
+		t.Run(tt.name+" on update", func(t *testing.T) {
+			e := newCorrectionEnv(t, true, "CH")
+			stored := e.seedBlocks(t, 0, strp("08:00"), strp("09:00"))
+			updated := e.edited(t, stored.ID, entered(tt.minutes))
+			assertOverrideFields(t, e.svc.UpdateFlightWith(context.Background(), updated, e.userID, FlightWriteOptions{}), tt.wantFields)
+		})
+		t.Run(tt.name+" on create", func(t *testing.T) {
+			e := newCorrectionEnv(t, true, "CH")
+			f := &models.Flight{
+				UserID: e.userID, Date: testNow, AircraftReg: "D-EABC", AircraftType: "C172",
+				OffBlockTime: strp("08:00"), OnBlockTime: strp("09:00"), IsPIC: true,
+			}
+			entered(tt.minutes)(f)
+			assertOverrideFields(t, e.svc.CreateFlightChecked(context.Background(), f, FlightWriteOptions{}), tt.wantFields)
+		})
+	}
+	t.Run("an entered-source flight is checked against its previous total", func(t *testing.T) {
+		e := newCorrectionEnv(t, true, "CH")
+		stored := e.seed(t, 0)
+		updated := e.edited(t, stored.ID, func(f *models.Flight) {
+			f.FlightTimeMethod = models.FlightTimeManual
+			entered(90)(f)
+		})
+		assertOverrideFields(t, e.svc.UpdateFlightWith(context.Background(), updated, e.userID, FlightWriteOptions{}), []string{"manualTotalTime"})
 	})
 }
 
