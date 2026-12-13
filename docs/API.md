@@ -989,13 +989,28 @@ record unless explicitly cleared with JSON null. Editing unrelated fields preser
 Simulator entries reject Hobbs methods/readings; passenger entries retain the readings but log
 zero flight time, following the existing passenger rules.
 
-CSV mapping adds `flightTimeMethod`, `hobbsStart` and `hobbsEnd`. CSV meter readings use decimal
-hours with at most one decimal place (dot or comma), independent of duration parsing. A pair
-of mapped readings implies Hobbs unless a method is explicitly mapped. Legacy imports default
-to block independently of the user's preference. NinerLog Standard CSV recognizes and exports
-these columns. Other templates retain their existing mappings, and can be mapped manually. A conflicting
-mapped total uses the calculated source by default. Set `totalTimePolicy` to `review` to
-reject a conflicting row or `recorded` to retain that row's recorded total.
+CSV import adds the target fields `flightTimeMethod`, `hobbsStart`, `hobbsEnd`,
+`manualTotalTime`, `picTime`, `dualTime`, `picTimeOverride` and `dualTimeOverride`. Only the
+NinerLog Standard CSV template suggests them, and only for its own export headers
+(`FlightTimeMethod`, `HobbsStart`, `HobbsEnd`, `ManualTotalTime`, `PICEntered`, `DualEntered`,
+`PICTimeOverride`, `DualTimeOverride`). Every other template suggests exactly what it did
+before these fields existed: ForeFlight's `HobbsStart`/`HobbsEnd` stay ignored, and headers
+such as `PIC Time`, `Dual Time` or `Dual Received` keep their previous suggestion (the
+`isPic`/`isDual` crew-role fields, or unmapped). An existing file therefore imports as Block
+with the same totals and calculated credits as before. A pilot opts in by mapping a column to
+one of the new fields by hand on the mapping screen.
+
+Row rules for the new fields:
+
+- Meter readings are decimal hours with at most one decimal place (dot or comma), independent
+  of the duration format. A mapped reading makes the row Hobbs unless a method column is
+  mapped; a Hobbs row needs both readings, and the end must exceed the start.
+- A mapped entered total (`manualTotalTime`) makes the row Entered unless a method is mapped.
+- Rows without a method, reading or entered total import as Block, independent of the user's
+  default method.
+- A mapped total that conflicts with the calculated source uses the calculated total by
+  default. Set `totalTimePolicy` to `review` to reject a conflicting row or `recorded` to keep
+  that row's recorded total.
 
 The Entered source (API enum `manual`) requires a positive `manualTotalTime` in whole
 minutes. Block and Hobbs entries may use the same field to keep a recorded total without
@@ -1021,7 +1036,8 @@ round-trip the original integer minutes.
 
 - C1 (Tom, FAA instrument pilot): log a Hobbs flight or enter recorded duration and independent
   training credits; the method and exact minutes survive edits and recalculation.
-- C4 (Heinz, migrating pilot): import exact recorded credits from a CSV without inventing
-  clock observations. ForeFlight block-time imports keep the calculated default.
+- C4 (Heinz, migrating pilot): import exact recorded credits from a CSV by mapping the columns,
+  without inventing clock observations. A ForeFlight export imports as Block with its Hobbs
+  columns ignored, exactly as before.
 - G1/G2/G3: legacy clients and new block-default accounts continue to enter block flights.
   Echoing computed response values does not opt in to a new credit override.

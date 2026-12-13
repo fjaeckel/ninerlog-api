@@ -1,0 +1,5316 @@
+{
+ "probes": [
+  "a/c ident",
+  "a/c reg",
+  "a/c type",
+  "abflugort",
+  "abflugzeit",
+  "abr.",
+  "actual inst",
+  "actual instrument",
+  "actual instrument time",
+  "actualinstrument",
+  "actualinstrumenttime",
+  "airborne",
+  "aircraft",
+  "aircraft class",
+  "aircraft complex",
+  "aircraft high performance",
+  "aircraft id",
+  "aircraft ident",
+  "aircraft is complex",
+  "aircraft is high performance",
+  "aircraft is multi pilot",
+  "aircraft is tailwheel",
+  "aircraft model",
+  "aircraft multi pilot",
+  "aircraft reg",
+  "aircraft registration",
+  "aircraft tailwheel",
+  "aircraft type",
+  "aircraft_aircraftid",
+  "aircraft_registration",
+  "aircraft_type",
+  "aircraftclass",
+  "aircraftid",
+  "aircraftreg",
+  "aircrafttailnumber",
+  "aircrafttype",
+  "alllandings",
+  "ankunftsort",
+  "ankunftszeit",
+  "approach 1",
+  "approach 2",
+  "approach 3",
+  "approach 4",
+  "approach 5",
+  "approach 6",
+  "approach count",
+  "approach1",
+  "approach2",
+  "approach3",
+  "approach4",
+  "approach5",
+  "approach6",
+  "approach_nr",
+  "approach_type",
+  "approaches",
+  "approachescount",
+  "approachtype",
+  "arr",
+  "arr place",
+  "arr time",
+  "arrairport",
+  "arrival",
+  "arrival aerodrome",
+  "arrival airport",
+  "arrival icao",
+  "arrival place",
+  "arrival time",
+  "arrival_airport",
+  "arrivalicao",
+  "arrnotes",
+  "arrprocedure",
+  "arrrunway",
+  "arrthreats",
+  "arrtransition",
+  "begleiter",
+  "begleiter/fi",
+  "bemerkung",
+  "bemerkungen",
+  "block",
+  "block time",
+  "blockzeit",
+  "blockzeit in minuten",
+  "call sign",
+  "callsign",
+  "category/class",
+  "cfi",
+  "cfi certificate",
+  "cfi comment",
+  "cfi email",
+  "cfi expiration",
+  "cfi name",
+  "cfi time (hh:mm)",
+  "checkride",
+  "chocks off",
+  "chocks on",
+  "co pilot",
+  "co-pilot",
+  "commander",
+  "comment",
+  "comments",
+  "complex",
+  "complex aircraft",
+  "controllable pitch prop",
+  "copi",
+  "copilot",
+  "cross country",
+  "crosscountry",
+  "crosscountrytime",
+  "date",
+  "date of flight",
+  "date of signature",
+  "datum",
+  "day",
+  "day landings",
+  "day ldg",
+  "day t/o",
+  "day takeoffs",
+  "daylandings",
+  "daylandingsfullstop",
+  "daytakeoffs",
+  "dep",
+  "dep place",
+  "dep time",
+  "depairport",
+  "departure",
+  "departure aerodrome",
+  "departure airport",
+  "departure icao",
+  "departure place",
+  "departure time",
+  "departure_airport",
+  "departureicao",
+  "depnotes",
+  "depprocedure",
+  "deprunway",
+  "depthreats",
+  "deptransition",
+  "dest",
+  "destination",
+  "display tail",
+  "distance",
+  "dual",
+  "dual given",
+  "dual rcvd",
+  "dual received",
+  "dual time",
+  "dualentered",
+  "dualgiven",
+  "dualreceived",
+  "dualtime",
+  "dualtimeoverride",
+  "duration",
+  "duration_airborne",
+  "duration_block",
+  "duration_dual",
+  "duration_duty",
+  "duration_examiner",
+  "duration_ifr",
+  "duration_ifr_actual",
+  "duration_ifr_simulated",
+  "duration_instructor",
+  "duration_multi_pilot",
+  "duration_night",
+  "duration_pic",
+  "duration_picus",
+  "duration_sic",
+  "duration_simulator",
+  "duration_xc",
+  "endorsements",
+  "engine end",
+  "engine start",
+  "engine time",
+  "examinertime",
+  "faa6158",
+  "fi",
+  "flaps",
+  "flight date",
+  "flight end",
+  "flight id",
+  "flight properties",
+  "flight review",
+  "flight start",
+  "flight time",
+  "flight_actualarrivaltime",
+  "flight_actualdeparturetime",
+  "flight_actualinstrument",
+  "flight_crosscountry",
+  "flight_daylandings",
+  "flight_dualgiven",
+  "flight_dualreceived",
+  "flight_flightdate",
+  "flight_flightreview",
+  "flight_from",
+  "flight_holds",
+  "flight_instrumentproficiencycheck",
+  "flight_landingtime",
+  "flight_night",
+  "flight_nightlandings",
+  "flight_number",
+  "flight_pic",
+  "flight_remarks",
+  "flight_route",
+  "flight_selectedaircraftid",
+  "flight_selectedcrewinstructor",
+  "flight_selectedcrewpic",
+  "flight_selectedcrewsic",
+  "flight_selectedcrewstudent",
+  "flight_sic",
+  "flight_simulatedinstrument",
+  "flight_solo",
+  "flight_takeofftime",
+  "flight_to",
+  "flight_totaltime",
+  "flightdate",
+  "flightnumber",
+  "flightreview",
+  "flighttimemethod",
+  "flugart",
+  "flugdatum",
+  "flugdauer",
+  "fluglehrer",
+  "flugzeit",
+  "flugzeug",
+  "flugzeugführer",
+  "flugzeugtyp",
+  "flying time",
+  "from",
+  "fs day landings",
+  "fs night landings",
+  "fstd date",
+  "fstd time",
+  "fstd total time",
+  "fstd type",
+  "fstdtype",
+  "function",
+  "gastflug",
+  "gesamtzeit",
+  "glacier landings",
+  "go arounds",
+  "ground",
+  "ground simulator",
+  "groundtraining",
+  "hec1 cycles",
+  "hec1 time",
+  "hec2 cycles",
+  "hec2 time",
+  "heslo1 cycles",
+  "heslo1 time",
+  "heslo2 cycles",
+  "heslo2 time",
+  "heslo3 cycles",
+  "heslo3 time",
+  "heslo4 cycles",
+  "heslo4 time",
+  "hho cycles",
+  "hho time",
+  "high performance",
+  "hobbs end",
+  "hobbs start",
+  "hobbsend",
+  "hobbsstart",
+  "hold",
+  "holding patterns",
+  "holds",
+  "hood",
+  "icao model",
+  "ident",
+  "ifr",
+  "ifr time",
+  "ifrtime",
+  "imc",
+  "in",
+  "in block",
+  "in-block",
+  "instr given",
+  "instruction given",
+  "instructiontime",
+  "instructor",
+  "instructor comments",
+  "instructor name",
+  "instructor time",
+  "instructorcomments",
+  "instructorname",
+  "instructortime",
+  "instrument",
+  "ipc",
+  "ispreviousexperience",
+  "issimulator",
+  "kennzeichen",
+  "land",
+  "landeort",
+  "landeplatz",
+  "landezeit",
+  "landing",
+  "landing day",
+  "landing night",
+  "landing time",
+  "landings",
+  "landings day",
+  "landings night",
+  "landingsday",
+  "landingsnight",
+  "landingtime",
+  "landung",
+  "landungen",
+  "ldg day",
+  "ldg night",
+  "ldgs_day",
+  "ldgs_night",
+  "lehrer",
+  "lfz.",
+  "luftfahrzeug",
+  "manualtotaltime",
+  "model",
+  "motorlaufzeit",
+  "motorzeit",
+  "mountain landings",
+  "mountain landings \u003e 2000m",
+  "mountain landings \u003e 2700m",
+  "mountain takeoffs",
+  "multi engine",
+  "multi pilot",
+  "multi-pilot",
+  "multi-pilot aircraft",
+  "multiengine",
+  "multipilot",
+  "multipilottime",
+  "muster",
+  "nach",
+  "nachtflug",
+  "nachtzeit",
+  "name pic",
+  "name(s) pic",
+  "name_copilot",
+  "name_examiner",
+  "name_instructor",
+  "name_pic",
+  "name_picus",
+  "name_student",
+  "night",
+  "night landings",
+  "night ldg",
+  "night t/o",
+  "night takeoffs",
+  "night time",
+  "nightlandings",
+  "nightlandingsfullstop",
+  "nighttakeoffs",
+  "nighttime",
+  "notes",
+  "notizen",
+  "number of pax",
+  "nvg",
+  "nvg ops",
+  "off",
+  "off block",
+  "off block time",
+  "off-block",
+  "offblock",
+  "offblocktime",
+  "offduty",
+  "on",
+  "on block",
+  "on block time",
+  "on-block",
+  "onblock",
+  "onblocktime",
+  "onduty",
+  "origin",
+  "out",
+  "out block",
+  "out-block",
+  "parkingtime",
+  "person1",
+  "person2",
+  "person3",
+  "person4",
+  "person5",
+  "person6",
+  "personal_note",
+  "pic",
+  "pic (hh:mm)",
+  "pic name",
+  "pic time",
+  "pic/p1 crew",
+  "picentered",
+  "picname",
+  "pictime",
+  "pictimeoverride",
+  "picustime",
+  "pilot",
+  "pilot 1",
+  "pilot 2",
+  "pilot function",
+  "pilot in command",
+  "pilot1",
+  "pilot2",
+  "pilotcomments",
+  "pilotname1",
+  "pilotname2",
+  "pilotname3",
+  "pilotname4",
+  "place of arrival",
+  "place of departure",
+  "public",
+  "reg",
+  "registration",
+  "relieftime",
+  "remark",
+  "remarks",
+  "remarks \u0026 endorsements",
+  "remarks and endorsements",
+  "remarks/endorsements",
+  "retract",
+  "route",
+  "s.-art",
+  "sea landings",
+  "sea takeoffs",
+  "selected crew instructor",
+  "selected crew pic",
+  "selected crew sic",
+  "selected crew student",
+  "sic",
+  "sic time (hh:mm)",
+  "sictime",
+  "signature state",
+  "sim inst",
+  "sim instrument",
+  "sim time",
+  "sim type",
+  "simtraineetime",
+  "simtrainertime",
+  "simtype",
+  "simulated instrument",
+  "simulated instrument time",
+  "simulatedflight",
+  "simulatedinstrument",
+  "simulatedinstrumenttime",
+  "simulator",
+  "simulator_type",
+  "single engine",
+  "single pilot me",
+  "single pilot se",
+  "solo",
+  "solotime",
+  "sp me",
+  "sp se",
+  "sp-me",
+  "sp-se",
+  "spictime",
+  "start",
+  "startart",
+  "startort",
+  "startplatz",
+  "starttime",
+  "startzeit",
+  "student",
+  "t/o",
+  "taa",
+  "tachend",
+  "tachstart",
+  "tags",
+  "tail",
+  "tail number",
+  "tailwheel",
+  "tailwheel aircraft",
+  "take off",
+  "takeoff",
+  "takeoff time",
+  "takeoffs_day",
+  "takeoffs_night",
+  "takeofftime",
+  "time copilot",
+  "time dual",
+  "time ifr",
+  "time instructor",
+  "time mcc",
+  "time me",
+  "time night",
+  "time of arrival",
+  "time of departure",
+  "time pic",
+  "time se",
+  "time total",
+  "time_block_end",
+  "time_block_start",
+  "time_duty_end",
+  "time_duty_start",
+  "time_landing",
+  "time_takeoff",
+  "timein",
+  "timeoff",
+  "timeon",
+  "timeout",
+  "to",
+  "total",
+  "total flight time",
+  "total flight time (hh:mm)",
+  "total landings",
+  "total time",
+  "total time of flight",
+  "totaltime",
+  "touch and goes",
+  "turbine",
+  "typ",
+  "type",
+  "type code",
+  "type of flight",
+  "typecode",
+  "verein",
+  "vfr",
+  "von",
+  "x-country",
+  "xc",
+  "zielort",
+  "PIC Time",
+  "Dual Time",
+  "PICTime",
+  "DualTime",
+  "PIC_Time",
+  "Dual_Time",
+  "Dual Received",
+  "Hobbs Start",
+  "Hobbs End",
+  "HobbsStart",
+  "HobbsEnd",
+  "Hobbs_Start",
+  "Type",
+  "Total Time",
+  "T/O",
+  "Land",
+  "Sim Instrument",
+  "Actual Instrument",
+  "PICEntered",
+  "DualEntered",
+  "ManualTotalTime",
+  "FlightTimeMethod",
+  "PICTimeOverride",
+  "DualTimeOverride",
+  "Manual Total Time",
+  "Flight Time Method"
+ ],
+ "templates": {
+  "CAPZLOG_CSV": {
+   "own": [
+    "airborne",
+    "aircraft",
+    "arrival",
+    "block",
+    "copi",
+    "day",
+    "day landings",
+    "departure",
+    "dual",
+    "glacier landings",
+    "go arounds",
+    "hec1 cycles",
+    "hec1 time",
+    "hec2 cycles",
+    "hec2 time",
+    "heslo1 cycles",
+    "heslo1 time",
+    "heslo2 cycles",
+    "heslo2 time",
+    "heslo3 cycles",
+    "heslo3 time",
+    "heslo4 cycles",
+    "heslo4 time",
+    "hho cycles",
+    "hho time",
+    "holding patterns",
+    "ifr",
+    "instructiontime",
+    "instructor",
+    "landing",
+    "landings",
+    "model",
+    "mountain landings",
+    "mountain landings \u003e 2000m",
+    "mountain landings \u003e 2700m",
+    "mountain takeoffs",
+    "multi engine",
+    "multi pilot",
+    "night",
+    "night landings",
+    "number of pax",
+    "off block",
+    "on block",
+    "pic",
+    "pic name",
+    "pilot function",
+    "remark",
+    "sea landings",
+    "sea takeoffs",
+    "single engine",
+    "takeoff",
+    "touch and goes",
+    "type of flight",
+    "vfr"
+   ],
+   "single": {
+    "aircraft": "aircraftReg",
+    "arrival": "arrivalIcao",
+    "block": "totalTime",
+    "day landings": "landingsDay",
+    "daylandings": "landingsDay",
+    "departure": "departureIcao",
+    "dual": "isDual",
+    "holding patterns": "holds",
+    "ifr": "ifrTime",
+    "instructor": "dualGivenTime",
+    "landing": "arrivalTime",
+    "landings": "landingsTotal",
+    "model": "aircraftType",
+    "night": "nightTime",
+    "night landings": "landingsNight",
+    "nightlandings": "landingsNight",
+    "off block": "offBlockTime",
+    "off-block": "offBlockTime",
+    "offblock": "offBlockTime",
+    "on block": "onBlockTime",
+    "on-block": "onBlockTime",
+    "onblock": "onBlockTime",
+    "pic": "isPic",
+    "pic name": "person1",
+    "picname": "person1",
+    "remark": "remarks",
+    "take off": "departureTime",
+    "takeoff": "departureTime"
+   },
+   "ownSuggest": [
+    [
+     "aircraft",
+     "aircraftReg"
+    ],
+    [
+     "arrival",
+     "arrivalIcao"
+    ],
+    [
+     "block",
+     "totalTime"
+    ],
+    [
+     "day landings",
+     "landingsDay"
+    ],
+    [
+     "departure",
+     "departureIcao"
+    ],
+    [
+     "dual",
+     "isDual"
+    ],
+    [
+     "holding patterns",
+     "holds"
+    ],
+    [
+     "ifr",
+     "ifrTime"
+    ],
+    [
+     "instructor",
+     "dualGivenTime"
+    ],
+    [
+     "landing",
+     "arrivalTime"
+    ],
+    [
+     "landings",
+     "landingsTotal"
+    ],
+    [
+     "model",
+     "aircraftType"
+    ],
+    [
+     "night",
+     "nightTime"
+    ],
+    [
+     "night landings",
+     "landingsNight"
+    ],
+    [
+     "off block",
+     "offBlockTime"
+    ],
+    [
+     "on block",
+     "onBlockTime"
+    ],
+    [
+     "pic",
+     "isPic"
+    ],
+    [
+     "pic name",
+     "person1"
+    ],
+    [
+     "remark",
+     "remarks"
+    ],
+    [
+     "takeoff",
+     "departureTime"
+    ]
+   ],
+   "allSuggest": [
+    [
+     "aircraft",
+     "aircraftReg"
+    ],
+    [
+     "arrival",
+     "arrivalIcao"
+    ],
+    [
+     "block",
+     "totalTime"
+    ],
+    [
+     "day landings",
+     "landingsDay"
+    ],
+    [
+     "departure",
+     "departureIcao"
+    ],
+    [
+     "dual",
+     "isDual"
+    ],
+    [
+     "holding patterns",
+     "holds"
+    ],
+    [
+     "ifr",
+     "ifrTime"
+    ],
+    [
+     "instructor",
+     "dualGivenTime"
+    ],
+    [
+     "landing",
+     "arrivalTime"
+    ],
+    [
+     "landings",
+     "landingsTotal"
+    ],
+    [
+     "model",
+     "aircraftType"
+    ],
+    [
+     "night",
+     "nightTime"
+    ],
+    [
+     "night landings",
+     "landingsNight"
+    ],
+    [
+     "off block",
+     "offBlockTime"
+    ],
+    [
+     "on block",
+     "onBlockTime"
+    ],
+    [
+     "pic",
+     "isPic"
+    ],
+    [
+     "pic name",
+     "person1"
+    ],
+    [
+     "remark",
+     "remarks"
+    ],
+    [
+     "take off",
+     "departureTime"
+    ]
+   ]
+  },
+  "CSV": {
+   "own": [
+    "a/c ident",
+    "a/c reg",
+    "a/c type",
+    "abflugort",
+    "abflugzeit",
+    "actual inst",
+    "actual instrument",
+    "actual instrument time",
+    "actualinstrument",
+    "aircraft",
+    "aircraft class",
+    "aircraft complex",
+    "aircraft high performance",
+    "aircraft id",
+    "aircraft ident",
+    "aircraft is complex",
+    "aircraft is high performance",
+    "aircraft is multi pilot",
+    "aircraft is tailwheel",
+    "aircraft model",
+    "aircraft multi pilot",
+    "aircraft reg",
+    "aircraft registration",
+    "aircraft tailwheel",
+    "aircraft type",
+    "aircraftclass",
+    "aircraftid",
+    "aircraftreg",
+    "aircrafttype",
+    "alllandings",
+    "ankunftsort",
+    "ankunftszeit",
+    "approach count",
+    "approaches",
+    "approachescount",
+    "arr",
+    "arr place",
+    "arr time",
+    "arrival",
+    "arrival aerodrome",
+    "arrival airport",
+    "arrival icao",
+    "arrival place",
+    "arrival time",
+    "arrivalicao",
+    "begleiter",
+    "bemerkung",
+    "bemerkungen",
+    "block time",
+    "blockzeit",
+    "call sign",
+    "callsign",
+    "chocks off",
+    "chocks on",
+    "co pilot",
+    "co-pilot",
+    "commander",
+    "comment",
+    "comments",
+    "complex aircraft",
+    "copilot",
+    "cross country",
+    "date",
+    "date of flight",
+    "datum",
+    "day landings",
+    "day ldg",
+    "daylandingsfullstop",
+    "dep",
+    "dep place",
+    "dep time",
+    "departure",
+    "departure aerodrome",
+    "departure airport",
+    "departure icao",
+    "departure place",
+    "departure time",
+    "departureicao",
+    "dest",
+    "destination",
+    "dual",
+    "dual given",
+    "dual rcvd",
+    "dual received",
+    "dual time",
+    "dualgiven",
+    "dualreceived",
+    "duration",
+    "fi",
+    "flight date",
+    "flight review",
+    "flight time",
+    "flightreview",
+    "flugart",
+    "flugdatum",
+    "flugdauer",
+    "fluglehrer",
+    "flugzeit",
+    "flugzeug",
+    "flugzeugführer",
+    "flugzeugtyp",
+    "from",
+    "fstd date",
+    "fstd time",
+    "fstd total time",
+    "fstd type",
+    "gastflug",
+    "gesamtzeit",
+    "high performance",
+    "hold",
+    "holds",
+    "hood",
+    "ident",
+    "ifr",
+    "ifr time",
+    "ifrtime",
+    "in",
+    "in block",
+    "in-block",
+    "instr given",
+    "instruction given",
+    "instructor",
+    "instructor comments",
+    "instructor name",
+    "instructor time",
+    "instructorcomments",
+    "instructorname",
+    "instrument",
+    "ipc",
+    "kennzeichen",
+    "landeort",
+    "landeplatz",
+    "landezeit",
+    "landing",
+    "landing day",
+    "landing night",
+    "landing time",
+    "landings",
+    "landings day",
+    "landings night",
+    "landingsday",
+    "landingsnight",
+    "landungen",
+    "ldg day",
+    "ldg night",
+    "lehrer",
+    "luftfahrzeug",
+    "model",
+    "motorlaufzeit",
+    "motorzeit",
+    "multi pilot",
+    "multi-pilot",
+    "multi-pilot aircraft",
+    "multipilottime",
+    "muster",
+    "nach",
+    "nachtflug",
+    "nachtzeit",
+    "name pic",
+    "name(s) pic",
+    "night",
+    "night landings",
+    "night ldg",
+    "night time",
+    "nightlandingsfullstop",
+    "nighttime",
+    "notes",
+    "notizen",
+    "off block",
+    "off block time",
+    "off-block",
+    "offblock",
+    "offblocktime",
+    "on block",
+    "on block time",
+    "on-block",
+    "onblock",
+    "onblocktime",
+    "origin",
+    "out",
+    "out block",
+    "out-block",
+    "person1",
+    "person2",
+    "person3",
+    "person4",
+    "person5",
+    "person6",
+    "pic",
+    "pic name",
+    "pic time",
+    "pilot",
+    "pilot 1",
+    "pilot 2",
+    "pilot in command",
+    "pilot1",
+    "pilot2",
+    "pilotcomments",
+    "place of arrival",
+    "place of departure",
+    "reg",
+    "registration",
+    "remarks",
+    "remarks \u0026 endorsements",
+    "remarks and endorsements",
+    "remarks/endorsements",
+    "route",
+    "sic",
+    "sim inst",
+    "simulated instrument",
+    "simulated instrument time",
+    "simulatedinstrument",
+    "single pilot me",
+    "single pilot se",
+    "solo",
+    "sp me",
+    "sp se",
+    "sp-me",
+    "sp-se",
+    "startart",
+    "startort",
+    "startplatz",
+    "startzeit",
+    "tail",
+    "tail number",
+    "tailwheel aircraft",
+    "take off",
+    "takeoff",
+    "takeoff time",
+    "time of arrival",
+    "time of departure",
+    "timein",
+    "timeoff",
+    "timeon",
+    "timeout",
+    "to",
+    "total",
+    "total flight time",
+    "total landings",
+    "total time",
+    "total time of flight",
+    "totaltime",
+    "typ",
+    "type",
+    "type code",
+    "typecode",
+    "verein",
+    "von",
+    "xc",
+    "zielort"
+   ],
+   "single": {
+    "Actual Instrument": "actualInstrumentTime",
+    "Dual Received": "isDual",
+    "Dual Time": "isDual",
+    "DualTime": "isDual",
+    "Dual_Time": "isDual",
+    "PIC Time": "isPic",
+    "PICTime": "isPic",
+    "PIC_Time": "isPic",
+    "T/O": "arrivalIcao",
+    "Total Time": "totalTime",
+    "Type": "aircraftType",
+    "a/c ident": "aircraftReg",
+    "a/c reg": "aircraftReg",
+    "a/c type": "aircraftType",
+    "abflugort": "departureIcao",
+    "abflugzeit": "offBlockTime",
+    "actual inst": "actualInstrumentTime",
+    "actual instrument": "actualInstrumentTime",
+    "actual instrument time": "actualInstrumentTime",
+    "actualinstrument": "actualInstrumentTime",
+    "actualinstrumenttime": "actualInstrumentTime",
+    "aircraft": "aircraftReg",
+    "aircraft class": "aircraftClass",
+    "aircraft complex": "aircraftIsComplex",
+    "aircraft high performance": "aircraftIsHighPerformance",
+    "aircraft id": "aircraftReg",
+    "aircraft ident": "aircraftReg",
+    "aircraft is complex": "aircraftIsComplex",
+    "aircraft is high performance": "aircraftIsHighPerformance",
+    "aircraft is multi pilot": "aircraftIsMultiPilot",
+    "aircraft is tailwheel": "aircraftIsTailwheel",
+    "aircraft model": "aircraftType",
+    "aircraft multi pilot": "aircraftIsMultiPilot",
+    "aircraft reg": "aircraftReg",
+    "aircraft registration": "aircraftReg",
+    "aircraft tailwheel": "aircraftIsTailwheel",
+    "aircraft type": "aircraftType",
+    "aircraft_registration": "aircraftReg",
+    "aircraft_type": "aircraftType",
+    "aircraftclass": "aircraftClass",
+    "aircraftid": "aircraftReg",
+    "aircraftreg": "aircraftReg",
+    "aircrafttype": "aircraftType",
+    "alllandings": "landingsTotal",
+    "ankunftsort": "arrivalIcao",
+    "ankunftszeit": "onBlockTime",
+    "approach count": "approachesCount",
+    "approaches": "approachesCount",
+    "approachescount": "approachesCount",
+    "arr": "arrivalIcao",
+    "arr place": "arrivalIcao",
+    "arr time": "onBlockTime",
+    "arrival": "arrivalIcao",
+    "arrival aerodrome": "arrivalIcao",
+    "arrival airport": "arrivalIcao",
+    "arrival icao": "arrivalIcao",
+    "arrival place": "arrivalIcao",
+    "arrival time": "onBlockTime",
+    "arrival_airport": "arrivalIcao",
+    "arrivalicao": "arrivalIcao",
+    "begleiter": "person2",
+    "bemerkung": "remarks",
+    "bemerkungen": "remarks",
+    "block time": "totalTime",
+    "blockzeit": "totalTime",
+    "call sign": "aircraftReg",
+    "callsign": "aircraftReg",
+    "chocks off": "offBlockTime",
+    "chocks on": "onBlockTime",
+    "commander": "person1",
+    "comment": "remarks",
+    "comments": "remarks",
+    "complex aircraft": "aircraftIsComplex",
+    "copilot": "person2",
+    "cross country": "crossCountryTime",
+    "crosscountry": "crossCountryTime",
+    "date": "date",
+    "date of flight": "date",
+    "datum": "date",
+    "day landings": "landingsDay",
+    "day ldg": "landingsDay",
+    "daylandings": "landingsDay",
+    "daylandingsfullstop": "landingsDay",
+    "dep": "departureIcao",
+    "dep place": "departureIcao",
+    "dep time": "offBlockTime",
+    "departure": "departureIcao",
+    "departure aerodrome": "departureIcao",
+    "departure airport": "departureIcao",
+    "departure icao": "departureIcao",
+    "departure place": "departureIcao",
+    "departure time": "offBlockTime",
+    "departure_airport": "departureIcao",
+    "departureicao": "departureIcao",
+    "dest": "arrivalIcao",
+    "destination": "arrivalIcao",
+    "dual": "isDual",
+    "dual given": "dualGivenTime",
+    "dual rcvd": "isDual",
+    "dual received": "isDual",
+    "dual time": "isDual",
+    "dualgiven": "dualGivenTime",
+    "dualreceived": "isDual",
+    "dualtime": "isDual",
+    "duration": "totalTime",
+    "fi": "dualGivenTime",
+    "flight date": "date",
+    "flight review": "isFlightReview",
+    "flight time": "totalTime",
+    "flightdate": "date",
+    "flightreview": "isFlightReview",
+    "flugdatum": "date",
+    "flugdauer": "totalTime",
+    "fluglehrer": "instructorName",
+    "flugzeit": "totalTime",
+    "flugzeug": "aircraftType",
+    "flugzeugführer": "person1",
+    "flugzeugtyp": "aircraftType",
+    "from": "departureIcao",
+    "gesamtzeit": "totalTime",
+    "high performance": "aircraftIsHighPerformance",
+    "hold": "holds",
+    "holds": "holds",
+    "hood": "simulatedInstrumentTime",
+    "ident": "aircraftReg",
+    "ifr": "ifrTime",
+    "ifr time": "ifrTime",
+    "ifrtime": "ifrTime",
+    "in": "onBlockTime",
+    "in block": "onBlockTime",
+    "in-block": "onBlockTime",
+    "instr given": "dualGivenTime",
+    "instruction given": "dualGivenTime",
+    "instructor": "dualGivenTime",
+    "instructor comments": "instructorComments",
+    "instructor name": "instructorName",
+    "instructor time": "dualGivenTime",
+    "instructorcomments": "instructorComments",
+    "instructorname": "instructorName",
+    "instructortime": "dualGivenTime",
+    "instrument": "ifrTime",
+    "ipc": "isIpc",
+    "kennzeichen": "aircraftReg",
+    "landeort": "arrivalIcao",
+    "landeplatz": "arrivalIcao",
+    "landezeit": "onBlockTime",
+    "landing": "arrivalTime",
+    "landing day": "landingsDay",
+    "landing night": "landingsNight",
+    "landing time": "arrivalTime",
+    "landings": "landingsTotal",
+    "landings day": "landingsDay",
+    "landings night": "landingsNight",
+    "landingsday": "landingsDay",
+    "landingsnight": "landingsNight",
+    "landingtime": "arrivalTime",
+    "landungen": "landingsTotal",
+    "ldg day": "landingsDay",
+    "ldg night": "landingsNight",
+    "lehrer": "instructorName",
+    "luftfahrzeug": "aircraftReg",
+    "model": "aircraftType",
+    "multi-pilot aircraft": "aircraftIsMultiPilot",
+    "muster": "aircraftType",
+    "nach": "arrivalIcao",
+    "nachtflug": "nightTime",
+    "nachtzeit": "nightTime",
+    "name pic": "person1",
+    "name(s) pic": "person1",
+    "name_pic": "person1",
+    "night": "nightTime",
+    "night landings": "landingsNight",
+    "night ldg": "landingsNight",
+    "night time": "nightTime",
+    "nightlandings": "landingsNight",
+    "nightlandingsfullstop": "landingsNight",
+    "nighttime": "nightTime",
+    "notes": "remarks",
+    "notizen": "remarks",
+    "off block": "offBlockTime",
+    "off block time": "offBlockTime",
+    "off-block": "offBlockTime",
+    "offblock": "offBlockTime",
+    "offblocktime": "offBlockTime",
+    "on block": "onBlockTime",
+    "on block time": "onBlockTime",
+    "on-block": "onBlockTime",
+    "onblock": "onBlockTime",
+    "onblocktime": "onBlockTime",
+    "origin": "departureIcao",
+    "out": "offBlockTime",
+    "out block": "offBlockTime",
+    "out-block": "offBlockTime",
+    "person1": "person1",
+    "person2": "person2",
+    "person3": "person3",
+    "person4": "person4",
+    "person5": "person5",
+    "person6": "person6",
+    "pic": "isPic",
+    "pic name": "person1",
+    "pic time": "isPic",
+    "picname": "person1",
+    "pictime": "isPic",
+    "pilot": "person1",
+    "pilot 1": "person1",
+    "pilot 2": "person2",
+    "pilot in command": "person1",
+    "pilot1": "person1",
+    "pilot2": "person2",
+    "pilotcomments": "remarks",
+    "place of arrival": "arrivalIcao",
+    "place of departure": "departureIcao",
+    "reg": "aircraftReg",
+    "registration": "aircraftReg",
+    "remarks": "remarks",
+    "remarks \u0026 endorsements": "remarks",
+    "remarks and endorsements": "remarks",
+    "remarks/endorsements": "remarks",
+    "route": "route",
+    "sim inst": "simulatedInstrumentTime",
+    "simulated instrument": "simulatedInstrumentTime",
+    "simulated instrument time": "simulatedInstrumentTime",
+    "simulatedinstrument": "simulatedInstrumentTime",
+    "simulatedinstrumenttime": "simulatedInstrumentTime",
+    "startort": "departureIcao",
+    "startplatz": "departureIcao",
+    "startzeit": "offBlockTime",
+    "t/o": "arrivalIcao",
+    "tail": "aircraftReg",
+    "tail number": "aircraftReg",
+    "tailwheel aircraft": "aircraftIsTailwheel",
+    "take off": "departureTime",
+    "takeoff": "departureTime",
+    "takeoff time": "departureTime",
+    "takeofftime": "departureTime",
+    "time of arrival": "onBlockTime",
+    "time of departure": "offBlockTime",
+    "timein": "onBlockTime",
+    "timeoff": "departureTime",
+    "timeon": "arrivalTime",
+    "timeout": "offBlockTime",
+    "to": "arrivalIcao",
+    "total": "totalTime",
+    "total flight time": "totalTime",
+    "total landings": "landingsTotal",
+    "total time": "totalTime",
+    "total time of flight": "totalTime",
+    "totaltime": "totalTime",
+    "typ": "aircraftType",
+    "type": "aircraftType",
+    "type code": "aircraftType",
+    "typecode": "aircraftType",
+    "von": "departureIcao",
+    "xc": "crossCountryTime",
+    "zielort": "arrivalIcao"
+   },
+   "ownSuggest": [
+    [
+     "a/c ident",
+     "aircraftReg"
+    ],
+    [
+     "a/c type",
+     "aircraftType"
+    ],
+    [
+     "abflugort",
+     "departureIcao"
+    ],
+    [
+     "abflugzeit",
+     "offBlockTime"
+    ],
+    [
+     "actual inst",
+     "actualInstrumentTime"
+    ],
+    [
+     "aircraft class",
+     "aircraftClass"
+    ],
+    [
+     "aircraft complex",
+     "aircraftIsComplex"
+    ],
+    [
+     "aircraft high performance",
+     "aircraftIsHighPerformance"
+    ],
+    [
+     "aircraft is multi pilot",
+     "aircraftIsMultiPilot"
+    ],
+    [
+     "aircraft is tailwheel",
+     "aircraftIsTailwheel"
+    ],
+    [
+     "alllandings",
+     "landingsTotal"
+    ],
+    [
+     "ankunftsort",
+     "arrivalIcao"
+    ],
+    [
+     "ankunftszeit",
+     "onBlockTime"
+    ],
+    [
+     "approach count",
+     "approachesCount"
+    ],
+    [
+     "begleiter",
+     "person2"
+    ],
+    [
+     "bemerkung",
+     "remarks"
+    ],
+    [
+     "block time",
+     "totalTime"
+    ],
+    [
+     "commander",
+     "person1"
+    ],
+    [
+     "cross country",
+     "crossCountryTime"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "day landings",
+     "landingsDay"
+    ],
+    [
+     "dual",
+     "isDual"
+    ],
+    [
+     "dual given",
+     "dualGivenTime"
+    ],
+    [
+     "flight review",
+     "isFlightReview"
+    ],
+    [
+     "fluglehrer",
+     "instructorName"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "hood",
+     "simulatedInstrumentTime"
+    ],
+    [
+     "ifr",
+     "ifrTime"
+    ],
+    [
+     "instructor comments",
+     "instructorComments"
+    ],
+    [
+     "ipc",
+     "isIpc"
+    ],
+    [
+     "landing",
+     "arrivalTime"
+    ],
+    [
+     "landing night",
+     "landingsNight"
+    ],
+    [
+     "nachtflug",
+     "nightTime"
+    ],
+    [
+     "person3",
+     "person3"
+    ],
+    [
+     "person4",
+     "person4"
+    ],
+    [
+     "person5",
+     "person5"
+    ],
+    [
+     "person6",
+     "person6"
+    ],
+    [
+     "pic",
+     "isPic"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "take off",
+     "departureTime"
+    ]
+   ],
+   "allSuggest": [
+    [
+     "a/c ident",
+     "aircraftReg"
+    ],
+    [
+     "a/c type",
+     "aircraftType"
+    ],
+    [
+     "abflugort",
+     "departureIcao"
+    ],
+    [
+     "abflugzeit",
+     "offBlockTime"
+    ],
+    [
+     "actual inst",
+     "actualInstrumentTime"
+    ],
+    [
+     "aircraft class",
+     "aircraftClass"
+    ],
+    [
+     "aircraft complex",
+     "aircraftIsComplex"
+    ],
+    [
+     "aircraft high performance",
+     "aircraftIsHighPerformance"
+    ],
+    [
+     "aircraft is multi pilot",
+     "aircraftIsMultiPilot"
+    ],
+    [
+     "aircraft is tailwheel",
+     "aircraftIsTailwheel"
+    ],
+    [
+     "alllandings",
+     "landingsTotal"
+    ],
+    [
+     "ankunftsort",
+     "arrivalIcao"
+    ],
+    [
+     "ankunftszeit",
+     "onBlockTime"
+    ],
+    [
+     "approach count",
+     "approachesCount"
+    ],
+    [
+     "begleiter",
+     "person2"
+    ],
+    [
+     "bemerkung",
+     "remarks"
+    ],
+    [
+     "block time",
+     "totalTime"
+    ],
+    [
+     "commander",
+     "person1"
+    ],
+    [
+     "cross country",
+     "crossCountryTime"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "day landings",
+     "landingsDay"
+    ],
+    [
+     "dual",
+     "isDual"
+    ],
+    [
+     "dual given",
+     "dualGivenTime"
+    ],
+    [
+     "flight review",
+     "isFlightReview"
+    ],
+    [
+     "fluglehrer",
+     "instructorName"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "hood",
+     "simulatedInstrumentTime"
+    ],
+    [
+     "ifr",
+     "ifrTime"
+    ],
+    [
+     "instructor comments",
+     "instructorComments"
+    ],
+    [
+     "ipc",
+     "isIpc"
+    ],
+    [
+     "landing",
+     "arrivalTime"
+    ],
+    [
+     "landing night",
+     "landingsNight"
+    ],
+    [
+     "nachtflug",
+     "nightTime"
+    ],
+    [
+     "person3",
+     "person3"
+    ],
+    [
+     "person4",
+     "person4"
+    ],
+    [
+     "person5",
+     "person5"
+    ],
+    [
+     "person6",
+     "person6"
+    ],
+    [
+     "pic",
+     "isPic"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "take off",
+     "departureTime"
+    ]
+   ]
+  },
+  "EASA_CSV": {
+   "own": [
+    "a/c reg",
+    "a/c type",
+    "aircraft model",
+    "aircraft reg",
+    "aircraft registration",
+    "aircraft type",
+    "arr place",
+    "arr time",
+    "arrival aerodrome",
+    "arrival airport",
+    "arrival place",
+    "arrival time",
+    "block time",
+    "call sign",
+    "callsign",
+    "co pilot",
+    "co-pilot",
+    "commander",
+    "comment",
+    "copilot",
+    "date",
+    "date of flight",
+    "day landings",
+    "dep place",
+    "dep time",
+    "departure aerodrome",
+    "departure airport",
+    "departure place",
+    "departure time",
+    "destination",
+    "dual",
+    "dual time",
+    "fi",
+    "flight date",
+    "from",
+    "fstd date",
+    "fstd time",
+    "fstd total time",
+    "fstd type",
+    "hold",
+    "holds",
+    "ifr",
+    "ifr time",
+    "in",
+    "instructor",
+    "instructor time",
+    "instrument",
+    "landing day",
+    "landing night",
+    "landings",
+    "landings day",
+    "landings night",
+    "ldg day",
+    "ldg night",
+    "model",
+    "multi pilot",
+    "multi-pilot",
+    "multipilottime",
+    "name pic",
+    "name(s) pic",
+    "night",
+    "night landings",
+    "night time",
+    "notes",
+    "off block",
+    "off block time",
+    "off-block",
+    "on block",
+    "on block time",
+    "on-block",
+    "out",
+    "pic",
+    "pic name",
+    "pic time",
+    "pilot in command",
+    "place of arrival",
+    "place of departure",
+    "reg",
+    "registration",
+    "remarks",
+    "remarks \u0026 endorsements",
+    "remarks and endorsements",
+    "route",
+    "sic",
+    "single pilot me",
+    "single pilot se",
+    "sp me",
+    "sp se",
+    "sp-me",
+    "sp-se",
+    "time of arrival",
+    "time of departure",
+    "to",
+    "total",
+    "total flight time",
+    "total time",
+    "total time of flight",
+    "type"
+   ],
+   "single": {
+    "Dual Time": "isDual",
+    "DualTime": "isDual",
+    "Dual_Time": "isDual",
+    "PIC Time": "isPic",
+    "PICTime": "isPic",
+    "PIC_Time": "isPic",
+    "T/O": "arrivalIcao",
+    "Total Time": "totalTime",
+    "Type": "aircraftType",
+    "a/c reg": "aircraftReg",
+    "a/c type": "aircraftType",
+    "aircraft model": "aircraftType",
+    "aircraft reg": "aircraftReg",
+    "aircraft registration": "aircraftReg",
+    "aircraft type": "aircraftType",
+    "aircraft_registration": "aircraftReg",
+    "aircraft_type": "aircraftType",
+    "aircraftreg": "aircraftReg",
+    "aircrafttype": "aircraftType",
+    "arr place": "arrivalIcao",
+    "arr time": "onBlockTime",
+    "arrival aerodrome": "arrivalIcao",
+    "arrival airport": "arrivalIcao",
+    "arrival place": "arrivalIcao",
+    "arrival time": "onBlockTime",
+    "arrival_airport": "arrivalIcao",
+    "block time": "totalTime",
+    "call sign": "aircraftReg",
+    "callsign": "aircraftReg",
+    "commander": "person1",
+    "comment": "remarks",
+    "date": "date",
+    "date of flight": "date",
+    "day landings": "landingsDay",
+    "daylandings": "landingsDay",
+    "dep place": "departureIcao",
+    "dep time": "offBlockTime",
+    "departure aerodrome": "departureIcao",
+    "departure airport": "departureIcao",
+    "departure place": "departureIcao",
+    "departure time": "offBlockTime",
+    "departure_airport": "departureIcao",
+    "destination": "arrivalIcao",
+    "dual": "isDual",
+    "dual time": "isDual",
+    "dualtime": "isDual",
+    "fi": "dualGivenTime",
+    "flight date": "date",
+    "flightdate": "date",
+    "from": "departureIcao",
+    "hold": "holds",
+    "holds": "holds",
+    "ifr": "ifrTime",
+    "ifr time": "ifrTime",
+    "ifrtime": "ifrTime",
+    "in": "onBlockTime",
+    "instructor": "dualGivenTime",
+    "instructor time": "dualGivenTime",
+    "instructortime": "dualGivenTime",
+    "instrument": "ifrTime",
+    "landing day": "landingsDay",
+    "landing night": "landingsNight",
+    "landings": "landingsTotal",
+    "landings day": "landingsDay",
+    "landings night": "landingsNight",
+    "landingsday": "landingsDay",
+    "landingsnight": "landingsNight",
+    "ldg day": "landingsDay",
+    "ldg night": "landingsNight",
+    "model": "aircraftType",
+    "name pic": "person1",
+    "name(s) pic": "person1",
+    "name_pic": "person1",
+    "night": "nightTime",
+    "night landings": "landingsNight",
+    "night time": "nightTime",
+    "nightlandings": "landingsNight",
+    "nighttime": "nightTime",
+    "notes": "remarks",
+    "off block": "offBlockTime",
+    "off block time": "offBlockTime",
+    "off-block": "offBlockTime",
+    "offblock": "offBlockTime",
+    "offblocktime": "offBlockTime",
+    "on block": "onBlockTime",
+    "on block time": "onBlockTime",
+    "on-block": "onBlockTime",
+    "onblock": "onBlockTime",
+    "onblocktime": "onBlockTime",
+    "out": "offBlockTime",
+    "pic": "isPic",
+    "pic name": "person1",
+    "pic time": "isPic",
+    "picname": "person1",
+    "pictime": "isPic",
+    "pilot in command": "person1",
+    "place of arrival": "arrivalIcao",
+    "place of departure": "departureIcao",
+    "reg": "aircraftReg",
+    "registration": "aircraftReg",
+    "remarks": "remarks",
+    "remarks \u0026 endorsements": "remarks",
+    "remarks and endorsements": "remarks",
+    "remarks/endorsements": "remarks",
+    "route": "route",
+    "t/o": "arrivalIcao",
+    "time of arrival": "onBlockTime",
+    "time of departure": "offBlockTime",
+    "to": "arrivalIcao",
+    "total": "totalTime",
+    "total flight time": "totalTime",
+    "total time": "totalTime",
+    "total time of flight": "totalTime",
+    "totaltime": "totalTime",
+    "type": "aircraftType"
+   },
+   "ownSuggest": [
+    [
+     "a/c reg",
+     "aircraftReg"
+    ],
+    [
+     "a/c type",
+     "aircraftType"
+    ],
+    [
+     "arr place",
+     "arrivalIcao"
+    ],
+    [
+     "arr time",
+     "onBlockTime"
+    ],
+    [
+     "block time",
+     "totalTime"
+    ],
+    [
+     "commander",
+     "person1"
+    ],
+    [
+     "comment",
+     "remarks"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "day landings",
+     "landingsDay"
+    ],
+    [
+     "dep place",
+     "departureIcao"
+    ],
+    [
+     "dep time",
+     "offBlockTime"
+    ],
+    [
+     "dual",
+     "isDual"
+    ],
+    [
+     "fi",
+     "dualGivenTime"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "ifr",
+     "ifrTime"
+    ],
+    [
+     "landing night",
+     "landingsNight"
+    ],
+    [
+     "landings",
+     "landingsTotal"
+    ],
+    [
+     "night",
+     "nightTime"
+    ],
+    [
+     "pic",
+     "isPic"
+    ],
+    [
+     "route",
+     "route"
+    ]
+   ],
+   "allSuggest": [
+    [
+     "a/c reg",
+     "aircraftReg"
+    ],
+    [
+     "a/c type",
+     "aircraftType"
+    ],
+    [
+     "arr place",
+     "arrivalIcao"
+    ],
+    [
+     "arr time",
+     "onBlockTime"
+    ],
+    [
+     "block time",
+     "totalTime"
+    ],
+    [
+     "commander",
+     "person1"
+    ],
+    [
+     "comment",
+     "remarks"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "day landings",
+     "landingsDay"
+    ],
+    [
+     "dep place",
+     "departureIcao"
+    ],
+    [
+     "dep time",
+     "offBlockTime"
+    ],
+    [
+     "dual",
+     "isDual"
+    ],
+    [
+     "fi",
+     "dualGivenTime"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "ifr",
+     "ifrTime"
+    ],
+    [
+     "landing night",
+     "landingsNight"
+    ],
+    [
+     "landings",
+     "landingsTotal"
+    ],
+    [
+     "night",
+     "nightTime"
+    ],
+    [
+     "pic",
+     "isPic"
+    ],
+    [
+     "route",
+     "route"
+    ]
+   ]
+  },
+  "FAA_CSV": {
+   "own": [
+    "a/c ident",
+    "a/c type",
+    "actual inst",
+    "actual instrument",
+    "aircraft ident",
+    "approaches",
+    "comment",
+    "cross country",
+    "date",
+    "date of flight",
+    "day ldg",
+    "dual given",
+    "dual rcvd",
+    "dual received",
+    "flight date",
+    "from",
+    "hold",
+    "holds",
+    "hood",
+    "ident",
+    "instr given",
+    "instruction given",
+    "night",
+    "night ldg",
+    "notes",
+    "pic",
+    "remarks",
+    "remarks \u0026 endorsements",
+    "remarks and endorsements",
+    "remarks/endorsements",
+    "route",
+    "sic",
+    "sim inst",
+    "simulated instrument",
+    "solo",
+    "tail",
+    "tail number",
+    "to",
+    "total",
+    "xc"
+   ],
+   "single": {
+    "Actual Instrument": "actualInstrumentTime",
+    "Dual Received": "isDual",
+    "T/O": "arrivalIcao",
+    "a/c ident": "aircraftReg",
+    "a/c type": "aircraftType",
+    "actual inst": "actualInstrumentTime",
+    "actual instrument": "actualInstrumentTime",
+    "actualinstrument": "actualInstrumentTime",
+    "aircraft ident": "aircraftReg",
+    "approaches": "approachesCount",
+    "comment": "remarks",
+    "cross country": "crossCountryTime",
+    "crosscountry": "crossCountryTime",
+    "date": "date",
+    "date of flight": "date",
+    "day ldg": "landingsDay",
+    "dual given": "dualGivenTime",
+    "dual rcvd": "isDual",
+    "dual received": "isDual",
+    "dualgiven": "dualGivenTime",
+    "dualreceived": "isDual",
+    "flight date": "date",
+    "flightdate": "date",
+    "from": "departureIcao",
+    "hold": "holds",
+    "holds": "holds",
+    "hood": "simulatedInstrumentTime",
+    "ident": "aircraftReg",
+    "instr given": "dualGivenTime",
+    "instruction given": "dualGivenTime",
+    "night": "nightTime",
+    "night ldg": "landingsNight",
+    "notes": "remarks",
+    "pic": "isPic",
+    "remarks": "remarks",
+    "remarks \u0026 endorsements": "remarks",
+    "remarks and endorsements": "remarks",
+    "remarks/endorsements": "remarks",
+    "route": "route",
+    "sim inst": "simulatedInstrumentTime",
+    "simulated instrument": "simulatedInstrumentTime",
+    "simulatedinstrument": "simulatedInstrumentTime",
+    "t/o": "arrivalIcao",
+    "tail": "aircraftReg",
+    "tail number": "aircraftReg",
+    "to": "arrivalIcao",
+    "total": "totalTime",
+    "xc": "crossCountryTime"
+   },
+   "ownSuggest": [
+    [
+     "a/c ident",
+     "aircraftReg"
+    ],
+    [
+     "a/c type",
+     "aircraftType"
+    ],
+    [
+     "actual inst",
+     "actualInstrumentTime"
+    ],
+    [
+     "approaches",
+     "approachesCount"
+    ],
+    [
+     "comment",
+     "remarks"
+    ],
+    [
+     "cross country",
+     "crossCountryTime"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "day ldg",
+     "landingsDay"
+    ],
+    [
+     "dual given",
+     "dualGivenTime"
+    ],
+    [
+     "dual rcvd",
+     "isDual"
+    ],
+    [
+     "from",
+     "departureIcao"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "hood",
+     "simulatedInstrumentTime"
+    ],
+    [
+     "night",
+     "nightTime"
+    ],
+    [
+     "night ldg",
+     "landingsNight"
+    ],
+    [
+     "pic",
+     "isPic"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "to",
+     "arrivalIcao"
+    ],
+    [
+     "total",
+     "totalTime"
+    ]
+   ],
+   "allSuggest": [
+    [
+     "a/c ident",
+     "aircraftReg"
+    ],
+    [
+     "a/c type",
+     "aircraftType"
+    ],
+    [
+     "actual inst",
+     "actualInstrumentTime"
+    ],
+    [
+     "approaches",
+     "approachesCount"
+    ],
+    [
+     "comment",
+     "remarks"
+    ],
+    [
+     "cross country",
+     "crossCountryTime"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "day ldg",
+     "landingsDay"
+    ],
+    [
+     "dual given",
+     "dualGivenTime"
+    ],
+    [
+     "dual rcvd",
+     "isDual"
+    ],
+    [
+     "from",
+     "departureIcao"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "hood",
+     "simulatedInstrumentTime"
+    ],
+    [
+     "night",
+     "nightTime"
+    ],
+    [
+     "night ldg",
+     "landingsNight"
+    ],
+    [
+     "pic",
+     "isPic"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "t/o",
+     "arrivalIcao"
+    ],
+    [
+     "total",
+     "totalTime"
+    ]
+   ]
+  },
+  "FLYLOG_CSV": {
+   "own": [
+    "aircraft_registration",
+    "aircraft_type",
+    "approach_nr",
+    "approach_type",
+    "arrival_airport",
+    "date",
+    "departure_airport",
+    "duration_airborne",
+    "duration_block",
+    "duration_dual",
+    "duration_duty",
+    "duration_examiner",
+    "duration_ifr",
+    "duration_ifr_actual",
+    "duration_ifr_simulated",
+    "duration_instructor",
+    "duration_multi_pilot",
+    "duration_night",
+    "duration_pic",
+    "duration_picus",
+    "duration_sic",
+    "duration_simulator",
+    "duration_xc",
+    "flight_number",
+    "ldgs_day",
+    "ldgs_night",
+    "name_copilot",
+    "name_examiner",
+    "name_instructor",
+    "name_pic",
+    "name_picus",
+    "name_student",
+    "personal_note",
+    "remarks",
+    "route",
+    "simulator_type",
+    "tags",
+    "takeoffs_day",
+    "takeoffs_night",
+    "time_block_end",
+    "time_block_start",
+    "time_duty_end",
+    "time_duty_start",
+    "time_landing",
+    "time_takeoff"
+   ],
+   "single": {
+    "aircraft registration": "aircraftReg",
+    "aircraft type": "aircraftType",
+    "aircraft_registration": "aircraftReg",
+    "aircraft_type": "aircraftType",
+    "aircrafttype": "aircraftType",
+    "approach_nr": "approachesCount",
+    "arrival airport": "arrivalIcao",
+    "arrival_airport": "arrivalIcao",
+    "date": "date",
+    "departure airport": "departureIcao",
+    "departure_airport": "departureIcao",
+    "duration_block": "totalTime",
+    "duration_dual": "isDual",
+    "duration_ifr": "ifrTime",
+    "duration_ifr_actual": "actualInstrumentTime",
+    "duration_ifr_simulated": "simulatedInstrumentTime",
+    "duration_instructor": "dualGivenTime",
+    "duration_night": "nightTime",
+    "duration_pic": "isPic",
+    "ldgs_day": "landingsDay",
+    "ldgs_night": "landingsNight",
+    "name pic": "person1",
+    "name_instructor": "instructorName",
+    "name_pic": "person1",
+    "name_student": "person2",
+    "remarks": "remarks",
+    "route": "route",
+    "time_block_end": "onBlockTime",
+    "time_block_start": "offBlockTime",
+    "time_landing": "arrivalTime",
+    "time_takeoff": "departureTime"
+   },
+   "ownSuggest": [
+    [
+     "aircraft_registration",
+     "aircraftReg"
+    ],
+    [
+     "aircraft_type",
+     "aircraftType"
+    ],
+    [
+     "approach_nr",
+     "approachesCount"
+    ],
+    [
+     "arrival_airport",
+     "arrivalIcao"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "departure_airport",
+     "departureIcao"
+    ],
+    [
+     "duration_block",
+     "totalTime"
+    ],
+    [
+     "duration_dual",
+     "isDual"
+    ],
+    [
+     "duration_ifr",
+     "ifrTime"
+    ],
+    [
+     "duration_ifr_actual",
+     "actualInstrumentTime"
+    ],
+    [
+     "duration_ifr_simulated",
+     "simulatedInstrumentTime"
+    ],
+    [
+     "duration_instructor",
+     "dualGivenTime"
+    ],
+    [
+     "duration_night",
+     "nightTime"
+    ],
+    [
+     "duration_pic",
+     "isPic"
+    ],
+    [
+     "ldgs_day",
+     "landingsDay"
+    ],
+    [
+     "ldgs_night",
+     "landingsNight"
+    ],
+    [
+     "name_instructor",
+     "instructorName"
+    ],
+    [
+     "name_pic",
+     "person1"
+    ],
+    [
+     "name_student",
+     "person2"
+    ],
+    [
+     "remarks",
+     "remarks"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "time_block_end",
+     "onBlockTime"
+    ],
+    [
+     "time_block_start",
+     "offBlockTime"
+    ],
+    [
+     "time_landing",
+     "arrivalTime"
+    ],
+    [
+     "time_takeoff",
+     "departureTime"
+    ]
+   ],
+   "allSuggest": [
+    [
+     "aircraft registration",
+     "aircraftReg"
+    ],
+    [
+     "aircraft type",
+     "aircraftType"
+    ],
+    [
+     "approach_nr",
+     "approachesCount"
+    ],
+    [
+     "arrival airport",
+     "arrivalIcao"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "departure airport",
+     "departureIcao"
+    ],
+    [
+     "duration_block",
+     "totalTime"
+    ],
+    [
+     "duration_dual",
+     "isDual"
+    ],
+    [
+     "duration_ifr",
+     "ifrTime"
+    ],
+    [
+     "duration_ifr_actual",
+     "actualInstrumentTime"
+    ],
+    [
+     "duration_ifr_simulated",
+     "simulatedInstrumentTime"
+    ],
+    [
+     "duration_instructor",
+     "dualGivenTime"
+    ],
+    [
+     "duration_night",
+     "nightTime"
+    ],
+    [
+     "duration_pic",
+     "isPic"
+    ],
+    [
+     "ldgs_day",
+     "landingsDay"
+    ],
+    [
+     "ldgs_night",
+     "landingsNight"
+    ],
+    [
+     "name pic",
+     "person1"
+    ],
+    [
+     "name_instructor",
+     "instructorName"
+    ],
+    [
+     "name_student",
+     "person2"
+    ],
+    [
+     "remarks",
+     "remarks"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "time_block_end",
+     "onBlockTime"
+    ],
+    [
+     "time_block_start",
+     "offBlockTime"
+    ],
+    [
+     "time_landing",
+     "arrivalTime"
+    ],
+    [
+     "time_takeoff",
+     "departureTime"
+    ]
+   ]
+  },
+  "FOREFLIGHT_CSV": {
+   "own": [
+    "actualinstrument",
+    "aircraftid",
+    "alllandings",
+    "approach1",
+    "approach2",
+    "approach3",
+    "approach4",
+    "approach5",
+    "approach6",
+    "checkride",
+    "comment",
+    "crosscountry",
+    "date",
+    "date of flight",
+    "daylandingsfullstop",
+    "daytakeoffs",
+    "distance",
+    "dualgiven",
+    "dualreceived",
+    "faa6158",
+    "flight date",
+    "flightreview",
+    "from",
+    "groundtraining",
+    "hobbsend",
+    "hobbsstart",
+    "hold",
+    "holds",
+    "instructorcomments",
+    "instructorname",
+    "ipc",
+    "night",
+    "nightlandingsfullstop",
+    "nighttakeoffs",
+    "notes",
+    "nvg",
+    "nvg ops",
+    "offduty",
+    "onduty",
+    "person1",
+    "person2",
+    "person3",
+    "person4",
+    "person5",
+    "person6",
+    "pic",
+    "pilotcomments",
+    "remarks",
+    "route",
+    "sic",
+    "simulatedflight",
+    "simulatedinstrument",
+    "solo",
+    "tachend",
+    "tachstart",
+    "timein",
+    "timeoff",
+    "timeon",
+    "timeout",
+    "to",
+    "totaltime"
+   ],
+   "single": {
+    "Actual Instrument": "actualInstrumentTime",
+    "Dual Received": "isDual",
+    "T/O": "arrivalIcao",
+    "Total Time": "totalTime",
+    "actual instrument": "actualInstrumentTime",
+    "actualinstrument": "actualInstrumentTime",
+    "aircraft id": "aircraftReg",
+    "aircraftid": "aircraftReg",
+    "alllandings": "landingsTotal",
+    "comment": "remarks",
+    "cross country": "crossCountryTime",
+    "crosscountry": "crossCountryTime",
+    "date": "date",
+    "date of flight": "date",
+    "daylandingsfullstop": "landingsDay",
+    "dual given": "dualGivenTime",
+    "dual received": "isDual",
+    "dualgiven": "dualGivenTime",
+    "dualreceived": "isDual",
+    "flight date": "date",
+    "flight review": "isFlightReview",
+    "flightdate": "date",
+    "flightreview": "isFlightReview",
+    "from": "departureIcao",
+    "hold": "holds",
+    "holds": "holds",
+    "instructor comments": "instructorComments",
+    "instructor name": "instructorName",
+    "instructorcomments": "instructorComments",
+    "instructorname": "instructorName",
+    "ipc": "isIpc",
+    "night": "nightTime",
+    "nightlandingsfullstop": "landingsNight",
+    "notes": "remarks",
+    "person1": "person1",
+    "person2": "person2",
+    "person3": "person3",
+    "person4": "person4",
+    "person5": "person5",
+    "person6": "person6",
+    "pic": "isPic",
+    "pilotcomments": "remarks",
+    "remarks": "remarks",
+    "route": "route",
+    "simulated instrument": "simulatedInstrumentTime",
+    "simulatedinstrument": "simulatedInstrumentTime",
+    "t/o": "arrivalIcao",
+    "timein": "onBlockTime",
+    "timeoff": "departureTime",
+    "timeon": "arrivalTime",
+    "timeout": "offBlockTime",
+    "to": "arrivalIcao",
+    "total time": "totalTime",
+    "totaltime": "totalTime"
+   },
+   "ownSuggest": [
+    [
+     "actualinstrument",
+     "actualInstrumentTime"
+    ],
+    [
+     "aircraftid",
+     "aircraftReg"
+    ],
+    [
+     "alllandings",
+     "landingsTotal"
+    ],
+    [
+     "comment",
+     "remarks"
+    ],
+    [
+     "crosscountry",
+     "crossCountryTime"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "daylandingsfullstop",
+     "landingsDay"
+    ],
+    [
+     "dualgiven",
+     "dualGivenTime"
+    ],
+    [
+     "dualreceived",
+     "isDual"
+    ],
+    [
+     "flightreview",
+     "isFlightReview"
+    ],
+    [
+     "from",
+     "departureIcao"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "instructorcomments",
+     "instructorComments"
+    ],
+    [
+     "instructorname",
+     "instructorName"
+    ],
+    [
+     "ipc",
+     "isIpc"
+    ],
+    [
+     "night",
+     "nightTime"
+    ],
+    [
+     "nightlandingsfullstop",
+     "landingsNight"
+    ],
+    [
+     "person1",
+     "person1"
+    ],
+    [
+     "person2",
+     "person2"
+    ],
+    [
+     "person3",
+     "person3"
+    ],
+    [
+     "person4",
+     "person4"
+    ],
+    [
+     "person5",
+     "person5"
+    ],
+    [
+     "person6",
+     "person6"
+    ],
+    [
+     "pic",
+     "isPic"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "simulatedinstrument",
+     "simulatedInstrumentTime"
+    ],
+    [
+     "timein",
+     "onBlockTime"
+    ],
+    [
+     "timeoff",
+     "departureTime"
+    ],
+    [
+     "timeon",
+     "arrivalTime"
+    ],
+    [
+     "timeout",
+     "offBlockTime"
+    ],
+    [
+     "to",
+     "arrivalIcao"
+    ],
+    [
+     "totaltime",
+     "totalTime"
+    ]
+   ],
+   "allSuggest": [
+    [
+     "actual instrument",
+     "actualInstrumentTime"
+    ],
+    [
+     "aircraft id",
+     "aircraftReg"
+    ],
+    [
+     "alllandings",
+     "landingsTotal"
+    ],
+    [
+     "comment",
+     "remarks"
+    ],
+    [
+     "cross country",
+     "crossCountryTime"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "daylandingsfullstop",
+     "landingsDay"
+    ],
+    [
+     "dual given",
+     "dualGivenTime"
+    ],
+    [
+     "dual received",
+     "isDual"
+    ],
+    [
+     "flight review",
+     "isFlightReview"
+    ],
+    [
+     "from",
+     "departureIcao"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "instructor comments",
+     "instructorComments"
+    ],
+    [
+     "instructor name",
+     "instructorName"
+    ],
+    [
+     "ipc",
+     "isIpc"
+    ],
+    [
+     "night",
+     "nightTime"
+    ],
+    [
+     "nightlandingsfullstop",
+     "landingsNight"
+    ],
+    [
+     "person1",
+     "person1"
+    ],
+    [
+     "person2",
+     "person2"
+    ],
+    [
+     "person3",
+     "person3"
+    ],
+    [
+     "person4",
+     "person4"
+    ],
+    [
+     "person5",
+     "person5"
+    ],
+    [
+     "person6",
+     "person6"
+    ],
+    [
+     "pic",
+     "isPic"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "simulated instrument",
+     "simulatedInstrumentTime"
+    ],
+    [
+     "t/o",
+     "arrivalIcao"
+    ],
+    [
+     "timein",
+     "onBlockTime"
+    ],
+    [
+     "timeoff",
+     "departureTime"
+    ],
+    [
+     "timeon",
+     "arrivalTime"
+    ],
+    [
+     "timeout",
+     "offBlockTime"
+    ],
+    [
+     "total time",
+     "totalTime"
+    ]
+   ]
+  },
+  "LOGTEN_CSV": {
+   "own": [
+    "actual inst",
+    "actual instrument",
+    "aircraft id",
+    "aircraft type",
+    "aircraft_aircraftid",
+    "aircraft_type",
+    "approach 1",
+    "approach 2",
+    "approach 3",
+    "approach 4",
+    "approach 5",
+    "approach 6",
+    "approaches",
+    "comment",
+    "cross country",
+    "date",
+    "date of flight",
+    "day landings",
+    "day ldg",
+    "day t/o",
+    "day takeoffs",
+    "dual given",
+    "dual rcvd",
+    "dual received",
+    "flight date",
+    "flight review",
+    "flight_actualarrivaltime",
+    "flight_actualdeparturetime",
+    "flight_actualinstrument",
+    "flight_crosscountry",
+    "flight_daylandings",
+    "flight_dualgiven",
+    "flight_dualreceived",
+    "flight_flightdate",
+    "flight_flightreview",
+    "flight_from",
+    "flight_holds",
+    "flight_instrumentproficiencycheck",
+    "flight_landingtime",
+    "flight_night",
+    "flight_nightlandings",
+    "flight_pic",
+    "flight_remarks",
+    "flight_route",
+    "flight_selectedaircraftid",
+    "flight_selectedcrewinstructor",
+    "flight_selectedcrewpic",
+    "flight_selectedcrewsic",
+    "flight_selectedcrewstudent",
+    "flight_sic",
+    "flight_simulatedinstrument",
+    "flight_solo",
+    "flight_takeofftime",
+    "flight_to",
+    "flight_totaltime",
+    "from",
+    "ground",
+    "hold",
+    "holds",
+    "in",
+    "instructor",
+    "night",
+    "night landings",
+    "night ldg",
+    "night t/o",
+    "night takeoffs",
+    "notes",
+    "off",
+    "on",
+    "out",
+    "pic",
+    "pic/p1 crew",
+    "remarks",
+    "route",
+    "selected crew instructor",
+    "selected crew pic",
+    "selected crew sic",
+    "selected crew student",
+    "sic",
+    "sim inst",
+    "simulated instrument",
+    "simulator",
+    "solo",
+    "student",
+    "to",
+    "total time",
+    "xc"
+   ],
+   "single": {
+    "Actual Instrument": "actualInstrumentTime",
+    "Dual Received": "isDual",
+    "T/O": "arrivalIcao",
+    "Total Time": "totalTime",
+    "actual inst": "actualInstrumentTime",
+    "actual instrument": "actualInstrumentTime",
+    "actualinstrument": "actualInstrumentTime",
+    "aircraft id": "aircraftReg",
+    "aircraft type": "aircraftType",
+    "aircraft_aircraftid": "aircraftReg",
+    "aircraft_type": "aircraftType",
+    "aircraftid": "aircraftReg",
+    "aircrafttype": "aircraftType",
+    "approaches": "approachesCount",
+    "comment": "remarks",
+    "cross country": "crossCountryTime",
+    "crosscountry": "crossCountryTime",
+    "date": "date",
+    "date of flight": "date",
+    "day landings": "landingsDay",
+    "day ldg": "landingsDay",
+    "daylandings": "landingsDay",
+    "dual given": "dualGivenTime",
+    "dual rcvd": "isDual",
+    "dual received": "isDual",
+    "dualgiven": "dualGivenTime",
+    "dualreceived": "isDual",
+    "flight date": "date",
+    "flight review": "isFlightReview",
+    "flight_actualarrivaltime": "onBlockTime",
+    "flight_actualdeparturetime": "offBlockTime",
+    "flight_actualinstrument": "actualInstrumentTime",
+    "flight_crosscountry": "crossCountryTime",
+    "flight_daylandings": "landingsDay",
+    "flight_dualgiven": "dualGivenTime",
+    "flight_dualreceived": "isDual",
+    "flight_flightdate": "date",
+    "flight_flightreview": "isFlightReview",
+    "flight_from": "departureIcao",
+    "flight_holds": "holds",
+    "flight_instrumentproficiencycheck": "isIpc",
+    "flight_landingtime": "arrivalTime",
+    "flight_night": "nightTime",
+    "flight_nightlandings": "landingsNight",
+    "flight_pic": "isPic",
+    "flight_remarks": "remarks",
+    "flight_route": "route",
+    "flight_selectedaircraftid": "aircraftReg",
+    "flight_selectedcrewinstructor": "instructorName",
+    "flight_selectedcrewpic": "person1",
+    "flight_selectedcrewsic": "person2",
+    "flight_selectedcrewstudent": "person2",
+    "flight_simulatedinstrument": "simulatedInstrumentTime",
+    "flight_takeofftime": "departureTime",
+    "flight_to": "arrivalIcao",
+    "flight_totaltime": "totalTime",
+    "flightdate": "date",
+    "flightreview": "isFlightReview",
+    "from": "departureIcao",
+    "hold": "holds",
+    "holds": "holds",
+    "in": "onBlockTime",
+    "instructor": "instructorName",
+    "night": "nightTime",
+    "night landings": "landingsNight",
+    "night ldg": "landingsNight",
+    "nightlandings": "landingsNight",
+    "notes": "remarks",
+    "off": "departureTime",
+    "on": "arrivalTime",
+    "out": "offBlockTime",
+    "pic": "isPic",
+    "pic/p1 crew": "person1",
+    "remarks": "remarks",
+    "route": "route",
+    "selected crew instructor": "instructorName",
+    "selected crew pic": "person1",
+    "selected crew sic": "person2",
+    "selected crew student": "person2",
+    "sim inst": "simulatedInstrumentTime",
+    "simulated instrument": "simulatedInstrumentTime",
+    "simulatedinstrument": "simulatedInstrumentTime",
+    "student": "person2",
+    "t/o": "arrivalIcao",
+    "to": "arrivalIcao",
+    "total time": "totalTime",
+    "totaltime": "totalTime",
+    "xc": "crossCountryTime"
+   },
+   "ownSuggest": [
+    [
+     "actual inst",
+     "actualInstrumentTime"
+    ],
+    [
+     "aircraft id",
+     "aircraftReg"
+    ],
+    [
+     "aircraft type",
+     "aircraftType"
+    ],
+    [
+     "approaches",
+     "approachesCount"
+    ],
+    [
+     "comment",
+     "remarks"
+    ],
+    [
+     "cross country",
+     "crossCountryTime"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "day landings",
+     "landingsDay"
+    ],
+    [
+     "dual given",
+     "dualGivenTime"
+    ],
+    [
+     "dual rcvd",
+     "isDual"
+    ],
+    [
+     "flight review",
+     "isFlightReview"
+    ],
+    [
+     "flight_actualarrivaltime",
+     "onBlockTime"
+    ],
+    [
+     "flight_actualdeparturetime",
+     "offBlockTime"
+    ],
+    [
+     "flight_from",
+     "departureIcao"
+    ],
+    [
+     "flight_holds",
+     "holds"
+    ],
+    [
+     "flight_instrumentproficiencycheck",
+     "isIpc"
+    ],
+    [
+     "flight_landingtime",
+     "arrivalTime"
+    ],
+    [
+     "flight_night",
+     "nightTime"
+    ],
+    [
+     "flight_nightlandings",
+     "landingsNight"
+    ],
+    [
+     "flight_pic",
+     "isPic"
+    ],
+    [
+     "flight_route",
+     "route"
+    ],
+    [
+     "flight_selectedcrewinstructor",
+     "instructorName"
+    ],
+    [
+     "flight_selectedcrewpic",
+     "person1"
+    ],
+    [
+     "flight_selectedcrewsic",
+     "person2"
+    ],
+    [
+     "flight_simulatedinstrument",
+     "simulatedInstrumentTime"
+    ],
+    [
+     "flight_takeofftime",
+     "departureTime"
+    ],
+    [
+     "flight_to",
+     "arrivalIcao"
+    ],
+    [
+     "flight_totaltime",
+     "totalTime"
+    ]
+   ],
+   "allSuggest": [
+    [
+     "actual inst",
+     "actualInstrumentTime"
+    ],
+    [
+     "aircraft id",
+     "aircraftReg"
+    ],
+    [
+     "aircraft type",
+     "aircraftType"
+    ],
+    [
+     "approaches",
+     "approachesCount"
+    ],
+    [
+     "comment",
+     "remarks"
+    ],
+    [
+     "cross country",
+     "crossCountryTime"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "day landings",
+     "landingsDay"
+    ],
+    [
+     "dual given",
+     "dualGivenTime"
+    ],
+    [
+     "dual rcvd",
+     "isDual"
+    ],
+    [
+     "flight review",
+     "isFlightReview"
+    ],
+    [
+     "flight_actualarrivaltime",
+     "onBlockTime"
+    ],
+    [
+     "flight_actualdeparturetime",
+     "offBlockTime"
+    ],
+    [
+     "flight_from",
+     "departureIcao"
+    ],
+    [
+     "flight_holds",
+     "holds"
+    ],
+    [
+     "flight_instrumentproficiencycheck",
+     "isIpc"
+    ],
+    [
+     "flight_landingtime",
+     "arrivalTime"
+    ],
+    [
+     "flight_night",
+     "nightTime"
+    ],
+    [
+     "flight_nightlandings",
+     "landingsNight"
+    ],
+    [
+     "flight_pic",
+     "isPic"
+    ],
+    [
+     "flight_route",
+     "route"
+    ],
+    [
+     "flight_selectedcrewinstructor",
+     "instructorName"
+    ],
+    [
+     "flight_selectedcrewpic",
+     "person1"
+    ],
+    [
+     "flight_selectedcrewsic",
+     "person2"
+    ],
+    [
+     "flight_simulatedinstrument",
+     "simulatedInstrumentTime"
+    ],
+    [
+     "flight_takeofftime",
+     "departureTime"
+    ],
+    [
+     "flight_to",
+     "arrivalIcao"
+    ],
+    [
+     "flight_totaltime",
+     "totalTime"
+    ]
+   ]
+  },
+  "MYFLIGHTBOOK_CSV": {
+   "own": [
+    "aircraft id",
+    "approaches",
+    "category/class",
+    "cfi",
+    "cfi certificate",
+    "cfi comment",
+    "cfi email",
+    "cfi expiration",
+    "cfi name",
+    "cfi time (hh:mm)",
+    "comment",
+    "comments",
+    "complex",
+    "controllable pitch prop",
+    "date",
+    "date of flight",
+    "date of signature",
+    "display tail",
+    "dual received",
+    "engine end",
+    "engine start",
+    "engine time",
+    "flaps",
+    "flight date",
+    "flight end",
+    "flight id",
+    "flight properties",
+    "flight start",
+    "flying time",
+    "fs day landings",
+    "fs night landings",
+    "ground simulator",
+    "high performance",
+    "hobbs end",
+    "hobbs start",
+    "hold",
+    "holds",
+    "icao model",
+    "imc",
+    "landings",
+    "model",
+    "night",
+    "notes",
+    "pic",
+    "pic (hh:mm)",
+    "public",
+    "remarks",
+    "retract",
+    "route",
+    "sic",
+    "sic time (hh:mm)",
+    "signature state",
+    "simulated instrument",
+    "taa",
+    "tail number",
+    "tailwheel",
+    "total flight time",
+    "total flight time (hh:mm)",
+    "turbine",
+    "x-country"
+   ],
+   "single": {
+    "Dual Received": "isDual",
+    "approaches": "approachesCount",
+    "cfi": "dualGivenTime",
+    "cfi comment": "instructorComments",
+    "cfi name": "instructorName",
+    "comment": "remarks",
+    "comments": "remarks",
+    "date": "date",
+    "date of flight": "date",
+    "dual received": "isDual",
+    "dualreceived": "isDual",
+    "engine end": "onBlockTime",
+    "engine start": "offBlockTime",
+    "flight date": "date",
+    "flight end": "arrivalTime",
+    "flight start": "departureTime",
+    "flightdate": "date",
+    "fs day landings": "landingsDay",
+    "fs night landings": "landingsNight",
+    "hold": "holds",
+    "holds": "holds",
+    "icao model": "aircraftType",
+    "imc": "actualInstrumentTime",
+    "landings": "landingsTotal",
+    "night": "nightTime",
+    "notes": "remarks",
+    "pic": "isPic",
+    "remarks": "remarks",
+    "route": "route",
+    "simulated instrument": "simulatedInstrumentTime",
+    "simulatedinstrument": "simulatedInstrumentTime",
+    "tail number": "aircraftReg",
+    "total flight time": "totalTime"
+   },
+   "ownSuggest": [
+    [
+     "approaches",
+     "approachesCount"
+    ],
+    [
+     "cfi",
+     "dualGivenTime"
+    ],
+    [
+     "cfi comment",
+     "instructorComments"
+    ],
+    [
+     "cfi name",
+     "instructorName"
+    ],
+    [
+     "comment",
+     "remarks"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "dual received",
+     "isDual"
+    ],
+    [
+     "engine end",
+     "onBlockTime"
+    ],
+    [
+     "engine start",
+     "offBlockTime"
+    ],
+    [
+     "flight end",
+     "arrivalTime"
+    ],
+    [
+     "flight start",
+     "departureTime"
+    ],
+    [
+     "fs day landings",
+     "landingsDay"
+    ],
+    [
+     "fs night landings",
+     "landingsNight"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "icao model",
+     "aircraftType"
+    ],
+    [
+     "imc",
+     "actualInstrumentTime"
+    ],
+    [
+     "landings",
+     "landingsTotal"
+    ],
+    [
+     "night",
+     "nightTime"
+    ],
+    [
+     "pic",
+     "isPic"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "simulated instrument",
+     "simulatedInstrumentTime"
+    ],
+    [
+     "tail number",
+     "aircraftReg"
+    ],
+    [
+     "total flight time",
+     "totalTime"
+    ]
+   ],
+   "allSuggest": [
+    [
+     "approaches",
+     "approachesCount"
+    ],
+    [
+     "cfi",
+     "dualGivenTime"
+    ],
+    [
+     "cfi comment",
+     "instructorComments"
+    ],
+    [
+     "cfi name",
+     "instructorName"
+    ],
+    [
+     "comment",
+     "remarks"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "dual received",
+     "isDual"
+    ],
+    [
+     "engine end",
+     "onBlockTime"
+    ],
+    [
+     "engine start",
+     "offBlockTime"
+    ],
+    [
+     "flight end",
+     "arrivalTime"
+    ],
+    [
+     "flight start",
+     "departureTime"
+    ],
+    [
+     "fs day landings",
+     "landingsDay"
+    ],
+    [
+     "fs night landings",
+     "landingsNight"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "icao model",
+     "aircraftType"
+    ],
+    [
+     "imc",
+     "actualInstrumentTime"
+    ],
+    [
+     "landings",
+     "landingsTotal"
+    ],
+    [
+     "night",
+     "nightTime"
+    ],
+    [
+     "pic",
+     "isPic"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "simulated instrument",
+     "simulatedInstrumentTime"
+    ],
+    [
+     "tail number",
+     "aircraftReg"
+    ],
+    [
+     "total flight time",
+     "totalTime"
+    ]
+   ]
+  },
+  "NINERLOG_CSV": {
+   "own": [
+    "actualinstrument",
+    "aircraftid",
+    "aircrafttype",
+    "alllandings",
+    "approach1",
+    "approach2",
+    "approach3",
+    "approach4",
+    "approach5",
+    "approach6",
+    "approachescount",
+    "checkride",
+    "comment",
+    "crosscountry",
+    "date",
+    "date of flight",
+    "daylandingsfullstop",
+    "daytakeoffs",
+    "distance",
+    "dualgiven",
+    "dualreceived",
+    "endorsements",
+    "faa6158",
+    "flight date",
+    "flightreview",
+    "from",
+    "fstdtype",
+    "groundtraining",
+    "hobbsend",
+    "hobbsstart",
+    "hold",
+    "holds",
+    "ifrtime",
+    "instructorcomments",
+    "instructorname",
+    "ipc",
+    "multipilottime",
+    "night",
+    "nightlandingsfullstop",
+    "nighttakeoffs",
+    "notes",
+    "nvg",
+    "nvg ops",
+    "offduty",
+    "onduty",
+    "person1",
+    "person2",
+    "person3",
+    "person4",
+    "person5",
+    "person6",
+    "pic",
+    "picname",
+    "pilotcomments",
+    "remarks",
+    "route",
+    "sic",
+    "simulatedflight",
+    "simulatedinstrument",
+    "solo",
+    "tachend",
+    "tachstart",
+    "timein",
+    "timeoff",
+    "timeon",
+    "timeout",
+    "to",
+    "totaltime"
+   ],
+   "single": {
+    "Actual Instrument": "actualInstrumentTime",
+    "Dual Received": "isDual",
+    "T/O": "arrivalIcao",
+    "Total Time": "totalTime",
+    "actual instrument": "actualInstrumentTime",
+    "actualinstrument": "actualInstrumentTime",
+    "aircraft id": "aircraftReg",
+    "aircraft type": "aircraftType",
+    "aircraft_type": "aircraftType",
+    "aircraftid": "aircraftReg",
+    "aircrafttype": "aircraftType",
+    "alllandings": "landingsTotal",
+    "approachescount": "approachesCount",
+    "comment": "remarks",
+    "cross country": "crossCountryTime",
+    "crosscountry": "crossCountryTime",
+    "date": "date",
+    "date of flight": "date",
+    "daylandingsfullstop": "landingsDay",
+    "dual given": "dualGivenTime",
+    "dual received": "isDual",
+    "dualgiven": "dualGivenTime",
+    "dualreceived": "isDual",
+    "endorsements": "remarks",
+    "flight date": "date",
+    "flight review": "isFlightReview",
+    "flightdate": "date",
+    "flightreview": "isFlightReview",
+    "from": "departureIcao",
+    "hold": "holds",
+    "holds": "holds",
+    "ifr time": "ifrTime",
+    "ifrtime": "ifrTime",
+    "instructor comments": "instructorComments",
+    "instructor name": "instructorName",
+    "instructorcomments": "instructorComments",
+    "instructorname": "instructorName",
+    "ipc": "isIpc",
+    "night": "nightTime",
+    "nightlandingsfullstop": "landingsNight",
+    "notes": "remarks",
+    "person1": "person1",
+    "person2": "person2",
+    "person3": "person3",
+    "person4": "person4",
+    "person5": "person5",
+    "person6": "person6",
+    "pic": "isPic",
+    "pic name": "person1",
+    "picname": "person1",
+    "pilotcomments": "remarks",
+    "remarks": "remarks",
+    "route": "route",
+    "simulated instrument": "simulatedInstrumentTime",
+    "simulatedinstrument": "simulatedInstrumentTime",
+    "t/o": "arrivalIcao",
+    "timein": "onBlockTime",
+    "timeoff": "departureTime",
+    "timeon": "arrivalTime",
+    "timeout": "offBlockTime",
+    "to": "arrivalIcao",
+    "total time": "totalTime",
+    "totaltime": "totalTime"
+   },
+   "ownSuggest": [
+    [
+     "actualinstrument",
+     "actualInstrumentTime"
+    ],
+    [
+     "aircraftid",
+     "aircraftReg"
+    ],
+    [
+     "aircrafttype",
+     "aircraftType"
+    ],
+    [
+     "alllandings",
+     "landingsTotal"
+    ],
+    [
+     "approachescount",
+     "approachesCount"
+    ],
+    [
+     "comment",
+     "remarks"
+    ],
+    [
+     "crosscountry",
+     "crossCountryTime"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "daylandingsfullstop",
+     "landingsDay"
+    ],
+    [
+     "dualgiven",
+     "dualGivenTime"
+    ],
+    [
+     "dualreceived",
+     "isDual"
+    ],
+    [
+     "flightreview",
+     "isFlightReview"
+    ],
+    [
+     "from",
+     "departureIcao"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "ifrtime",
+     "ifrTime"
+    ],
+    [
+     "instructorcomments",
+     "instructorComments"
+    ],
+    [
+     "instructorname",
+     "instructorName"
+    ],
+    [
+     "ipc",
+     "isIpc"
+    ],
+    [
+     "night",
+     "nightTime"
+    ],
+    [
+     "nightlandingsfullstop",
+     "landingsNight"
+    ],
+    [
+     "person1",
+     "person1"
+    ],
+    [
+     "person2",
+     "person2"
+    ],
+    [
+     "person3",
+     "person3"
+    ],
+    [
+     "person4",
+     "person4"
+    ],
+    [
+     "person5",
+     "person5"
+    ],
+    [
+     "person6",
+     "person6"
+    ],
+    [
+     "pic",
+     "isPic"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "simulatedinstrument",
+     "simulatedInstrumentTime"
+    ],
+    [
+     "timein",
+     "onBlockTime"
+    ],
+    [
+     "timeoff",
+     "departureTime"
+    ],
+    [
+     "timeon",
+     "arrivalTime"
+    ],
+    [
+     "timeout",
+     "offBlockTime"
+    ],
+    [
+     "to",
+     "arrivalIcao"
+    ],
+    [
+     "totaltime",
+     "totalTime"
+    ]
+   ],
+   "allSuggest": [
+    [
+     "actual instrument",
+     "actualInstrumentTime"
+    ],
+    [
+     "aircraft id",
+     "aircraftReg"
+    ],
+    [
+     "aircraft type",
+     "aircraftType"
+    ],
+    [
+     "alllandings",
+     "landingsTotal"
+    ],
+    [
+     "approachescount",
+     "approachesCount"
+    ],
+    [
+     "comment",
+     "remarks"
+    ],
+    [
+     "cross country",
+     "crossCountryTime"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "daylandingsfullstop",
+     "landingsDay"
+    ],
+    [
+     "dual given",
+     "dualGivenTime"
+    ],
+    [
+     "dual received",
+     "isDual"
+    ],
+    [
+     "flight review",
+     "isFlightReview"
+    ],
+    [
+     "from",
+     "departureIcao"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "ifr time",
+     "ifrTime"
+    ],
+    [
+     "instructor comments",
+     "instructorComments"
+    ],
+    [
+     "instructor name",
+     "instructorName"
+    ],
+    [
+     "ipc",
+     "isIpc"
+    ],
+    [
+     "night",
+     "nightTime"
+    ],
+    [
+     "nightlandingsfullstop",
+     "landingsNight"
+    ],
+    [
+     "person1",
+     "person1"
+    ],
+    [
+     "person2",
+     "person2"
+    ],
+    [
+     "person3",
+     "person3"
+    ],
+    [
+     "person4",
+     "person4"
+    ],
+    [
+     "person5",
+     "person5"
+    ],
+    [
+     "person6",
+     "person6"
+    ],
+    [
+     "pic",
+     "isPic"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "simulated instrument",
+     "simulatedInstrumentTime"
+    ],
+    [
+     "t/o",
+     "arrivalIcao"
+    ],
+    [
+     "timein",
+     "onBlockTime"
+    ],
+    [
+     "timeoff",
+     "departureTime"
+    ],
+    [
+     "timeon",
+     "arrivalTime"
+    ],
+    [
+     "timeout",
+     "offBlockTime"
+    ],
+    [
+     "total time",
+     "totalTime"
+    ]
+   ]
+  },
+  "SKYDEMON_CSV": {
+   "own": [
+    "aircraft reg",
+    "aircraft type",
+    "arrival place",
+    "arrival time",
+    "comments",
+    "day landings",
+    "departure place",
+    "departure time",
+    "dual time",
+    "ifr time",
+    "instructor time",
+    "night landings",
+    "night time",
+    "pic name",
+    "pic time"
+   ],
+   "single": {
+    "Dual Time": "isDual",
+    "DualTime": "isDual",
+    "Dual_Time": "isDual",
+    "PIC Time": "isPic",
+    "PICTime": "isPic",
+    "PIC_Time": "isPic",
+    "aircraft reg": "aircraftReg",
+    "aircraft type": "aircraftType",
+    "aircraft_type": "aircraftType",
+    "aircraftreg": "aircraftReg",
+    "aircrafttype": "aircraftType",
+    "arrival place": "arrivalIcao",
+    "arrival time": "onBlockTime",
+    "comments": "remarks",
+    "day landings": "landingsDay",
+    "daylandings": "landingsDay",
+    "departure place": "departureIcao",
+    "departure time": "offBlockTime",
+    "dual time": "isDual",
+    "dualtime": "isDual",
+    "ifr time": "ifrTime",
+    "ifrtime": "ifrTime",
+    "instructor time": "dualGivenTime",
+    "instructortime": "dualGivenTime",
+    "night landings": "landingsNight",
+    "night time": "nightTime",
+    "nightlandings": "landingsNight",
+    "nighttime": "nightTime",
+    "pic name": "person1",
+    "pic time": "isPic",
+    "picname": "person1",
+    "pictime": "isPic"
+   },
+   "ownSuggest": [
+    [
+     "aircraft reg",
+     "aircraftReg"
+    ],
+    [
+     "aircraft type",
+     "aircraftType"
+    ],
+    [
+     "arrival place",
+     "arrivalIcao"
+    ],
+    [
+     "arrival time",
+     "onBlockTime"
+    ],
+    [
+     "comments",
+     "remarks"
+    ],
+    [
+     "day landings",
+     "landingsDay"
+    ],
+    [
+     "departure place",
+     "departureIcao"
+    ],
+    [
+     "departure time",
+     "offBlockTime"
+    ],
+    [
+     "dual time",
+     "isDual"
+    ],
+    [
+     "ifr time",
+     "ifrTime"
+    ],
+    [
+     "instructor time",
+     "dualGivenTime"
+    ],
+    [
+     "night landings",
+     "landingsNight"
+    ],
+    [
+     "night time",
+     "nightTime"
+    ],
+    [
+     "pic name",
+     "person1"
+    ],
+    [
+     "pic time",
+     "isPic"
+    ]
+   ],
+   "allSuggest": [
+    [
+     "aircraft reg",
+     "aircraftReg"
+    ],
+    [
+     "aircraft type",
+     "aircraftType"
+    ],
+    [
+     "arrival place",
+     "arrivalIcao"
+    ],
+    [
+     "arrival time",
+     "onBlockTime"
+    ],
+    [
+     "comments",
+     "remarks"
+    ],
+    [
+     "day landings",
+     "landingsDay"
+    ],
+    [
+     "departure place",
+     "departureIcao"
+    ],
+    [
+     "departure time",
+     "offBlockTime"
+    ],
+    [
+     "dual time",
+     "isDual"
+    ],
+    [
+     "ifr time",
+     "ifrTime"
+    ],
+    [
+     "instructor time",
+     "dualGivenTime"
+    ],
+    [
+     "night landings",
+     "landingsNight"
+    ],
+    [
+     "night time",
+     "nightTime"
+    ],
+    [
+     "pic name",
+     "person1"
+    ],
+    [
+     "pic time",
+     "isPic"
+    ]
+   ]
+  },
+  "VEREINSFLIEGER_CSV": {
+   "own": [
+    "abflugort",
+    "abflugzeit",
+    "abr.",
+    "ankunftsort",
+    "ankunftszeit",
+    "begleiter",
+    "begleiter/fi",
+    "bemerkung",
+    "bemerkungen",
+    "blockzeit",
+    "comment",
+    "copilot",
+    "date",
+    "date of flight",
+    "datum",
+    "flight date",
+    "flugart",
+    "flugdatum",
+    "flugdauer",
+    "fluglehrer",
+    "flugzeit",
+    "flugzeug",
+    "flugzeugführer",
+    "flugzeugtyp",
+    "gastflug",
+    "gesamtzeit",
+    "hold",
+    "holds",
+    "kennzeichen",
+    "landeort",
+    "landeplatz",
+    "landezeit",
+    "landung",
+    "landungen",
+    "lehrer",
+    "lfz.",
+    "luftfahrzeug",
+    "motorlaufzeit",
+    "motorzeit",
+    "muster",
+    "nach",
+    "nachtflug",
+    "nachtzeit",
+    "notes",
+    "notizen",
+    "pilot",
+    "pilot 1",
+    "pilot 2",
+    "pilot1",
+    "pilot2",
+    "remarks",
+    "route",
+    "s.-art",
+    "start",
+    "startart",
+    "startort",
+    "startplatz",
+    "startzeit",
+    "typ",
+    "verein",
+    "von",
+    "zielort"
+   ],
+   "single": {
+    "abflugort": "departureIcao",
+    "abflugzeit": "offBlockTime",
+    "ankunftsort": "arrivalIcao",
+    "ankunftszeit": "onBlockTime",
+    "begleiter": "person2",
+    "begleiter/fi": "person2",
+    "bemerkung": "remarks",
+    "bemerkungen": "remarks",
+    "blockzeit": "totalTime",
+    "co pilot": "person2",
+    "co-pilot": "person2",
+    "comment": "remarks",
+    "copilot": "person2",
+    "date": "date",
+    "date of flight": "date",
+    "datum": "date",
+    "flight date": "date",
+    "flightdate": "date",
+    "flugdatum": "date",
+    "flugdauer": "totalTime",
+    "fluglehrer": "instructorName",
+    "flugzeit": "totalTime",
+    "flugzeug": "aircraftType",
+    "flugzeugführer": "person1",
+    "flugzeugtyp": "aircraftType",
+    "gesamtzeit": "totalTime",
+    "hold": "holds",
+    "holds": "holds",
+    "kennzeichen": "aircraftReg",
+    "landeort": "arrivalIcao",
+    "landeplatz": "arrivalIcao",
+    "landezeit": "onBlockTime",
+    "landung": "arrivalTime",
+    "landungen": "landingsTotal",
+    "lehrer": "instructorName",
+    "lfz.": "aircraftReg",
+    "luftfahrzeug": "aircraftReg",
+    "muster": "aircraftType",
+    "nach": "arrivalIcao",
+    "nachtflug": "nightTime",
+    "nachtzeit": "nightTime",
+    "notes": "remarks",
+    "notizen": "remarks",
+    "pilot": "person1",
+    "pilot 1": "person1",
+    "pilot 2": "person2",
+    "pilot1": "person1",
+    "pilot2": "person2",
+    "remarks": "remarks",
+    "route": "route",
+    "start": "departureTime",
+    "startort": "departureIcao",
+    "startplatz": "departureIcao",
+    "startzeit": "offBlockTime",
+    "typ": "aircraftType",
+    "von": "departureIcao",
+    "zielort": "arrivalIcao"
+   },
+   "ownSuggest": [
+    [
+     "abflugort",
+     "departureIcao"
+    ],
+    [
+     "abflugzeit",
+     "offBlockTime"
+    ],
+    [
+     "ankunftsort",
+     "arrivalIcao"
+    ],
+    [
+     "ankunftszeit",
+     "onBlockTime"
+    ],
+    [
+     "begleiter",
+     "person2"
+    ],
+    [
+     "bemerkung",
+     "remarks"
+    ],
+    [
+     "blockzeit",
+     "totalTime"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "fluglehrer",
+     "instructorName"
+    ],
+    [
+     "flugzeug",
+     "aircraftType"
+    ],
+    [
+     "flugzeugführer",
+     "person1"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "kennzeichen",
+     "aircraftReg"
+    ],
+    [
+     "landung",
+     "arrivalTime"
+    ],
+    [
+     "landungen",
+     "landingsTotal"
+    ],
+    [
+     "nachtflug",
+     "nightTime"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "start",
+     "departureTime"
+    ]
+   ],
+   "allSuggest": [
+    [
+     "abflugort",
+     "departureIcao"
+    ],
+    [
+     "abflugzeit",
+     "offBlockTime"
+    ],
+    [
+     "ankunftsort",
+     "arrivalIcao"
+    ],
+    [
+     "ankunftszeit",
+     "onBlockTime"
+    ],
+    [
+     "begleiter",
+     "person2"
+    ],
+    [
+     "bemerkung",
+     "remarks"
+    ],
+    [
+     "blockzeit",
+     "totalTime"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "fluglehrer",
+     "instructorName"
+    ],
+    [
+     "flugzeug",
+     "aircraftType"
+    ],
+    [
+     "flugzeugführer",
+     "person1"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "kennzeichen",
+     "aircraftReg"
+    ],
+    [
+     "landung",
+     "arrivalTime"
+    ],
+    [
+     "landungen",
+     "landingsTotal"
+    ],
+    [
+     "nachtflug",
+     "nightTime"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "start",
+     "departureTime"
+    ]
+   ]
+  },
+  "VEREINSFLIEGER_EXTENDED_CSV": {
+   "own": [
+    "abflugort",
+    "abflugzeit",
+    "abr.",
+    "ankunftsort",
+    "ankunftszeit",
+    "begleiter",
+    "begleiter/fi",
+    "bemerkung",
+    "bemerkungen",
+    "blockzeit",
+    "blockzeit in minuten",
+    "comment",
+    "copilot",
+    "date",
+    "date of flight",
+    "datum",
+    "flight date",
+    "flugart",
+    "flugdatum",
+    "flugdauer",
+    "fluglehrer",
+    "flugzeit",
+    "flugzeug",
+    "flugzeugführer",
+    "flugzeugtyp",
+    "gastflug",
+    "gesamtzeit",
+    "hold",
+    "holds",
+    "kennzeichen",
+    "landeort",
+    "landeplatz",
+    "landezeit",
+    "landung",
+    "landungen",
+    "lehrer",
+    "lfz.",
+    "luftfahrzeug",
+    "motorlaufzeit",
+    "motorzeit",
+    "muster",
+    "nach",
+    "nachtflug",
+    "nachtzeit",
+    "notes",
+    "notizen",
+    "off-block",
+    "on-block",
+    "pilot",
+    "pilot 1",
+    "pilot 2",
+    "pilot1",
+    "pilot2",
+    "remarks",
+    "route",
+    "s.-art",
+    "start",
+    "startart",
+    "startort",
+    "startplatz",
+    "startzeit",
+    "typ",
+    "verein",
+    "von",
+    "zielort"
+   ],
+   "single": {
+    "abflugort": "departureIcao",
+    "abflugzeit": "offBlockTime",
+    "ankunftsort": "arrivalIcao",
+    "ankunftszeit": "onBlockTime",
+    "begleiter": "person2",
+    "begleiter/fi": "person2",
+    "bemerkung": "remarks",
+    "bemerkungen": "remarks",
+    "blockzeit": "totalTime",
+    "blockzeit in minuten": "totalTime",
+    "co pilot": "person2",
+    "co-pilot": "person2",
+    "comment": "remarks",
+    "copilot": "person2",
+    "date": "date",
+    "date of flight": "date",
+    "datum": "date",
+    "flight date": "date",
+    "flightdate": "date",
+    "flugdatum": "date",
+    "flugdauer": "totalTime",
+    "fluglehrer": "instructorName",
+    "flugzeug": "aircraftType",
+    "flugzeugführer": "person1",
+    "flugzeugtyp": "aircraftType",
+    "gesamtzeit": "totalTime",
+    "hold": "holds",
+    "holds": "holds",
+    "kennzeichen": "aircraftReg",
+    "landeort": "arrivalIcao",
+    "landeplatz": "arrivalIcao",
+    "landezeit": "onBlockTime",
+    "landung": "arrivalTime",
+    "landungen": "landingsTotal",
+    "lehrer": "instructorName",
+    "lfz.": "aircraftReg",
+    "luftfahrzeug": "aircraftReg",
+    "muster": "aircraftType",
+    "nach": "arrivalIcao",
+    "nachtflug": "nightTime",
+    "nachtzeit": "nightTime",
+    "notes": "remarks",
+    "notizen": "remarks",
+    "off block": "offBlockTime",
+    "off-block": "offBlockTime",
+    "offblock": "offBlockTime",
+    "on block": "onBlockTime",
+    "on-block": "onBlockTime",
+    "onblock": "onBlockTime",
+    "pilot": "person1",
+    "pilot 1": "person1",
+    "pilot 2": "person2",
+    "pilot1": "person1",
+    "pilot2": "person2",
+    "remarks": "remarks",
+    "route": "route",
+    "start": "departureTime",
+    "startort": "departureIcao",
+    "startplatz": "departureIcao",
+    "startzeit": "offBlockTime",
+    "typ": "aircraftType",
+    "von": "departureIcao",
+    "zielort": "arrivalIcao"
+   },
+   "ownSuggest": [
+    [
+     "abflugort",
+     "departureIcao"
+    ],
+    [
+     "abflugzeit",
+     "offBlockTime"
+    ],
+    [
+     "ankunftsort",
+     "arrivalIcao"
+    ],
+    [
+     "ankunftszeit",
+     "onBlockTime"
+    ],
+    [
+     "begleiter",
+     "person2"
+    ],
+    [
+     "bemerkung",
+     "remarks"
+    ],
+    [
+     "blockzeit",
+     "totalTime"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "fluglehrer",
+     "instructorName"
+    ],
+    [
+     "flugzeug",
+     "aircraftType"
+    ],
+    [
+     "flugzeugführer",
+     "person1"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "kennzeichen",
+     "aircraftReg"
+    ],
+    [
+     "landung",
+     "arrivalTime"
+    ],
+    [
+     "landungen",
+     "landingsTotal"
+    ],
+    [
+     "nachtflug",
+     "nightTime"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "start",
+     "departureTime"
+    ]
+   ],
+   "allSuggest": [
+    [
+     "abflugort",
+     "departureIcao"
+    ],
+    [
+     "abflugzeit",
+     "offBlockTime"
+    ],
+    [
+     "ankunftsort",
+     "arrivalIcao"
+    ],
+    [
+     "ankunftszeit",
+     "onBlockTime"
+    ],
+    [
+     "begleiter",
+     "person2"
+    ],
+    [
+     "bemerkung",
+     "remarks"
+    ],
+    [
+     "blockzeit",
+     "totalTime"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "fluglehrer",
+     "instructorName"
+    ],
+    [
+     "flugzeug",
+     "aircraftType"
+    ],
+    [
+     "flugzeugführer",
+     "person1"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "kennzeichen",
+     "aircraftReg"
+    ],
+    [
+     "landung",
+     "arrivalTime"
+    ],
+    [
+     "landungen",
+     "landingsTotal"
+    ],
+    [
+     "nachtflug",
+     "nightTime"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "start",
+     "departureTime"
+    ]
+   ]
+  },
+  "WADER_CSV": {
+   "own": [
+    "actualinstrumenttime",
+    "aircrafttailnumber",
+    "aircrafttype",
+    "approachtype",
+    "arrairport",
+    "arrnotes",
+    "arrprocedure",
+    "arrrunway",
+    "arrthreats",
+    "arrtransition",
+    "crosscountrytime",
+    "daylandings",
+    "daytakeoffs",
+    "depairport",
+    "depnotes",
+    "depprocedure",
+    "deprunway",
+    "depthreats",
+    "deptransition",
+    "dualtime",
+    "examinertime",
+    "flightdate",
+    "flightnumber",
+    "function",
+    "ifrtime",
+    "instructortime",
+    "ispreviousexperience",
+    "issimulator",
+    "landingtime",
+    "multiengine",
+    "multipilot",
+    "nightlandings",
+    "nighttakeoffs",
+    "nighttime",
+    "parkingtime",
+    "pictime",
+    "picustime",
+    "pilotname1",
+    "pilotname2",
+    "pilotname3",
+    "pilotname4",
+    "relieftime",
+    "remarks",
+    "sictime",
+    "simtraineetime",
+    "simtrainertime",
+    "simtype",
+    "simulatedinstrumenttime",
+    "solotime",
+    "spictime",
+    "starttime",
+    "takeofftime",
+    "totaltime"
+   ],
+   "single": {
+    "Dual Time": "isDual",
+    "DualTime": "isDual",
+    "Dual_Time": "isDual",
+    "PIC Time": "isPic",
+    "PICTime": "isPic",
+    "PIC_Time": "isPic",
+    "Total Time": "totalTime",
+    "actual instrument time": "actualInstrumentTime",
+    "actualinstrumenttime": "actualInstrumentTime",
+    "aircraft type": "aircraftType",
+    "aircraft_type": "aircraftType",
+    "aircrafttailnumber": "aircraftReg",
+    "aircrafttype": "aircraftType",
+    "arrairport": "arrivalIcao",
+    "crosscountrytime": "crossCountryTime",
+    "day landings": "landingsDay",
+    "daylandings": "landingsDay",
+    "depairport": "departureIcao",
+    "dual time": "isDual",
+    "dualtime": "isDual",
+    "flight date": "date",
+    "flightdate": "date",
+    "ifr time": "ifrTime",
+    "ifrtime": "ifrTime",
+    "instructor time": "dualGivenTime",
+    "instructortime": "dualGivenTime",
+    "landing time": "arrivalTime",
+    "landingtime": "arrivalTime",
+    "night landings": "landingsNight",
+    "night time": "nightTime",
+    "nightlandings": "landingsNight",
+    "nighttime": "nightTime",
+    "parkingtime": "onBlockTime",
+    "pic time": "isPic",
+    "pictime": "isPic",
+    "pilotname1": "person1",
+    "pilotname2": "person2",
+    "pilotname3": "person3",
+    "pilotname4": "person4",
+    "remarks": "remarks",
+    "simulated instrument time": "simulatedInstrumentTime",
+    "simulatedinstrumenttime": "simulatedInstrumentTime",
+    "starttime": "offBlockTime",
+    "takeoff time": "departureTime",
+    "takeofftime": "departureTime",
+    "total time": "totalTime",
+    "totaltime": "totalTime"
+   },
+   "ownSuggest": [
+    [
+     "actualinstrumenttime",
+     "actualInstrumentTime"
+    ],
+    [
+     "aircrafttailnumber",
+     "aircraftReg"
+    ],
+    [
+     "aircrafttype",
+     "aircraftType"
+    ],
+    [
+     "arrairport",
+     "arrivalIcao"
+    ],
+    [
+     "crosscountrytime",
+     "crossCountryTime"
+    ],
+    [
+     "daylandings",
+     "landingsDay"
+    ],
+    [
+     "depairport",
+     "departureIcao"
+    ],
+    [
+     "dualtime",
+     "isDual"
+    ],
+    [
+     "flightdate",
+     "date"
+    ],
+    [
+     "ifrtime",
+     "ifrTime"
+    ],
+    [
+     "instructortime",
+     "dualGivenTime"
+    ],
+    [
+     "landingtime",
+     "arrivalTime"
+    ],
+    [
+     "nightlandings",
+     "landingsNight"
+    ],
+    [
+     "nighttime",
+     "nightTime"
+    ],
+    [
+     "parkingtime",
+     "onBlockTime"
+    ],
+    [
+     "pictime",
+     "isPic"
+    ],
+    [
+     "pilotname1",
+     "person1"
+    ],
+    [
+     "pilotname2",
+     "person2"
+    ],
+    [
+     "pilotname3",
+     "person3"
+    ],
+    [
+     "pilotname4",
+     "person4"
+    ],
+    [
+     "remarks",
+     "remarks"
+    ],
+    [
+     "simulatedinstrumenttime",
+     "simulatedInstrumentTime"
+    ],
+    [
+     "starttime",
+     "offBlockTime"
+    ],
+    [
+     "takeofftime",
+     "departureTime"
+    ],
+    [
+     "totaltime",
+     "totalTime"
+    ]
+   ],
+   "allSuggest": [
+    [
+     "actual instrument time",
+     "actualInstrumentTime"
+    ],
+    [
+     "aircraft type",
+     "aircraftType"
+    ],
+    [
+     "aircrafttailnumber",
+     "aircraftReg"
+    ],
+    [
+     "arrairport",
+     "arrivalIcao"
+    ],
+    [
+     "crosscountrytime",
+     "crossCountryTime"
+    ],
+    [
+     "day landings",
+     "landingsDay"
+    ],
+    [
+     "depairport",
+     "departureIcao"
+    ],
+    [
+     "dual time",
+     "isDual"
+    ],
+    [
+     "flight date",
+     "date"
+    ],
+    [
+     "ifr time",
+     "ifrTime"
+    ],
+    [
+     "instructor time",
+     "dualGivenTime"
+    ],
+    [
+     "landing time",
+     "arrivalTime"
+    ],
+    [
+     "night landings",
+     "landingsNight"
+    ],
+    [
+     "night time",
+     "nightTime"
+    ],
+    [
+     "parkingtime",
+     "onBlockTime"
+    ],
+    [
+     "pic time",
+     "isPic"
+    ],
+    [
+     "pilotname1",
+     "person1"
+    ],
+    [
+     "pilotname2",
+     "person2"
+    ],
+    [
+     "pilotname3",
+     "person3"
+    ],
+    [
+     "pilotname4",
+     "person4"
+    ],
+    [
+     "remarks",
+     "remarks"
+    ],
+    [
+     "simulated instrument time",
+     "simulatedInstrumentTime"
+    ],
+    [
+     "starttime",
+     "offBlockTime"
+    ],
+    [
+     "takeoff time",
+     "departureTime"
+    ],
+    [
+     "total time",
+     "totalTime"
+    ]
+   ]
+  },
+  "WEB_LOGBOOK_CSV": {
+   "own": [
+    "aircraft model",
+    "aircraft reg",
+    "arrival place",
+    "arrival time",
+    "comment",
+    "date",
+    "date of flight",
+    "departure place",
+    "departure time",
+    "flight date",
+    "hold",
+    "holds",
+    "landings day",
+    "landings night",
+    "notes",
+    "pic name",
+    "remarks",
+    "route",
+    "sim time",
+    "sim type",
+    "tags",
+    "time copilot",
+    "time dual",
+    "time ifr",
+    "time instructor",
+    "time mcc",
+    "time me",
+    "time night",
+    "time pic",
+    "time se",
+    "time total"
+   ],
+   "single": {
+    "aircraft model": "aircraftType",
+    "aircraft reg": "aircraftReg",
+    "aircraftreg": "aircraftReg",
+    "arrival place": "arrivalIcao",
+    "arrival time": "onBlockTime",
+    "comment": "remarks",
+    "date": "date",
+    "date of flight": "date",
+    "departure place": "departureIcao",
+    "departure time": "offBlockTime",
+    "flight date": "date",
+    "flightdate": "date",
+    "hold": "holds",
+    "holds": "holds",
+    "landings day": "landingsDay",
+    "landings night": "landingsNight",
+    "landingsday": "landingsDay",
+    "landingsnight": "landingsNight",
+    "notes": "remarks",
+    "pic name": "person1",
+    "picname": "person1",
+    "remarks": "remarks",
+    "route": "route",
+    "time dual": "isDual",
+    "time ifr": "ifrTime",
+    "time instructor": "dualGivenTime",
+    "time night": "nightTime",
+    "time pic": "isPic",
+    "time total": "totalTime"
+   },
+   "ownSuggest": [
+    [
+     "aircraft model",
+     "aircraftType"
+    ],
+    [
+     "aircraft reg",
+     "aircraftReg"
+    ],
+    [
+     "arrival place",
+     "arrivalIcao"
+    ],
+    [
+     "arrival time",
+     "onBlockTime"
+    ],
+    [
+     "comment",
+     "remarks"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "departure place",
+     "departureIcao"
+    ],
+    [
+     "departure time",
+     "offBlockTime"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "landings day",
+     "landingsDay"
+    ],
+    [
+     "landings night",
+     "landingsNight"
+    ],
+    [
+     "pic name",
+     "person1"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "time dual",
+     "isDual"
+    ],
+    [
+     "time ifr",
+     "ifrTime"
+    ],
+    [
+     "time instructor",
+     "dualGivenTime"
+    ],
+    [
+     "time night",
+     "nightTime"
+    ],
+    [
+     "time pic",
+     "isPic"
+    ],
+    [
+     "time total",
+     "totalTime"
+    ]
+   ],
+   "allSuggest": [
+    [
+     "aircraft model",
+     "aircraftType"
+    ],
+    [
+     "aircraft reg",
+     "aircraftReg"
+    ],
+    [
+     "arrival place",
+     "arrivalIcao"
+    ],
+    [
+     "arrival time",
+     "onBlockTime"
+    ],
+    [
+     "comment",
+     "remarks"
+    ],
+    [
+     "date",
+     "date"
+    ],
+    [
+     "departure place",
+     "departureIcao"
+    ],
+    [
+     "departure time",
+     "offBlockTime"
+    ],
+    [
+     "hold",
+     "holds"
+    ],
+    [
+     "landings day",
+     "landingsDay"
+    ],
+    [
+     "landings night",
+     "landingsNight"
+    ],
+    [
+     "pic name",
+     "person1"
+    ],
+    [
+     "route",
+     "route"
+    ],
+    [
+     "time dual",
+     "isDual"
+    ],
+    [
+     "time ifr",
+     "ifrTime"
+    ],
+    [
+     "time instructor",
+     "dualGivenTime"
+    ],
+    [
+     "time night",
+     "nightTime"
+    ],
+    [
+     "time pic",
+     "isPic"
+    ],
+    [
+     "time total",
+     "totalTime"
+    ]
+   ]
+  }
+ }
+}
