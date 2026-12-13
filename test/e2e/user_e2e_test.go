@@ -146,6 +146,45 @@ func TestUserProfile(t *testing.T) {
 		}
 	})
 
+	t.Run("homeAirport is unset by default, normalizes, rejects unknown codes and clears", func(t *testing.T) {
+		c2 := NewE2EClient(t)
+		registerAndLogin(t, c2, uniqueEmail("home-airport"), "SecurePass123!", "Home Airport")
+		resp := c2.GET("/users/me")
+		requireStatus(t, resp, http.StatusOK)
+		var u map[string]interface{}
+		resp.MustJSON(t, &u)
+		if v, ok := u["homeAirport"]; ok && v != nil {
+			t.Errorf("Expected no default homeAirport, got %v", v)
+		}
+
+		resp = c2.PATCH("/users/me", map[string]string{"homeAirport": " kpao "})
+		requireStatus(t, resp, http.StatusOK)
+		u = map[string]interface{}{}
+		resp.MustJSON(t, &u)
+		if u["homeAirport"] != "KPAO" {
+			t.Errorf("Expected homeAirport 'KPAO', got %v", u["homeAirport"])
+		}
+
+		resp = c2.PATCH("/users/me", map[string]string{"homeAirport": "XQ9Z"})
+		requireStatus(t, resp, http.StatusBadRequest)
+
+		resp = c2.GET("/users/me")
+		requireStatus(t, resp, http.StatusOK)
+		u = map[string]interface{}{}
+		resp.MustJSON(t, &u)
+		if u["homeAirport"] != "KPAO" {
+			t.Errorf("Expected persisted homeAirport 'KPAO' after a rejected update, got %v", u["homeAirport"])
+		}
+
+		resp = c2.PATCH("/users/me", map[string]string{"homeAirport": ""})
+		requireStatus(t, resp, http.StatusOK)
+		u = map[string]interface{}{}
+		resp.MustJSON(t, &u)
+		if v, ok := u["homeAirport"]; ok && v != nil {
+			t.Errorf("Expected homeAirport cleared, got %v", v)
+		}
+	})
+
 	t.Run("recency preferences default and update", func(t *testing.T) {
 		c2 := NewE2EClient(t)
 		registerAndLogin(t, c2, uniqueEmail("recency-pref"), "SecurePass123!", "Recency Pref")

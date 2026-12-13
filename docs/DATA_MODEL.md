@@ -73,6 +73,9 @@ The account holder. Notable fields:
   `LogbookTerms` (`localized` | `english`; default `localized` — `english` keeps flight-time
   column headings, pilot functions and crew roles in English under a non-English
   `PreferredLocale`; display only).
+- Home airport: `HomeAirport` (`users.home_airport`, nullable, migration 84) — an airport
+  database identifier the user picked. When set it is the Reports home base; `NULL` falls
+  back to the most-visited airport.
 - Recency indicators: `RecencyPerModel`, `RecencyPerRegistration` — which informational
   90-day landing recency views the client shows.
 - Flights-list columns: `FlightListColumnMode` (`auto` | `custom`) and

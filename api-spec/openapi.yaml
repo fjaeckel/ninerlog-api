@@ -1213,6 +1213,16 @@ paths:
                   type: string
                   enum: [localized, english]
                   description: Language of logbook terms (flight-time columns, pilot functions, crew roles)
+                homeAirport:
+                  type: string
+                  maxLength: 16
+                  example: KPAO
+                  description: >-
+                    Home airport, as an airport code (ICAO, or a national code
+                    such as FAA "5M6"). Stored as the airport database's
+                    identifier. An empty string clears it, so the most-visited
+                    airport is used again. Returns 400 when the code is not
+                    in the airport database.
                 decimalSeparator:
                   type: string
                   enum: [comma, dot]
@@ -6708,6 +6718,12 @@ components:
             follows preferredLocale; "english" keeps these terms in English
             while the rest of the interface stays in preferredLocale. Display
             only: exports, imports and stored values are unaffected.
+        homeAirport:
+          type: [string, 'null']
+          example: KPAO
+          description: >-
+            Home airport the user set. Null when unset, in which case the
+            most-visited airport in the logbook stands in for it.
         decimalSeparator:
           type: string
           enum: [comma, dot]
@@ -14184,11 +14200,24 @@ components:
         farthestAirportNm:
           type: number
           format: double
-          description: Great-circle distance from the home base to the farthest visited airport.
+          description: Great-circle distance from homeBase to the farthest visited airport.
         homeBase:
           type: [string, 'null']
           example: EDNY
-          description: Most-visited airport, used as the reference point for farthestAirport.
+          description: >-
+            The user's homeAirport when set, otherwise the most-visited airport
+            in the timeframe. Reference point for farthestAirport.
+        homeBaseName:
+          type: [string, 'null']
+          example: Friedrichshafen Airport
+          description: Name of homeBase. Null when the code does not resolve against the airport database.
+        homeBaseSource:
+          type: [string, 'null']
+          enum: [setting, mostVisited, 'null']
+          example: mostVisited
+          description: >-
+            Where homeBase comes from — "setting" for the user's homeAirport,
+            "mostVisited" for the most-visited airport. Null when homeBase is null.
 
     AnalyticsFlightRef:
       type: object
