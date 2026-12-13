@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/fjaeckel/ninerlog-api/internal/api/generated"
@@ -700,7 +701,8 @@ func (h *APIHandler) ExportFlightsPDF(c *gin.Context, params generated.ExportFli
 	flights = dropEmptyRows(flights)
 	h.attachCrewMembers(c.Request.Context(), flights)
 
-	flights, classFiltered := h.filterToLicenceClasses(c.Request.Context(), userID, params.LogbookLicenseId, flights)
+	fleet := sync.OnceValue(func() fleetClasses { return h.fleetClassLookup(c.Request.Context(), userID) })
+	flights, classFiltered := h.filterToLicenceClasses(c.Request.Context(), userID, params.LogbookLicenseId, flights, fleet)
 	sortFlightsChronological(flights)
 
 	// Prior experience opens the balance on every sheet; omitted for a
@@ -759,8 +761,7 @@ func (h *APIHandler) ExportFlightsPDF(c *gin.Context, params generated.ExportFli
 	case "summary":
 		pdf = generateSummaryPDF(flights, geom, userName, baseline)
 	default:
-		classes := h.fleetClassLookup(c.Request.Context(), userID)
-		pdf = renderEASAWith(flights, geom, classes, userName, layout, baseline, sigs, strict)
+		pdf = renderEASAWith(flights, geom, fleet(), userName, layout, baseline, sigs, strict)
 	}
 	name := fmt.Sprintf("ninerlog_%s_%s_%s_%s.pdf",
 		format, layout, strings.ToLower(geom.sizeName), time.Now().Format("2006-01-02"))
@@ -783,8 +784,8 @@ func (h *APIHandler) fleetClassLookup(ctx context.Context, userID uuid.UUID) fle
 
 // filterToLicenceClasses keeps the flights flown in a class rated on the
 // licence, reporting whether a filter applied. A nil licence, or one without
-// class ratings, keeps every flight.
-func (h *APIHandler) filterToLicenceClasses(ctx context.Context, userID uuid.UUID, licenseID *openapi_types.UUID, flights []*models.Flight) ([]*models.Flight, bool) {
+// class ratings, keeps every flight. fleet supplies the class lookup.
+func (h *APIHandler) filterToLicenceClasses(ctx context.Context, userID uuid.UUID, licenseID *openapi_types.UUID, flights []*models.Flight, fleet func() fleetClasses) ([]*models.Flight, bool) {
 	if licenseID == nil {
 		return flights, false
 	}
@@ -796,7 +797,7 @@ func (h *APIHandler) filterToLicenceClasses(ctx context.Context, userID uuid.UUI
 	for _, cr := range classRatings {
 		allowed[string(cr.ClassType)] = true
 	}
-	classes := h.fleetClassLookup(ctx, userID)
+	classes := fleet()
 	var filtered []*models.Flight
 	for _, f := range flights {
 		if acClass := classOf(classes, f); acClass != "" && allowed[acClass] {
