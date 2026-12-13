@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -596,6 +597,7 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 		if h.sendOverrideError(c, err) {
 			return
 		}
+		slog.Warn("flight update rejected", "flightId", flightId, "error", err)
 		h.sendError(c, http.StatusBadRequest, "Failed to update flight")
 		return
 	}
