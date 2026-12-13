@@ -20,12 +20,12 @@ const HeaderCrewEntriesRenamed = "X-Crew-Entries-Renamed"
 
 // ListContacts handles GET /contacts
 func (h *APIHandler) ListContacts(c *gin.Context, params generated.ListContactsParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	var contacts []*models.Contact
+	var err error
 	if since := deltaWatermark(params.UpdatedSince); since != nil {
 		contacts, err = h.contactService.ListContactsUpdatedSince(c.Request.Context(), userID, *since)
 	} else {

@@ -15,13 +15,13 @@ import (
 
 // ListCredentials implements GET /credentials
 func (h *APIHandler) ListCredentials(c *gin.Context, params generated.ListCredentialsParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
 	var credentials []*models.Credential
+	var err error
 	if since := deltaWatermark(params.UpdatedSince); since != nil {
 		credentials, err = h.credentialService.ListCredentialsUpdatedSince(c.Request.Context(), userID, *since)
 	} else {

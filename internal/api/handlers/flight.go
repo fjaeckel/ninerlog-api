@@ -76,9 +76,8 @@ func (h *APIHandler) applyFlightFilters(ctx context.Context, userID uuid.UUID, p
 // ListFlights implements GET /flights
 // (GET /flights)
 func (h *APIHandler) ListFlights(c *gin.Context, params generated.ListFlightsParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 

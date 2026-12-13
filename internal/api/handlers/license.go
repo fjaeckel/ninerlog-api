@@ -17,13 +17,13 @@ import (
 // ListLicenses implements GET /licenses
 // (GET /licenses)
 func (h *APIHandler) ListLicenses(c *gin.Context, params generated.ListLicensesParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
 	var licenses []*models.License
+	var err error
 	if since := deltaWatermark(params.UpdatedSince); since != nil {
 		licenses, err = h.licenseService.ListLicensesUpdatedSince(c.Request.Context(), userID, *since)
 	} else {
@@ -262,15 +262,13 @@ func (h *APIHandler) GetLicenseCurrency(c *gin.Context, licenseId generated.Lice
 // GetLicenseStatistics implements GET /licenses/{licenseId}/statistics
 // (GET /licenses/{licenseId}/statistics)
 func (h *APIHandler) GetLicenseStatistics(c *gin.Context, licenseId generated.LicenseId, params generated.GetLicenseStatisticsParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
 	// Verify license ownership
-	_, err = h.licenseService.GetLicense(c.Request.Context(), uuid.UUID(licenseId), userID)
-	if err != nil {
+	if _, err := h.licenseService.GetLicense(c.Request.Context(), uuid.UUID(licenseId), userID); err != nil {
 		if errors.Is(err, service.ErrLicenseNotFound) || errors.Is(err, service.ErrUnauthorizedAccess) {
 			h.sendError(c, http.StatusNotFound, "License not found")
 			return
