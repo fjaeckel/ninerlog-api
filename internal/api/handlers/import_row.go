@@ -44,8 +44,7 @@ type importRowExtras struct {
 // auxiliary.
 func mapImportRow(row map[string]string, mappings map[string]generated.ImportColumnMapping, aux map[string]importtemplate.AuxField, aircraftTypes *importTypeLookup) (generated.FlightCreate, importRowExtras, []fieldError) {
 	var extras importRowExtras
-	// The conditionally-required flight fields are optional in the schema;
-	// a mapped row always fills them, so they start non-nil here.
+	// Conditionally-required fields start non-nil.
 	flight := generated.FlightCreate{
 		AircraftReg:   new(string),
 		DepartureIcao: new(string),
@@ -56,20 +55,38 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 	}
 	var errs []fieldError
 
-	// Collect person names from person1-6 fields
+	// setDuration parses val into *dst, or records an invalid-duration error.
+	setDuration := func(dst **int, val string, m generated.ImportColumnMapping) bool {
+		mins, err := importDuration(val, m)
+		if err != nil {
+			errs = append(errs, fieldError{string(m.TargetField), fmt.Sprintf("Invalid duration '%s'", val)})
+			return false
+		}
+		*dst = &mins
+		return true
+	}
+	// parseCount parses val as an integer, or records an invalid-number error.
+	parseCount := func(val string, m generated.ImportColumnMapping) (int, bool) {
+		n, err := strconv.Atoi(val)
+		if err != nil {
+			errs = append(errs, fieldError{string(m.TargetField), fmt.Sprintf("Invalid number '%s'", val)})
+		}
+		return n, err == nil
+	}
+	// setTime stores the normalised clock time of val in *dst.
+	setTime := func(dst *string, val string, timestampDate *time.Time) {
+		captureDateFromTimestamp(val, timestampDate)
+		*dst = normalizeTime(val)
+	}
+
 	personNames := make(map[string]string) // "person1" → name
-	personRoles := make(map[string]string) // "person1" → role tag (ForeFlight only)
+	personRoles := make(map[string]string) // "person1" → role tag
 	var instructorName string
-	var dualReceivedVal float64
-	var dualGivenVal float64
+	var dualReceived, dualGiven int
 	var picLogged bool
-	// landingsTotal is tracked separately from the day/night split so the two
-	// can be reconciled after the loop. Map iteration order is random, so
-	// neither may overwrite the other as it is read.
+	// landingsTotal is reconciled with the day/night split after the loop.
 	landingsTotal := -1
-	// timestampDate is the date half of a time column that carried a full
-	// timestamp, kept as a fallback for sources with no date column of their
-	// own. See the derivation after the loop.
+	// timestampDate is the date half of the first timestamped time column.
 	var timestampDate time.Time
 
 	for col, mapping := range mappings {
@@ -99,152 +116,198 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 		case "arrivalIcao":
 			*flight.ArrivalIcao = normalizeLocation(val)
 		case "offBlockTime":
-			captureDateFromTimestamp(val, &timestampDate)
-			*flight.OffBlockTime = normalizeTime(val)
+			setTime(flight.OffBlockTime, val, &timestampDate)
 		case "onBlockTime":
-			captureDateFromTimestamp(val, &timestampDate)
-			*flight.OnBlockTime = normalizeTime(val)
+			setTime(flight.OnBlockTime, val, &timestampDate)
 		case "departureTime":
-			captureDateFromTimestamp(val, &timestampDate)
-			s := normalizeTime(val)
-			flight.DepartureTime = &s
+			flight.DepartureTime = new(string)
+			setTime(flight.DepartureTime, val, &timestampDate)
 		case "arrivalTime":
-			captureDateFromTimestamp(val, &timestampDate)
-			s := normalizeTime(val)
-			flight.ArrivalTime = &s
+			flight.ArrivalTime = new(string)
+			setTime(flight.ArrivalTime, val, &timestampDate)
 		case "totalTime":
-			if mins, err := importDuration(val, mapping); err == nil {
-				flight.TotalTime = &mins
-			} else {
-				errs = append(errs, fieldError{"totalTime", fmt.Sprintf("Invalid duration '%s'", val)})
-			}
+			setDuration(&flight.TotalTime, val, mapping)
 		case "isPic":
-			// Kept only as a PIC-while-dual declaration; PIC is derived from crew
+			// PIC-while-dual declaration only; PIC is derived from crew.
 			if mins, err := importDuration(val, mapping); err == nil {
 				picLogged = mins > 0
 			} else {
 				picLogged = parseBoolish(val, mapping.TrueValue)
 			}
 		case "isDual":
-			// Track DualReceived for crew role inference
 			if mins, err := importDuration(val, mapping); err == nil {
-				dualReceivedVal = float64(mins)
+				dualReceived = mins
 			}
 		case "nightTime":
-			if mins, err := importDuration(val, mapping); err == nil {
-				flight.NightTime = &mins
-			} else {
-				errs = append(errs, fieldError{"nightTime", fmt.Sprintf("Invalid duration '%s'", val)})
-			}
+			setDuration(&flight.NightTime, val, mapping)
 		case "crossCountryTime":
-			if mins, err := importDuration(val, mapping); err == nil {
-				flight.CrossCountryTime = &mins
-			} else {
-				errs = append(errs, fieldError{"crossCountryTime", fmt.Sprintf("Invalid duration '%s'", val)})
-			}
+			setDuration(&flight.CrossCountryTime, val, mapping)
 		case "ifrTime":
-			if mins, err := importDuration(val, mapping); err == nil {
-				flight.IfrTime = &mins
-			} else {
-				errs = append(errs, fieldError{"ifrTime", fmt.Sprintf("Invalid duration '%s'", val)})
-			}
+			setDuration(&flight.IfrTime, val, mapping)
 		case "actualInstrumentTime":
-			if mins, err := importDuration(val, mapping); err == nil {
-				flight.ActualInstrumentTime = &mins
-			} else {
-				errs = append(errs, fieldError{"actualInstrumentTime", fmt.Sprintf("Invalid duration '%s'", val)})
-			}
+			setDuration(&flight.ActualInstrumentTime, val, mapping)
 		case "simulatedInstrumentTime":
-			if mins, err := importDuration(val, mapping); err == nil {
-				flight.SimulatedInstrumentTime = &mins
-			} else {
-				errs = append(errs, fieldError{"simulatedInstrumentTime", fmt.Sprintf("Invalid duration '%s'", val)})
+			setDuration(&flight.SimulatedInstrumentTime, val, mapping)
+		case "simulatedFlightTime":
+			setDuration(&flight.SimulatedFlightTime, val, mapping)
+		case "dualGivenTime":
+			if setDuration(&flight.DualGivenTime, val, mapping) {
+				dualGiven = *flight.DualGivenTime
 			}
 		case "holds":
-			if n, err := strconv.Atoi(val); err == nil {
+			if n, ok := parseCount(val, mapping); ok {
 				flight.Holds = &n
-			} else {
-				errs = append(errs, fieldError{"holds", fmt.Sprintf("Invalid number '%s'", val)})
 			}
 		case "approachesCount":
-			if n, err := strconv.Atoi(val); err == nil {
+			if n, ok := parseCount(val, mapping); ok {
 				flight.ApproachesCount = &n
-			} else {
-				errs = append(errs, fieldError{"approachesCount", fmt.Sprintf("Invalid number '%s'", val)})
 			}
-		case "isIpc":
-			b := parseBoolish(val, nil)
-			flight.IsIpc = &b
-		case "isFlightReview":
-			b := parseBoolish(val, nil)
-			flight.IsFlightReview = &b
-		case "route":
-			flight.Route = &val
 		case "landingsDay":
-			if n, err := strconv.Atoi(val); err == nil {
+			if n, ok := parseCount(val, mapping); ok {
 				*flight.Landings += n
 				extras.landingsDay = addInt(extras.landingsDay, n)
-			} else {
-				errs = append(errs, fieldError{"landingsDay", fmt.Sprintf("Invalid number '%s'", val)})
 			}
 		case "landingsNight":
-			if n, err := strconv.Atoi(val); err == nil {
+			if n, ok := parseCount(val, mapping); ok {
 				*flight.Landings += n
 				extras.landingsNight = addInt(extras.landingsNight, n)
-			} else {
-				errs = append(errs, fieldError{"landingsNight", fmt.Sprintf("Invalid number '%s'", val)})
 			}
 		case "landingsTotal":
-			if n, err := strconv.Atoi(val); err == nil {
+			if n, ok := parseCount(val, mapping); ok {
 				landingsTotal = n
-			} else {
-				errs = append(errs, fieldError{"landingsTotal", fmt.Sprintf("Invalid number '%s'", val)})
 			}
+		case "isIpc":
+			flight.IsIpc = ptrBool(parseBoolish(val, nil))
+		case "isFlightReview":
+			flight.IsFlightReview = ptrBool(parseBoolish(val, nil))
+		case "route":
+			flight.Route = &val
 		case "remarks":
 			flight.Remarks = &val
 		case "instructorName":
-			if isSelfCrewSentinel(val) {
-				continue
+			if !isSelfCrewSentinel(val) {
+				instructorName = normalizePersonName(val)
+				flight.InstructorName = &instructorName
 			}
-			instructorName = normalizePersonName(val)
-			flight.InstructorName = &instructorName
 		case "instructorComments":
 			flight.InstructorComments = &val
 		case "fstdType":
-			if t := strings.TrimSpace(val); t != "" {
-				flight.FstdType = &t
-			}
-		case "simulatedFlightTime":
-			if mins, err := importDuration(val, mapping); err == nil {
-				flight.SimulatedFlightTime = &mins
-			} else {
-				errs = append(errs, fieldError{"simulatedFlightTime", fmt.Sprintf("Invalid duration '%s'", val)})
-			}
-		case "dualGivenTime":
-			if mins, err := importDuration(val, mapping); err == nil {
-				flight.DualGivenTime = &mins
-				dualGivenVal = float64(mins)
-			} else {
-				errs = append(errs, fieldError{"dualGivenTime", fmt.Sprintf("Invalid duration '%s'", val)})
-			}
+			flight.FstdType = &val
 		case "person1", "person2", "person3", "person4", "person5", "person6":
-			slot := string(mapping.TargetField)
 			name, role := foreFlightPersonNameRole(val)
 			name = normalizePersonName(name)
 			if isSelfCrewSentinel(name) {
-				// The logbook's owner, not a crew member. Dropping the cell
-				// leaves the slot empty, which is what a file that simply
-				// omitted the owner would have produced.
+				// Logbook owner: dropped from crew, an SIC role is kept.
 				if strings.EqualFold(role, string(generated.SIC)) {
 					extras.selfSIC = true
 				}
 				continue
 			}
+			slot := string(mapping.TargetField)
 			personNames[slot], personRoles[slot] = name, role
 		}
 	}
 
-	// Auxiliary columns; an unparseable or negative cell is skipped.
+	applyAuxColumns(&flight, row, mappings, aux)
+	clearPlaceholderMidnight(&flight)
+
+	inferred := flightrules.InferLegacyCrew(flightrules.LegacyCrewInput{
+		Person1:         personNames["person1"],
+		Person2:         personNames["person2"],
+		Person3:         personNames["person3"],
+		Person4:         personNames["person4"],
+		Person5:         personNames["person5"],
+		Person6:         personNames["person6"],
+		Person1Role:     personRoles["person1"],
+		Person2Role:     personRoles["person2"],
+		Person3Role:     personRoles["person3"],
+		Person4Role:     personRoles["person4"],
+		Person5Role:     personRoles["person5"],
+		Person6Role:     personRoles["person6"],
+		InstructorName:  instructorName,
+		HasDualReceived: dualReceived > 0,
+		HasDualGiven:    dualGiven > 0,
+	})
+	if len(inferred) > 0 {
+		crew := make([]generated.FlightCrewMemberInput, 0, len(inferred))
+		for _, m := range inferred {
+			crew = append(crew, generated.FlightCrewMemberInput{Name: m.Name, Role: generated.CrewRole(m.Role)})
+		}
+		flight.CrewMembers = &crew
+	}
+
+	if picLogged && dualReceived > 0 {
+		flight.IsPic = &picLogged
+	}
+
+	// The larger of the total-landings column and the day/night split wins.
+	if landingsTotal > *flight.Landings {
+		*flight.Landings = landingsTotal
+	}
+
+	// Missing airports come from the route's endpoints.
+	if flight.Route != nil && (*flight.DepartureIcao == "" || *flight.ArrivalIcao == "") {
+		if dep, arr := splitRouteEndpoints(*flight.Route); dep != "" {
+			if *flight.DepartureIcao == "" {
+				*flight.DepartureIcao = dep
+			}
+			if *flight.ArrivalIcao == "" {
+				*flight.ArrivalIcao = arr
+			}
+		}
+	}
+
+	// A missing date comes from a timestamped time column.
+	if flight.Date.IsZero() && !timestampDate.IsZero() {
+		flight.Date = openapi_types.Date{Time: timestampDate}
+	}
+
+	// ForeFlight Approach1-6 columns, when no approach count is mapped.
+	if getIntOrDefault(flight.ApproachesCount, 0) == 0 {
+		if n, entries := foreFlightApproaches(row); n > 0 {
+			flight.ApproachesCount = &n
+			if len(entries) > 0 {
+				flight.Approaches = &entries
+			}
+		}
+	}
+
+	isSession := applyImportedSession(&flight, &extras, &errs)
+	if flight.Date.IsZero() {
+		errs = append(errs, fieldError{"date", "Date is required"})
+	}
+	if isSession {
+		return flight, extras, errs
+	}
+
+	if *flight.AircraftReg == "" {
+		errs = append(errs, fieldError{"aircraftReg", "Aircraft registration is required"})
+	}
+	if flight.AircraftType == "" && *flight.AircraftReg != "" {
+		flight.AircraftType = aircraftTypes.typeFor(*flight.AircraftReg, flight.Date.Time)
+	}
+	if flight.AircraftType == "" {
+		if *flight.AircraftReg != "" {
+			// Last-resort fallback: the registration as type.
+			flight.AircraftType = *flight.AircraftReg
+		} else {
+			errs = append(errs, fieldError{"aircraftType", "Aircraft type is required"})
+		}
+	}
+	if *flight.DepartureIcao == "" {
+		errs = append(errs, fieldError{"departureIcao", "Departure ICAO is required"})
+	}
+	if *flight.ArrivalIcao == "" {
+		errs = append(errs, fieldError{"arrivalIcao", "Arrival ICAO is required"})
+	}
+
+	deriveImportedIFRTime(&flight)
+	return flight, extras, errs
+}
+
+// applyAuxColumns reads the template's auxiliary columns into flight; an
+// unparseable or negative cell, or a column mapped to a target field, is skipped.
+func applyAuxColumns(flight *generated.FlightCreate, row map[string]string, mappings map[string]generated.ImportColumnMapping, aux map[string]importtemplate.AuxField) {
 	for col, field := range aux {
 		if m, ok := mappings[col]; ok && m.TargetField != generated.ImportFieldIgnore {
 			continue
@@ -276,193 +339,50 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 			}
 		}
 	}
+}
 
-	// Drop placeholder midnight timestamps before anything derives from them.
-	//
-	// Wader pre-fills its time fields with 00:00 and leaves them there when the
-	// pilot never records that event: a real export has startTime 11:03 and
-	// landingTime 12:04 alongside takeoffTime 00:00 and parkingTime 00:00.
-	// Taken literally, an on-block of 00:00 against an off-block of 11:03
-	// derives a 777-minute block time for a one-hour flight — and block times
-	// take precedence over the file's own total-time column, so the error lands
-	// in the logbook silently and inflates career totals.
-	//
-	// The trade is deliberately lopsided. Being wrong costs one timestamp on a
-	// flight that genuinely blocked off at exactly 00:00:00, which then falls
-	// back to the file's explicit total — the same number. Not doing it costs a
-	// corrupted logbook.
-	const placeholderMidnight = "00:00:00"
+// placeholderMidnight is the time value treated as an unrecorded event.
+const placeholderMidnight = "00:00:00"
+
+// clearPlaceholderMidnight blanks block times and drops departure/arrival
+// times that equal placeholderMidnight.
+func clearPlaceholderMidnight(flight *generated.FlightCreate) {
 	if *flight.OffBlockTime == placeholderMidnight {
 		*flight.OffBlockTime = ""
 	}
 	if *flight.OnBlockTime == placeholderMidnight {
 		*flight.OnBlockTime = ""
 	}
-	if flight.DepartureTime != nil && *flight.DepartureTime == placeholderMidnight {
+	if safeStr(flight.DepartureTime) == placeholderMidnight {
 		flight.DepartureTime = nil
 	}
-	if flight.ArrivalTime != nil && *flight.ArrivalTime == placeholderMidnight {
+	if safeStr(flight.ArrivalTime) == placeholderMidnight {
 		flight.ArrivalTime = nil
 	}
+}
 
-	// Build crew members from person data via the centralised legacy-crew
-	// inference helper.
-	inferred := flightrules.InferLegacyCrew(flightrules.LegacyCrewInput{
-		Person1:         personNames["person1"],
-		Person2:         personNames["person2"],
-		Person3:         personNames["person3"],
-		Person4:         personNames["person4"],
-		Person5:         personNames["person5"],
-		Person6:         personNames["person6"],
-		Person1Role:     personRoles["person1"],
-		Person2Role:     personRoles["person2"],
-		Person3Role:     personRoles["person3"],
-		Person4Role:     personRoles["person4"],
-		Person5Role:     personRoles["person5"],
-		Person6Role:     personRoles["person6"],
-		InstructorName:  instructorName,
-		HasDualReceived: dualReceivedVal > 0,
-		HasDualGiven:    dualGivenVal > 0,
-	})
-	var crewMembers []generated.FlightCrewMemberInput
-	for _, m := range inferred {
-		crewMembers = append(crewMembers, generated.FlightCrewMemberInput{
-			Name: m.Name,
-			Role: generated.CrewRole(m.Role),
-		})
+// deriveImportedIFRTime sets an unset or zero IFR time to actual plus
+// simulated instrument time, capped at block time or else total time.
+func deriveImportedIFRTime(flight *generated.FlightCreate) {
+	if getIntOrDefault(flight.IfrTime, 0) != 0 || (flight.ActualInstrumentTime == nil && flight.SimulatedInstrumentTime == nil) {
+		return
 	}
-
-	if picLogged && dualReceivedVal > 0 {
-		flight.IsPic = &picLogged
-	}
-
-	if len(crewMembers) > 0 {
-		flight.CrewMembers = &crewMembers
-	}
-
-	// Reconcile a total-landings column with the day/night split. Formats that
-	// carry both (ForeFlight's AllLandings beside its two full-stop columns,
-	// MyFlightbook's Landings beside FS Day/Night) count touch-and-go landings
-	// only in the total, so taking the larger keeps them instead of silently
-	// dropping them — while a file that only has the split is unaffected.
-	if landingsTotal > *flight.Landings {
-		*flight.Landings = landingsTotal
-	}
-
-	// Derive the airports from the route when the source has no separate
-	// departure and arrival columns. MyFlightbook stores the whole sector as a
-	// single "KSFO KOAK" route string, and the flight would otherwise fail
-	// validation on two required fields the file does in fact contain.
-	if flight.Route != nil && (*flight.DepartureIcao == "" || *flight.ArrivalIcao == "") {
-		if dep, arr := splitRouteEndpoints(*flight.Route); dep != "" {
-			if *flight.DepartureIcao == "" {
-				*flight.DepartureIcao = dep
-			}
-			if *flight.ArrivalIcao == "" {
-				*flight.ArrivalIcao = arr
-			}
+	ifrTotal := getIntOrDefault(flight.ActualInstrumentTime, 0) + getIntOrDefault(flight.SimulatedInstrumentTime, 0)
+	totalCap := 0
+	if *flight.OffBlockTime != "" && *flight.OnBlockTime != "" {
+		if m, err := calculateBlockTime(*flight.OffBlockTime, *flight.OnBlockTime); err == nil {
+			totalCap = m
 		}
 	}
-
-	// Derive the flight date from a timestamped time column when the source has
-	// no date column at all.
-	//
-	// SkyDemon exports a "Departure Time"/"Arrival Time" pair and nothing else
-	// to date the flight by, so without this every row of a SkyDemon logbook
-	// fails on a required field the file does carry — just not in a column of
-	// its own. A source that writes a bare clock time ("11:03") yields nothing
-	// here and still errors, which is correct: that file genuinely has no date.
-	if flight.Date.IsZero() && !timestampDate.IsZero() {
-		flight.Date = openapi_types.Date{Time: timestampDate}
+	if totalCap == 0 && flight.TotalTime != nil {
+		totalCap = *flight.TotalTime
 	}
-
-	if applyImportedSession(&flight, &extras, &errs) {
-		if flight.Date.IsZero() {
-			errs = append(errs, fieldError{"date", "Date is required"})
-		}
-		if n, entries := foreFlightApproaches(row); n > 0 && getIntOrDefault(flight.ApproachesCount, 0) == 0 {
-			flight.ApproachesCount = &n
-			if len(entries) > 0 {
-				flight.Approaches = &entries
-			}
-		}
-		return flight, extras, errs
+	if totalCap > 0 && ifrTotal > totalCap {
+		ifrTotal = totalCap
 	}
-
-	// Validate required fields
-	if flight.Date.IsZero() {
-		errs = append(errs, fieldError{"date", "Date is required"})
+	if ifrTotal > 0 {
+		flight.IfrTime = &ifrTotal
 	}
-	if *flight.AircraftReg == "" {
-		errs = append(errs, fieldError{"aircraftReg", "Aircraft registration is required"})
-	}
-	if flight.AircraftType == "" {
-		// Try to resolve the type from the user's aircraft fleet by registration.
-		if *flight.AircraftReg != "" && aircraftTypes != nil {
-			if t := aircraftTypes.typeFor(*flight.AircraftReg, flight.Date.Time); t != "" {
-				flight.AircraftType = t
-			}
-		}
-		if flight.AircraftType == "" {
-			// Last-resort fallback: use registration as type so the import does not fail.
-			if *flight.AircraftReg != "" {
-				flight.AircraftType = *flight.AircraftReg
-			} else {
-				errs = append(errs, fieldError{"aircraftType", "Aircraft type is required"})
-			}
-		}
-	}
-	if *flight.DepartureIcao == "" {
-		errs = append(errs, fieldError{"departureIcao", "Departure ICAO is required"})
-	}
-	if *flight.ArrivalIcao == "" {
-		errs = append(errs, fieldError{"arrivalIcao", "Arrival ICAO is required"})
-	}
-
-	// ForeFlight: parse Approach1-6 columns into structured approach entries
-	// and sum the per-cell counts into ApproachesCount. Each cell follows the
-	// ForeFlight structured form "count;type;runway;airport;notes"; free-text
-	// cells (e.g. "ILS RWY 23" from older exports) are still counted as one
-	// approach with type "Other".
-	if flight.ApproachesCount == nil || *flight.ApproachesCount == 0 {
-		approachCount, approaches := foreFlightApproaches(row)
-		if approachCount > 0 {
-			flight.ApproachesCount = &approachCount
-		}
-		if len(approaches) > 0 && flight.Approaches == nil {
-			flight.Approaches = &approaches
-		}
-	}
-
-	// ForeFlight: pre-derive IFR time from actual + simulated instrument when
-	// not explicitly set (flightrules.EffectiveIFRTime), capped at the
-	// effective total time.
-	if (flight.IfrTime == nil || *flight.IfrTime == 0) && (flight.ActualInstrumentTime != nil || flight.SimulatedInstrumentTime != nil) {
-		var ifrTotal int
-		if flight.ActualInstrumentTime != nil {
-			ifrTotal += *flight.ActualInstrumentTime
-		}
-		if flight.SimulatedInstrumentTime != nil {
-			ifrTotal += *flight.SimulatedInstrumentTime
-		}
-		totalCap := 0
-		if *flight.OffBlockTime != "" && *flight.OnBlockTime != "" {
-			if m, err := calculateBlockTime(*flight.OffBlockTime, *flight.OnBlockTime); err == nil {
-				totalCap = m
-			}
-		}
-		if totalCap == 0 && flight.TotalTime != nil {
-			totalCap = *flight.TotalTime
-		}
-		if totalCap > 0 && ifrTotal > totalCap {
-			ifrTotal = totalCap
-		}
-		if ifrTotal > 0 {
-			flight.IfrTime = &ifrTotal
-		}
-	}
-
-	return flight, extras, errs
 }
 
 // applyImportedSession turns a row with simulator time into an FSTD session
