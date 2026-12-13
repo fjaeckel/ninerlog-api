@@ -176,13 +176,10 @@ func (h *APIHandler) ListAdminUsers(c *gin.Context, params generated.ListAdminUs
 		}
 		users = append(users, adminUser)
 	}
-	if users == nil {
-		users = []generated.AdminUser{}
-	}
 
 	totalPages := (total + pageSize - 1) / pageSize
 	c.JSON(http.StatusOK, generated.PaginatedAdminUsers{
-		Data: users,
+		Data: nonNil(users),
 		Pagination: struct {
 			Page       int `json:"page"`
 			PageSize   int `json:"pageSize"`

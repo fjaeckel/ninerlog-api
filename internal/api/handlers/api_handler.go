@@ -159,6 +159,14 @@ func (h *APIHandler) sendNotFoundOr500(c *gin.Context, err error, notFound, fall
 	h.sendError(c, http.StatusInternalServerError, fallback)
 }
 
+// nonNil returns s, or an empty slice if s is nil.
+func nonNil[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
+}
+
 // getUserNameFromContext returns the authenticated user's display name, or ""
 // if the user cannot be resolved; flightcalc treats an empty name as "any
 // Instructor → Dual received".

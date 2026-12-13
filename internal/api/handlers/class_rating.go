@@ -27,10 +27,7 @@ func (h *APIHandler) ListClassRatings(c *gin.Context, licenseId generated.Licens
 		return
 	}
 
-	if ratings == nil {
-		ratings = []*models.ClassRating{}
-	}
-	c.JSON(http.StatusOK, ratings)
+	c.JSON(http.StatusOK, nonNil(ratings))
 }
 
 func (h *APIHandler) CreateClassRating(c *gin.Context, licenseId generated.LicenseId) {

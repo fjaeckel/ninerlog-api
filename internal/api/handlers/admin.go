@@ -69,13 +69,10 @@ func (h *APIHandler) ListAdminAuditLog(c *gin.Context, params generated.ListAdmi
 
 		entries = append(entries, entry)
 	}
-	if entries == nil {
-		entries = []generated.AdminAuditLogEntry{}
-	}
 
 	totalPages := (total + pageSize - 1) / pageSize
 	c.JSON(http.StatusOK, generated.PaginatedAdminAuditLog{
-		Data: entries,
+		Data: nonNil(entries),
 		Pagination: struct {
 			Page       int `json:"page"`
 			PageSize   int `json:"pageSize"`

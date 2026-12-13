@@ -35,10 +35,7 @@ func (h *APIHandler) ListContacts(c *gin.Context, params generated.ListContactsP
 		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve contacts")
 		return
 	}
-	if contacts == nil {
-		contacts = []*models.Contact{}
-	}
-	c.JSON(http.StatusOK, contacts)
+	c.JSON(http.StatusOK, nonNil(contacts))
 }
 
 // CreateContact handles POST /contacts
@@ -153,10 +150,7 @@ func (h *APIHandler) SearchContacts(c *gin.Context, params generated.SearchConta
 		h.sendError(c, http.StatusInternalServerError, "Failed to search contacts")
 		return
 	}
-	if contacts == nil {
-		contacts = []*models.Contact{}
-	}
-	c.JSON(http.StatusOK, contacts)
+	c.JSON(http.StatusOK, nonNil(contacts))
 }
 
 // sendContactError sends 404 for a missing or foreign contact, else 500 with fallback.
