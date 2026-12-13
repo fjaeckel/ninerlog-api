@@ -437,23 +437,6 @@ func importedSessionRow(row map[string]string, mappings map[string]generated.Imp
 	return isSimulatorCreate(&flight)
 }
 
-// foreFlightApproaches sums a row's Approach1-6 columns.
-func foreFlightApproaches(row map[string]string) (int, []generated.ApproachEntryInput) {
-	count := 0
-	var approaches []generated.ApproachEntryInput
-	for _, key := range []string{"Approach1", "Approach2", "Approach3", "Approach4", "Approach5", "Approach6"} {
-		entry, n := parseForeFlightApproach(row[key])
-		if n == 0 {
-			continue
-		}
-		count += n
-		if entry != nil {
-			approaches = append(approaches, *entry)
-		}
-	}
-	return count, approaches
-}
-
 // addInt returns p + n, treating a nil p as zero.
 func addInt(p *int, n int) *int {
 	sum := n
@@ -474,8 +457,7 @@ func importedTotalTime(flight generated.FlightCreate) int {
 }
 
 // captureDateFromTimestamp records the date half of a time cell that carries a
-// full timestamp, so a source with no date column can still date its flights.
-// The first usable value wins; a bare clock time contributes nothing.
+// full timestamp in an unset dest; a bare clock time contributes nothing.
 func captureDateFromTimestamp(val string, dest *time.Time) {
 	if !dest.IsZero() {
 		return

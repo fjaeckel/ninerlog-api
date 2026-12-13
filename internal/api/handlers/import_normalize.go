@@ -62,6 +62,23 @@ func parseForeFlightApproach(s string) (*generated.ApproachEntryInput, int) {
 	return &entry, 1
 }
 
+// foreFlightApproaches sums a row's Approach1-6 columns.
+func foreFlightApproaches(row map[string]string) (int, []generated.ApproachEntryInput) {
+	count := 0
+	var approaches []generated.ApproachEntryInput
+	for _, key := range []string{"Approach1", "Approach2", "Approach3", "Approach4", "Approach5", "Approach6"} {
+		entry, n := parseForeFlightApproach(row[key])
+		if n == 0 {
+			continue
+		}
+		count += n
+		if entry != nil {
+			approaches = append(approaches, *entry)
+		}
+	}
+	return count, approaches
+}
+
 // normalizeApproachType maps a free-form approach-type string (as written
 // by ForeFlight or a human in a CSV) to a valid generated.ApproachType.
 func normalizeApproachType(s string) generated.ApproachType {
@@ -96,25 +113,13 @@ func normalizeApproachType(s string) generated.ApproachType {
 	}
 }
 
-// isSelfCrewSentinel reports whether a crew cell names the logbook's owner
-// rather than another person.
-//
-// FLYLOG.io writes the literal string SELF into whichever NAME_* column the
-// pilot occupied on that flight — NAME_STUDENT on a training flight, NAME_PIC
-// when flying as commander. Taken at face value it produces a crew member and
-// then a contact called "SELF", which pollutes the address book and, worse,
-// links every such flight to one bogus person.
-//
-// Only the exact word is treated as a sentinel. "Self" appearing inside a real
-// name is left alone, and no attempt is made to guess at other markers ("ME",
-// initials): a wrongly dropped crew member is silent data loss, which is worse
-// than one odd-looking contact.
+// isSelfCrewSentinel reports whether a crew cell is exactly the word SELF
+// (any case), naming the logbook's owner rather than another person.
 func isSelfCrewSentinel(name string) bool {
 	return strings.EqualFold(strings.TrimSpace(name), "SELF")
 }
 
-// nameSuffixes are the trailing name parts that are not given names, so
-// "Fitzgerald, Jr." must not be rewritten to "Jr. Fitzgerald".
+// nameSuffixes are the trailing name parts that are not given names.
 var nameSuffixes = map[string]bool{
 	"jr": true, "jr.": true, "sr": true, "sr.": true,
 	"ii": true, "iii": true, "iv": true,
@@ -122,18 +127,9 @@ var nameSuffixes = map[string]bool{
 }
 
 // normalizePersonName rewrites a "Surname, First" crew name into "First
-// Surname", and leaves everything else exactly as written.
-//
-// Vereinsflieger is the format that forces this: its Pilot column is always
-// "Rivera, Alex" where every other logbook here writes "Alex Rivera".
-// Contacts are deduplicated by name, so without the rewrite the same person
-// arrives as two contacts — one per logbook the pilot migrated from — and the
-// flights they flew together end up split between them.
-//
-// The conditions are deliberately narrow, because the cost of a false positive
-// is a mangled name on every flight. Anything with a second comma, a digit, a
-// long tail, or a known suffix is left alone: those are free-text cells, not
-// names in inverted order.
+// Surname", and leaves everything else exactly as written: anything without
+// exactly one comma, with a digit, with more than three given names, or with
+// a trailing name suffix.
 func normalizePersonName(name string) string {
 	trimmed := strings.TrimSpace(name)
 	if strings.Count(trimmed, ",") != 1 {
@@ -147,7 +143,6 @@ func normalizePersonName(name string) string {
 	if strings.ContainsAny(trimmed, "0123456789") {
 		return trimmed
 	}
-	// A given name plus at most two middle names. Longer means prose.
 	given := strings.Fields(first)
 	if len(given) == 0 || len(given) > 3 {
 		return trimmed
@@ -158,16 +153,12 @@ func normalizePersonName(name string) string {
 	return first + " " + last
 }
 
-// foreFlightPersonNameRole extracts the name and (optional) role tag from
-// a ForeFlight Person cell. ForeFlight encodes crew metadata inside the
-// cell as
+// foreFlightPersonNameRole extracts the name and optional role tag from a
+// ForeFlight Person cell of the form
 //
 //	name;role;email
 //
-// (inner semicolons live inside a quoted CSV cell). The email is
-// discarded; the role tag — when present — is returned so callers can
-// honour it via flightrules.InferLegacyCrew instead of relying on
-// positional inference.
+// The email is discarded.
 func foreFlightPersonNameRole(s string) (name, role string) {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -256,20 +247,10 @@ func hasLower(s string) bool {
 
 // leadingICAOPattern matches a value that opens with a bare four-character
 // upper-case code followed by free text, e.g. "EDOI Bienenfarm".
-//
-// The upper-case requirement is what keeps this safe. ICAO codes are always
-// written in capitals, while a genuinely named site reads "Golf Course Strip" —
-// whose first token is also four alphanumeric characters, but not capitalised,
-// so it is left alone.
 var leadingICAOPattern = regexp.MustCompile(`^([A-Z0-9]{4})\s+\S`)
 
-// trailingICAOPattern is the mirror image: a value that ends in a bare
-// four-character upper-case code, e.g. "Uetersen EDHE".
-//
-// Vereinsflieger writes every place this way round, and SkyDemon writes the
-// same two tokens the other way round, so both orders have to reduce to the
-// code. The same upper-case requirement applies and does the same work: a
-// trailing word in ordinary case is a name, not a code.
+// trailingICAOPattern matches a value that ends in a bare four-character
+// upper-case code, e.g. "Uetersen EDHE".
 var trailingICAOPattern = regexp.MustCompile(`\S\s+([A-Z0-9]{4})$`)
 
 // normalizeLocation cleans a departure/arrival location from an import row.
@@ -299,17 +280,6 @@ func normalizeLocation(val string) string {
 		}
 	}
 
-	// A leading four-character upper-case code followed by a name is how
-	// SkyDemon writes every place ("EDOI Bienenfarm"); Vereinsflieger writes
-	// the name first ("Uetersen EDHE").
-	//
-	// This has to work without a database lookup. The airport data is fetched
-	// at startup and refreshed in the background, so relying on it alone makes
-	// the imported value depend on whether that fetch succeeded — the same file
-	// would import as "EDOI" on one instance and "EDOI Bienenfarm" on another.
-	// Storing the long form is not a crash (the column takes 100 characters)
-	// but it is silently wrong: night and solar calculations, distance,
-	// cross-country detection and airport statistics all need an exact match.
 	if !hasLower(trimmed) {
 		return trimmed
 	}
@@ -323,11 +293,9 @@ func normalizeLocation(val string) string {
 	return trimmed
 }
 
+// normalizeTime extracts the wall-clock part of a time cell, which may be a
+// full timestamp, and rewrites military time, H:MM and HH:MM as HH:MM:SS.
 func normalizeTime(val string) string {
-	// Some logbook exports include a date or full ISO-style timestamp in time
-	// columns (e.g. "2026-03-07 16:14:00Z", "2026-03-07T16:14:00Z",
-	// "03/07/2026 16:14"). The flights table stores TIME-only values, so extract
-	// the wall-clock portion before normalising.
 	val = strings.TrimSpace(val)
 	if val == "" {
 		return val
@@ -354,14 +322,7 @@ func normalizeTime(val string) string {
 	}
 	val = strings.TrimSpace(val)
 
-	// Bare four-digit military time, as LogTen Pro writes it: "1003" is 10:03.
-	// Without this the value reaches Postgres as "1003" and the whole row
-	// fails on a TIME column. Three digits ("930") is the same convention with
-	// the leading zero dropped.
-	//
-	// Out-of-range values are deliberately left untouched rather than coerced:
-	// a column that is not really a time (a flight number, a Hobbs reading)
-	// should fail visibly instead of silently becoming a plausible clock time.
+	// Three- or four-digit military time; out-of-range values are left as is.
 	if len(val) == 3 || len(val) == 4 {
 		if digits := strings.TrimLeft(val, "0123456789"); digits == "" {
 			h, _ := strconv.Atoi(val[:len(val)-2])
@@ -382,17 +343,16 @@ func normalizeTime(val string) string {
 	return val
 }
 
+// parseBoolish reports whether val equals trueValue when set, and otherwise
+// whether val is a yes-like word or a positive number.
 func parseBoolish(val string, trueValue *string) bool {
 	if trueValue != nil {
 		return strings.EqualFold(val, *trueValue)
 	}
-	lower := strings.ToLower(val)
-	if lower == "true" || lower == "yes" || lower == "1" || lower == "x" || lower == "y" {
+	switch strings.ToLower(val) {
+	case "true", "yes", "1", "x", "y":
 		return true
 	}
-	// If it's a float > 0, treat as true (ForeFlight PIC column)
-	if f, err := strconv.ParseFloat(val, 64); err == nil && f > 0 {
-		return true
-	}
-	return false
+	f, err := strconv.ParseFloat(val, 64)
+	return err == nil && f > 0
 }

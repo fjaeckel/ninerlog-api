@@ -18,11 +18,8 @@ import (
 
 // detectImportFormat matches a file's header row against the template
 // catalogue in internal/service/importtemplate and returns the format to
-// record plus the suggested column mappings.
-//
-// Detection is best-effort by design: an unrecognised file falls back to the
-// generic CSV format and the cross-vendor alias table, so it still reaches the
-// mapping screen rather than being rejected.
+// record plus the suggested column mappings. An unrecognised file gets the
+// generic CSV format and the cross-vendor alias mappings.
 func detectImportFormat(headers []string) (*importtemplate.Template, generated.ImportFormat, []generated.ImportColumnMapping) {
 	tpl, format, mappings := importtemplate.DetectAndSuggest(headers)
 	return tpl, generated.ImportFormat(format), toGeneratedMappings(mappings)
@@ -327,9 +324,8 @@ func (h *APIHandler) GetImport(c *gin.Context, importId generated.ImportId) {
 	c.JSON(http.StatusOK, importResultFromModel(rec))
 }
 
-// importResultFromModel maps a stored import record onto the API shape. The
-// stored flight-id array and error JSON are deliberately not expanded — list
-// and detail views have never returned them, only the counts.
+// importResultFromModel maps a stored import record onto the API shape,
+// without its flight IDs and errors.
 func importResultFromModel(rec *models.FlightImport) generated.ImportResult {
 	return generated.ImportResult{
 		Id:             openapi_types.UUID(rec.ID),
