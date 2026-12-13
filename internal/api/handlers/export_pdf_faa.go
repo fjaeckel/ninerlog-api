@@ -152,12 +152,6 @@ func faaRemarks(f *models.Flight, max int, strict *strictExport) string {
 	return strict.remarks(f.ID, flightrules.CombinedRemarks(f, flightrules.FlagIPC, flightrules.FlagFlightReview), max)
 }
 
-// generateFAAPDF renders the FAA layouts. `sigs` carries the instructor
-// sign-off of each signed flight, keyed by flight ID.
-func generateFAAPDF(flights []*models.Flight, g pageGeometry, userName, layout string, b *models.FlightBaseline, sigs map[uuid.UUID]*models.FlightSignature) *fpdf.Fpdf {
-	return generateFAAPDFWith(flights, g, userName, layout, b, sigs, nil)
-}
-
 // generateFAAPDFWith renders the FAA PDF with the audit trail of a strict-mode
 // export; a nil strict renders the standard document.
 func generateFAAPDFWith(flights []*models.Flight, g pageGeometry, userName, layout string, b *models.FlightBaseline, sigs map[uuid.UUID]*models.FlightSignature, strict *strictExport) *fpdf.Fpdf {

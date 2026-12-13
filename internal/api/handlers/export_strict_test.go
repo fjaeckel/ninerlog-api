@@ -225,8 +225,8 @@ func TestStrictExportCSVColumns(t *testing.T) {
 
 	write := map[string]func(w *csv.Writer, m *csvCorrections){
 		"standard": func(w *csv.Writer, m *csvCorrections) { writeStandardCSVWith(w, flights, prefs, m) },
-		"easa":     func(w *csv.Writer, m *csvCorrections) { writeEASACSVWith(w, flights, prefs, "Pilot", m) },
-		"faa":      func(w *csv.Writer, m *csvCorrections) { writeFAACSVWith(w, flights, prefs, m) },
+		"easa":     func(w *csv.Writer, m *csvCorrections) { writeEASACSVWith(w, flights, "Pilot", m) },
+		"faa":      func(w *csv.Writer, m *csvCorrections) { writeFAACSVWith(w, flights, m) },
 	}
 	plainWriters := map[string]func(w *csv.Writer){
 		"standard": func(w *csv.Writer) { writeStandardCSV(w, flights, prefs) },

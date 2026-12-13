@@ -260,13 +260,6 @@ func generateEASAPDF(flights []*models.Flight, g pageGeometry, h *APIHandler, c 
 	return renderEASAWith(flights, g, fleetClasses{service.NewFleetIndex(aircraftList)}, userName, layout, b, sigs, strict)
 }
 
-// renderEASA performs the actual EASA PDF rendering. Extracted so tests can
-// invoke it without a full APIHandler. `sigs` carries the instructor sign-off
-// of each signed flight, keyed by flight ID.
-func renderEASA(flights []*models.Flight, g pageGeometry, classes aircraftClassLookup, userName, layout string, b *models.FlightBaseline, sigs map[uuid.UUID]*models.FlightSignature) *fpdf.Fpdf {
-	return renderEASAWith(flights, g, classes, userName, layout, b, sigs, nil)
-}
-
 // renderEASAWith renders the EASA PDF with the audit trail of a strict-mode
 // export; a nil strict renders the standard document.
 func renderEASAWith(flights []*models.Flight, g pageGeometry, classes aircraftClassLookup, userName, layout string, b *models.FlightBaseline, sigs map[uuid.UUID]*models.FlightSignature, strict *strictExport) *fpdf.Fpdf {

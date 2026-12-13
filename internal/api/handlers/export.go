@@ -176,12 +176,12 @@ func (h *APIHandler) ExportFlightsCSV(c *gin.Context, params generated.ExportFli
 	totals := params.Totals != nil && *params.Totals
 	switch format {
 	case "easa":
-		writeEASACSVWith(w, flights, prefs, userName, marks)
+		writeEASACSVWith(w, flights, userName, marks)
 		if totals {
 			csvWrite(w, marks.totals(easaCSVTotals(flights)))
 		}
 	case "faa":
-		writeFAACSVWith(w, flights, prefs, marks)
+		writeFAACSVWith(w, flights, marks)
 		if totals {
 			csvWrite(w, marks.totals(faaCSVTotals(flights)))
 		}
@@ -198,10 +198,6 @@ func (h *APIHandler) ExportFlightsCSV(c *gin.Context, params generated.ExportFli
 	}
 
 	w.Flush()
-}
-
-func writeStandardCSV(w *csv.Writer, flights []*models.Flight, prefs exportPrefs) {
-	writeStandardCSVWith(w, flights, prefs, nil)
 }
 
 func writeStandardCSVWith(w *csv.Writer, flights []*models.Flight, prefs exportPrefs, marks *csvCorrections) {
@@ -224,59 +220,17 @@ func writeStandardCSVWith(w *csv.Writer, flights []*models.Flight, prefs exportP
 	csvWrite(w, marks.header(headers))
 
 	for _, f := range flights {
-		dep, arr := safeStr(f.DepartureICAO), safeStr(f.ArrivalICAO)
-		offBlock, onBlock, depTime, arrTime := "", "", "", ""
-		if f.OffBlockTime != nil {
-			offBlock = *f.OffBlockTime
-		}
-		if f.OnBlockTime != nil {
-			onBlock = *f.OnBlockTime
-		}
-		if f.DepartureTime != nil {
-			depTime = *f.DepartureTime
-		}
-		if f.ArrivalTime != nil {
-			arrTime = *f.ArrivalTime
-		}
-		route := ""
-		if f.Route != nil {
-			route = *f.Route
-		}
-		remarks := ""
-		if f.Remarks != nil {
-			remarks = *f.Remarks
-		}
-		instrName, instrComments := "", ""
-		if f.InstructorName != nil {
-			instrName = *f.InstructorName
-		}
-		if f.InstructorComments != nil {
-			instrComments = *f.InstructorComments
-		}
-		picName := ""
-		if f.PICName != nil {
-			picName = *f.PICName
-		}
-		fstdType := ""
-		if f.FSTDType != nil {
-			fstdType = *f.FSTDType
-		}
-		endorsements := ""
-		if f.Endorsements != nil {
-			endorsements = *f.Endorsements
-		}
-
 		row := []string{
 			prefs.formatDate(f.Date),
 			f.AircraftReg,
 			f.AircraftType,
-			dep,
-			arr,
-			route,
-			offBlock,
-			depTime,
-			arrTime,
-			onBlock,
+			safeStr(f.DepartureICAO),
+			safeStr(f.ArrivalICAO),
+			safeStr(f.Route),
+			safeStr(f.OffBlockTime),
+			safeStr(f.DepartureTime),
+			safeStr(f.ArrivalTime),
+			safeStr(f.OnBlockTime),
 			prefs.formatDecimal(f.TotalTime),
 			prefs.formatDecimal(f.PICTime),
 			prefs.formatDecimal(f.SICTime),
@@ -297,16 +251,16 @@ func writeStandardCSVWith(w *csv.Writer, flights []*models.Flight, prefs exportP
 			prefs.formatDecimal(f.DualTime),
 			prefs.formatDecimal(f.SimulatedFlightTime),
 			prefs.formatDecimal(f.GroundTrainingTime),
-			instrName,
-			instrComments,
+			safeStr(f.InstructorName),
+			safeStr(f.InstructorComments),
 			fmt.Sprintf("%t", f.IsFlightReview),
 			fmt.Sprintf("%t", f.IsIPC),
 			prefs.formatDecimal(f.IFRTime),
-			remarks,
-			picName,
+			safeStr(f.Remarks),
+			safeStr(f.PICName),
 			prefs.formatDecimal(f.MultiPilotTime),
-			fstdType,
-			endorsements,
+			safeStr(f.FSTDType),
+			safeStr(f.Endorsements),
 			prefs.formatDecimal(f.PICUSTime),
 			prefs.formatDecimal(f.SPICTime),
 			prefs.formatDecimal(f.ExaminerTime),
@@ -316,11 +270,7 @@ func writeStandardCSVWith(w *csv.Writer, flights []*models.Flight, prefs exportP
 	}
 }
 
-func writeEASACSV(w *csv.Writer, flights []*models.Flight, prefs exportPrefs, userName string) {
-	writeEASACSVWith(w, flights, prefs, userName, nil)
-}
-
-func writeEASACSVWith(w *csv.Writer, flights []*models.Flight, prefs exportPrefs, userName string, marks *csvCorrections) {
+func writeEASACSVWith(w *csv.Writer, flights []*models.Flight, userName string, marks *csvCorrections) {
 	// EASA AMC1 FCL.050 columns (24 cols)
 	headers := []string{
 		"Date", "Dep Place", "Dep Time", "Arr Place", "Arr Time",
@@ -337,54 +287,29 @@ func writeEASACSVWith(w *csv.Writer, flights []*models.Flight, prefs exportPrefs
 	csvWrite(w, marks.header(headers))
 
 	for _, f := range flights {
-		dep := exportPlace(f.DepartureICAO)
-		arr := exportPlace(f.ArrivalICAO)
-		depTime := fmtTimeCSV(f.OffBlockTime)
-		arrTime := fmtTimeCSV(f.OnBlockTime)
-		picName := flightrules.DisplayPICName(f, userName)
-
-		// SP-SE / SP-ME / MP from the centralised rule; acClass is empty
-		// (CSV has no access to the user's aircraft fleet here), defaulting
-		// non-MP rows to SP-SE.
-		spSEMin, spMEMin, mpMin := flightrules.RowTimes(f, "")
-		spSE, spME, mp := "", "", ""
-		if spSEMin > 0 {
-			spSE = fmtHM(spSEMin)
-		}
-		if spMEMin > 0 {
-			spME = fmtHM(spMEMin)
-		}
-		if mpMin > 0 {
-			mp = fmtHM(mpMin)
-		}
-
-		// FSTD columns
-		fstdDate, fstdType, fstdTime := flightrules.FSTDFields(f, "02.01.2006", fmtHM)
-
-		remarksAndEndorsements := flightrules.CombinedRemarks(f)
+		// SP-SE / SP-ME / MP without the fleet's aircraft class.
+		spSE, spME, mp := flightrules.RowTimes(f, "")
+		fstdDate, fstdType, fstdTime := flightrules.FSTDFields(f, "02.01.2006", fmtDec)
 
 		row := []string{
 			f.Date.Format("02.01.2006"),
-			dep, depTime, arr, arrTime,
+			exportPlace(f.DepartureICAO), fmtTime(f.OffBlockTime),
+			exportPlace(f.ArrivalICAO), fmtTime(f.OnBlockTime),
 			f.AircraftType, f.AircraftReg,
-			spSE, spME, mp,
-			fmtHM(f.TotalTime),
-			picName,
+			fmtDec(max(spSE, 0)), fmtDec(max(spME, 0)), fmtDec(max(mp, 0)),
+			fmtDec(f.TotalTime),
+			flightrules.DisplayPICName(f, userName),
 			fmt.Sprintf("%d", f.LandingsDay), fmt.Sprintf("%d", f.LandingsNight),
-			fmtHM(f.NightTime), fmtHM(flightrules.EffectiveIFRTime(f)),
-			fmtHM(flightrules.PICColumnTime(f)), fmtHM(flightrules.CoPilotColumnTime(f)), fmtHM(f.DualTime), fmtHM(f.DualGivenTime),
+			fmtDec(f.NightTime), fmtDec(flightrules.EffectiveIFRTime(f)),
+			fmtDec(flightrules.PICColumnTime(f)), fmtDec(flightrules.CoPilotColumnTime(f)), fmtDec(f.DualTime), fmtDec(f.DualGivenTime),
 			fstdDate, fstdType, fstdTime,
-			remarksAndEndorsements,
+			flightrules.CombinedRemarks(f),
 		}
 		csvWrite(w, marks.row(row, f))
 	}
 }
 
-func writeFAACSV(w *csv.Writer, flights []*models.Flight, prefs exportPrefs) {
-	writeFAACSVWith(w, flights, prefs, nil)
-}
-
-func writeFAACSVWith(w *csv.Writer, flights []*models.Flight, prefs exportPrefs, marks *csvCorrections) {
+func writeFAACSVWith(w *csv.Writer, flights []*models.Flight, marks *csvCorrections) {
 	// FAA standard logbook columns (ASA/Jeppesen layout)
 	headers := []string{
 		"Date", "A/C Type", "A/C Ident", "From", "To",
@@ -398,15 +323,10 @@ func writeFAACSVWith(w *csv.Writer, flights []*models.Flight, prefs exportPrefs,
 	csvWrite(w, marks.header(headers))
 
 	for _, f := range flights {
-		dep := exportPlace(f.DepartureICAO)
-		arr := exportPlace(f.ArrivalICAO)
-
-		remarks := flightrules.CombinedRemarks(f, flightrules.FlagIPC, flightrules.FlagFlightReview)
-
 		row := []string{
 			f.Date.Format("01/02/2006"),
 			f.AircraftType, f.AircraftReg,
-			dep, arr,
+			exportPlace(f.DepartureICAO), exportPlace(f.ArrivalICAO),
 			duration.FormatDecimal(f.SoloTime),
 			duration.FormatDecimal(f.PICTime),
 			duration.FormatDecimal(flightrules.FAASICColumnTime(f)),
@@ -421,7 +341,7 @@ func writeFAACSVWith(w *csv.Writer, flights []*models.Flight, prefs exportPrefs,
 			fmt.Sprintf("%d", f.ApproachesCount),
 			fmt.Sprintf("%d", f.Holds),
 			duration.FormatDecimal(f.TotalTime),
-			remarks,
+			flightrules.CombinedRemarks(f, flightrules.FlagIPC, flightrules.FlagFlightReview),
 		}
 		csvWrite(w, marks.row(row, f))
 	}
@@ -434,26 +354,6 @@ func exportPlace(s *string) string {
 		return ""
 	}
 	return airports.DisplayName(*s)
-}
-
-func fmtTimeCSV(s *string) string {
-	if s == nil {
-		return ""
-	}
-	v := *s
-	if len(v) >= 5 {
-		return v[:5]
-	}
-	return v
-}
-
-func fmtHM(v int) string {
-	if v == 0 {
-		return ""
-	}
-	h := v / 60
-	m := v % 60
-	return fmt.Sprintf("%d:%02d", h, m)
 }
 
 // BackupPayloadBuilder composes the services that make up a backup payload.

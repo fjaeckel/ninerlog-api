@@ -81,7 +81,7 @@ func mpMinutes(f *models.Flight) int   { _, _, mp := flightrules.RowTimes(f, "")
 
 // easaCSVTotals is the totals row for writeEASACSV.
 func easaCSVTotals(flights []*models.Flight) []string {
-	hm := func(v func(*models.Flight) int) string { return fmtHM(sumFlights(flights, v)) }
+	hm := func(v func(*models.Flight) int) string { return fmtDec(sumFlights(flights, v)) }
 	cnt := func(v func(*models.Flight) int) string { return fmt.Sprintf("%d", sumFlights(flights, v)) }
 	return []string{
 		csvTotalsLabel(flights),
@@ -148,7 +148,7 @@ func webLogbookCSVTotals(flights []*models.Flight) []string {
 			flown = append(flown, f)
 		}
 	}
-	hm := func(v func(*models.Flight) int) string { return fmtHM(sumFlights(flown, v)) }
+	hm := func(v func(*models.Flight) int) string { return fmtDec(sumFlights(flown, v)) }
 	cnt := func(v func(*models.Flight) int) string { return fmt.Sprintf("%d", sumFlights(flown, v)) }
 	return []string{
 		csvTotalsLabel(flights),
@@ -168,7 +168,7 @@ func webLogbookCSVTotals(flights []*models.Flight) []string {
 		hm(func(f *models.Flight) int { return f.DualTime }),
 		hm(func(f *models.Flight) int { return f.DualGivenTime }),
 		"",
-		fmtHM(sumFlights(flights, webLogbookSimMinutes)),
+		fmtDec(sumFlights(flights, webLogbookSimMinutes)),
 		"", "", "",
 	}
 }

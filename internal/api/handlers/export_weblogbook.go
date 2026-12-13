@@ -47,9 +47,9 @@ func writeWebLogbookCSV(w *csv.Writer, flights []*models.Flight, userName string
 			if f.FSTDType != nil && *f.FSTDType != "" {
 				simType = *f.FSTDType
 			}
-			simTime = fmtHM(f.SimulatedFlightTime)
+			simTime = fmtDec(f.SimulatedFlightTime)
 		} else {
-			_, simType, simTime = flightrules.FSTDFields(f, "02/01/2006", fmtHM)
+			_, simType, simTime = flightrules.FSTDFields(f, "02/01/2006", fmtDec)
 
 			dep = exportPlace(f.DepartureICAO)
 			arr = exportPlace(f.ArrivalICAO)
@@ -58,18 +58,18 @@ func writeWebLogbookCSV(w *csv.Writer, flights []*models.Flight, userName string
 			acType, acReg = f.AircraftType, f.AircraftReg
 
 			seMin, meMin, mpMin := flightrules.RowTimes(f, "")
-			spSE, spME, mp = fmtHM(seMin), fmtHM(meMin), fmtHM(mpMin)
-			total = fmtHM(f.TotalTime)
+			spSE, spME, mp = fmtDec(seMin), fmtDec(meMin), fmtDec(mpMin)
+			total = fmtDec(f.TotalTime)
 
 			ldgDay = fmt.Sprintf("%d", f.LandingsDay)
 			ldgNight = fmt.Sprintf("%d", f.LandingsNight)
 
-			night = fmtHM(f.NightTime)
-			ifr = fmtHM(flightrules.EffectiveIFRTime(f))
-			pic = fmtHM(flightrules.PICColumnTime(f))
-			cop = fmtHM(flightrules.CoPilotColumnTime(f))
-			dual = fmtHM(f.DualTime)
-			instr = fmtHM(f.DualGivenTime)
+			night = fmtDec(f.NightTime)
+			ifr = fmtDec(flightrules.EffectiveIFRTime(f))
+			pic = fmtDec(flightrules.PICColumnTime(f))
+			cop = fmtDec(flightrules.CoPilotColumnTime(f))
+			dual = fmtDec(f.DualTime)
+			instr = fmtDec(f.DualGivenTime)
 
 			picName = flightrules.DisplayPICName(f, userName)
 			if strings.EqualFold(strings.TrimSpace(picName), "self") {
@@ -97,7 +97,7 @@ func writeWebLogbookCSV(w *csv.Writer, flights []*models.Flight, userName string
 // webLogbookClock converts a stored "HH:MM[:SS]" clock time to vsimakhin/web-logbook's
 // "HHMM" form.
 func webLogbookClock(s *string) string {
-	return strings.Replace(fmtTimeCSV(s), ":", "", 1)
+	return strings.Replace(fmtTime(s), ":", "", 1)
 }
 
 // webLogbookTags returns the flight's check and passenger flags as vsimakhin/web-logbook
