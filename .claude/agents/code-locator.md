@@ -12,7 +12,7 @@ or recommend.
 
 ## Layout you are searching
 
-- `cmd/api/main.go` — all composition and wiring, including routes registered manually
+- `cmd/api/` — all composition and wiring (`wiring.go`, `router.go`, `workers.go`), including routes registered manually
   (reports, flight utilities) that are **not** in the OpenAPI spec
 - `internal/api/handlers/` — one method per OpenAPI operation on `APIHandler`, one file per
   resource
@@ -26,7 +26,7 @@ or recommend.
 
 ## Method
 
-- Trace the layering when asked about a feature: route in the spec or `main.go` → handler →
+- Trace the layering when asked about a feature: route in the spec or `cmd/api/router.go` → handler →
   service → repository → SQL. Give a line for each hop.
 - Search for the SQL string or column name, not just the Go identifier, when the question is
   about persistence.

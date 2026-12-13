@@ -46,7 +46,7 @@ privileges and carry passengers?
 
 - A **registry maps regulatory authority → `Evaluator`**: EASA, FAA, German UL (registered for
   several authorities via `RegisterMulti`), and an expiry-only `Other` fallback. Registration
-  happens in `cmd/api/main.go`; adding a regulator is a localized change (new evaluator + one
+  happens in `newCurrencyRegistry` (`cmd/api/wiring.go`); adding a regulator is a localized change (new evaluator + one
   registration).
 - Optional interfaces layer on extra questions: `PassengerCurrencyEvaluator`
   (EASA FCL.060(b), FAA §61.57) and `FlightReviewEvaluator` (FAA §61.56, 24 calendar months).

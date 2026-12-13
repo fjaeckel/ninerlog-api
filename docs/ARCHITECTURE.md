@@ -62,9 +62,8 @@ errors are never returned to clients.
 
 ```mermaid
 flowchart TD
-    MAIN["cmd/api (main.go + wiring)<br/>constructs everything and wires it together"]
+    MAIN["cmd/api (main.go + sibling files)<br/>constructs everything and wires it together"]
     MAIN --> PKG["pkg/* (jwt, hash, email, cryptoutil, …)"]
-    MAIN --> CFG["internal/config (env → typed config)"]
     MAIN --> AIR["internal/airports (in-memory airport DB, OurAirports + mwgg,<br/>loaded at startup, refreshed daily)"]
     MAIN --> PG["internal/repository/postgres"]
     MAIN --> SVC["internal/service/* (depends on repository interfaces + pkg/*)"]

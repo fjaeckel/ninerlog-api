@@ -33,7 +33,7 @@ refactor — it is almost never the right answer for a feature.
 | If your feature… | Add |
 | --- | --- |
 | stores rows users accumulate (a new table, a new entity) | a count in `AdminStats` |
-| is gated by an env var, or is an optional subsystem wired conditionally in `cmd/api/main.go` | a flag in `AdminConfig` |
+| is gated by an env var, or is an optional subsystem wired conditionally in `cmd/api/wiring.go` | a flag in `AdminConfig` |
 | has a provider/backend choice, a retention window, or a limit | the non-secret detail in `AdminConfig` alongside the flag |
 | creates rows that expire, go stale, or leak | a maintenance action |
 | lets an admin act on a user or on platform state | an audit-log action name |
@@ -64,7 +64,7 @@ All of these are API changes, so they start in the spec — see `api-change`.
    duration and a boolean are fine.
 2. `make generate`.
 3. `GetAdminConfig`: derive the flag from the **wired dependency**, not from
-   `os.Getenv`. `cmd/api/main.go` already decided whether the subsystem exists;
+   `os.Getenv`. `cmd/api/wiring.go` already decided whether the subsystem exists;
    `h.backupService != nil`, `h.oidcService != nil`, `h.documentFileService.Enabled()`
    are the established forms. Re-reading the environment in the handler is how the console
    ends up claiming a feature is on while nothing is running.

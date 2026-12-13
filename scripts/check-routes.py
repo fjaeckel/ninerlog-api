@@ -19,10 +19,10 @@ Checks:
      catching here with a readable message.
 
 Method: a static scan, because the router is assembled inline in
-cmd/api/main.go and cannot be built without a database. It resolves
+cmd/api/router.go and cannot be built without a database. It resolves
 `x := y.Group("/prefix")` chains within a file, and treats a
 `*gin.RouterGroup` parameter of an exported Register* function as the group
-that main.go passes in — which the scan confirms by reading the call site.
+that cmd/api passes in — which the scan confirms by reading the call site.
 
 Usage: python3 scripts/check-routes.py   (exit 1 on failure)
 """
@@ -130,12 +130,13 @@ def resolve_prefixes(src, registrar_mounts, path):
 
 
 def collect_registrar_mounts():
-    """Read main.go for `handlers.RegisterX(api, ...)` and record the prefix of
-    the group each registrar is mounted on."""
-    main = "cmd/api/main.go"
-    if not os.path.exists(main):
+    """Read cmd/api/*.go for `handlers.RegisterX(api, ...)` and record the
+    prefix of the group each registrar is mounted on."""
+    files = sorted(glob.glob("cmd/api/*.go"))
+    files = [f for f in files if not f.endswith("_test.go")]
+    if not files:
         return {}
-    src = open(main).read()
+    src = "\n".join(open(f).read() for f in files)
     prefixes = {"router": "", "r": "", "engine": ""}
     for _ in range(5):
         for child, parent, sub in GROUP_RE.findall(src):

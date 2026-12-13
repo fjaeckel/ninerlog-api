@@ -37,8 +37,8 @@ Fixes are pushed. Findings are not.
 Before reviewing, list the feature's actual surface — do not guess from the name:
 
 1. **Entry points** — which operations in `api-spec/openapi.yaml`, plus manually-registered
-   routes in `cmd/api/main.go` (reports and flight utilities are **not** in the spec).
-2. **Is it public?** Check the public-path allow-list in `cmd/api/main.go` against
+   routes in `cmd/api/router.go` (reports and flight utilities are **not** in the spec).
+2. **Is it public?** Check the public-path allow-list in `registerAPI` (`cmd/api/router.go`) against
    `internal/api/middleware/auth.go`. A public path gets far more scrutiny.
 3. **Layers touched** — handler → service → repository, plus any migration, background worker,
    or external provider.

@@ -36,8 +36,9 @@ Details on tiers, build tags, and running a single test: `.claude/skills/testing
 
 Strict layering: **handler → service → repository → models**.
 
-- `cmd/api/main.go` — all composition/DI: config, DB + auto-migration, airport DB, repositories,
-  services, currency evaluator registry, optional subsystems, router, background workers.
+- `cmd/api` — all composition/DI, one file per concern: `main.go` (`main()`, rate limits), `config.go`,
+  `database.go` (DB + auto-migration), `wiring.go` (repositories, services, currency evaluator
+  registry, optional subsystems), `router.go` (middleware chain, routes), `workers.go`, `server.go`.
 - `internal/api/handlers` — one method per OpenAPI operation on the aggregate `APIHandler`,
   which implements the generated `ServerInterface`. Thin: read `userID` from the Gin context,
   bind/validate, call a service, map sentinel errors to status codes. Never touches SQL.
