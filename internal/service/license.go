@@ -96,17 +96,9 @@ func (s *LicenseService) ListLicensesUpdatedSince(ctx context.Context, userID uu
 // UpdateLicense updates a license and verifies user ownership. On success
 // license holds the stored values.
 func (s *LicenseService) UpdateLicense(ctx context.Context, license *models.License, userID uuid.UUID) error {
-	// Verify ownership
-	existing, err := s.licenseRepo.GetByID(ctx, license.ID)
+	existing, err := s.GetLicense(ctx, license.ID, userID)
 	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return ErrLicenseNotFound
-		}
 		return err
-	}
-
-	if existing.UserID != userID {
-		return ErrUnauthorizedAccess
 	}
 
 	// Only allow updating certain fields
@@ -134,18 +126,8 @@ func (s *LicenseService) UpdateLicense(ctx context.Context, license *models.Lice
 
 // DeleteLicense deletes a license and verifies user ownership
 func (s *LicenseService) DeleteLicense(ctx context.Context, licenseID, userID uuid.UUID) error {
-	// Verify ownership
-	license, err := s.licenseRepo.GetByID(ctx, licenseID)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return ErrLicenseNotFound
-		}
+	if _, err := s.GetLicense(ctx, licenseID, userID); err != nil {
 		return err
 	}
-
-	if license.UserID != userID {
-		return ErrUnauthorizedAccess
-	}
-
 	return s.licenseRepo.Delete(ctx, licenseID)
 }

@@ -61,6 +61,25 @@ func (s reportScope) withLimit(limit int) ([]any, string) {
 	return args, fmt.Sprintf("$%d", len(args))
 }
 
+// queryList runs query and scans each row with scan; no rows yields an empty, non-nil slice.
+func queryList[T any](ctx context.Context, db *sql.DB, query string, args []any, scan func(rowScanner) (*T, error)) ([]*T, error) {
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	out := []*T{}
+	for rows.Next() {
+		v, err := scan(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
 // ── Map views ────────────────────────────────────────────────────────────
 
 func (r *reportsRepository) RouteCounts(ctx context.Context, userID uuid.UUID) ([]*repository.RouteCount, error) {
@@ -328,7 +347,7 @@ func (r *reportsRepository) Totals(ctx context.Context, userID uuid.UUID, months
 
 func (r *reportsRepository) Monthly(ctx context.Context, userID uuid.UUID, months int) ([]*repository.AnalyticsMonthRow, error) {
 	s := newReportScope(userID, months)
-	rows, err := r.db.QueryContext(ctx, `
+	return queryList(ctx, r.db, `
 		SELECT
 			TO_CHAR(date_trunc('month', f.date), 'YYYY-MM'),
 			COUNT(*),
@@ -347,31 +366,19 @@ func (r *reportsRepository) Monthly(ctx context.Context, userID uuid.UUID, month
 		WHERE f.user_id = $1`+s.filter+`
 		GROUP BY date_trunc('month', f.date)
 		ORDER BY date_trunc('month', f.date) ASC`,
-		s.args...,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	out := []*repository.AnalyticsMonthRow{}
-	for rows.Next() {
-		p := &repository.AnalyticsMonthRow{}
-		if err := rows.Scan(
-			&p.Month, &p.Flights, &p.TotalMinutes, &p.PicMinutes, &p.SicMinutes,
-			&p.DualMinutes, &p.DualGivenMinutes, &p.SoloMinutes, &p.NightMinutes,
-			&p.IfrMinutes, &p.LandingsDay, &p.LandingsNight, &p.DistanceNM,
-		); err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
+		s.args, func(row rowScanner) (*repository.AnalyticsMonthRow, error) {
+			p := &repository.AnalyticsMonthRow{}
+			return p, row.Scan(
+				&p.Month, &p.Flights, &p.TotalMinutes, &p.PicMinutes, &p.SicMinutes,
+				&p.DualMinutes, &p.DualGivenMinutes, &p.SoloMinutes, &p.NightMinutes,
+				&p.IfrMinutes, &p.LandingsDay, &p.LandingsNight, &p.DistanceNM,
+			)
+		})
 }
 
 func (r *reportsRepository) Yearly(ctx context.Context, userID uuid.UUID, months int) ([]*repository.AnalyticsYearRow, error) {
 	s := newReportScope(userID, months)
-	rows, err := r.db.QueryContext(ctx, `
+	return queryList(ctx, r.db, `
 		SELECT
 			EXTRACT(YEAR FROM f.date)::int,
 			COUNT(*),
@@ -386,25 +393,13 @@ func (r *reportsRepository) Yearly(ctx context.Context, userID uuid.UUID, months
 		WHERE f.user_id = $1`+s.filter+`
 		GROUP BY 1
 		ORDER BY 1 ASC`,
-		s.args...,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	out := []*repository.AnalyticsYearRow{}
-	for rows.Next() {
-		p := &repository.AnalyticsYearRow{}
-		if err := rows.Scan(
-			&p.Year, &p.Flights, &p.TotalMinutes, &p.PicMinutes, &p.DualMinutes,
-			&p.NightMinutes, &p.IfrMinutes, &p.Landings, &p.DistanceNM,
-		); err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
+		s.args, func(row rowScanner) (*repository.AnalyticsYearRow, error) {
+			p := &repository.AnalyticsYearRow{}
+			return p, row.Scan(
+				&p.Year, &p.Flights, &p.TotalMinutes, &p.PicMinutes, &p.DualMinutes,
+				&p.NightMinutes, &p.IfrMinutes, &p.Landings, &p.DistanceNM,
+			)
+		})
 }
 
 func (r *reportsRepository) CarriedForwardMinutes(ctx context.Context, userID uuid.UUID, months int) (int, error) {
@@ -439,7 +434,7 @@ func (r *reportsRepository) ByAircraft(ctx context.Context, userID uuid.UUID, mo
 	join := " LEFT JOIN aircraft a ON a.registration = f.aircraft_reg AND a.user_id = f.user_id AND f.date BETWEEN COALESCE(a.valid_from, '-infinity'::date) AND COALESCE(a.valid_to, 'infinity'::date)"
 
 	args, limitPh := s.withLimit(limit)
-	rows, err := r.db.QueryContext(ctx, `
+	return queryList(ctx, r.db, `
 		SELECT
 			`+groupCol+`,
 			`+subLabel+`,
@@ -457,44 +452,37 @@ func (r *reportsRepository) ByAircraft(ctx context.Context, userID uuid.UUID, mo
 		GROUP BY `+groupCol+`
 		ORDER BY COALESCE(SUM(f.total_time), 0) DESC, COUNT(*) DESC
 		LIMIT `+limitPh,
-		args...,
-	)
-	if err != nil {
+		args, scanAnalyticsAircraftRow)
+}
+
+func scanAnalyticsAircraftRow(row rowScanner) (*repository.AnalyticsAircraftRow, error) {
+	r := &repository.AnalyticsAircraftRow{}
+	var sub sql.NullString
+	var first, last sql.NullTime
+	if err := row.Scan(
+		&r.Label, &sub, &r.Flights, &r.TotalMinutes, &r.PicMinutes, &r.DualMinutes,
+		&r.NightMinutes, &r.IfrMinutes, &r.Landings, &r.DistanceNM, &first, &last,
+	); err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-
-	out := []*repository.AnalyticsAircraftRow{}
-	for rows.Next() {
-		row := &repository.AnalyticsAircraftRow{}
-		var sub sql.NullString
-		var first, last sql.NullTime
-		if err := rows.Scan(
-			&row.Label, &sub, &row.Flights, &row.TotalMinutes, &row.PicMinutes, &row.DualMinutes,
-			&row.NightMinutes, &row.IfrMinutes, &row.Landings, &row.DistanceNM, &first, &last,
-		); err != nil {
-			return nil, err
-		}
-		if sub.Valid {
-			v := sub.String
-			row.SubLabel = &v
-		}
-		if first.Valid {
-			f := first.Time
-			row.FirstFlightDate = &f
-		}
-		if last.Valid {
-			l := last.Time
-			row.LastFlightDate = &l
-		}
-		out = append(out, row)
+	if sub.Valid {
+		v := sub.String
+		r.SubLabel = &v
 	}
-	return out, rows.Err()
+	if first.Valid {
+		f := first.Time
+		r.FirstFlightDate = &f
+	}
+	if last.Valid {
+		l := last.Time
+		r.LastFlightDate = &l
+	}
+	return r, nil
 }
 
 func (r *reportsRepository) ByClass(ctx context.Context, userID uuid.UUID, months int) ([]*repository.AnalyticsGroupRow, error) {
 	s := newReportScope(userID, months)
-	rows, err := r.db.QueryContext(ctx, `
+	return queryList(ctx, r.db, `
 		SELECT
 			COALESCE(a.aircraft_class, 'Unclassified'),
 			COUNT(*),
@@ -508,20 +496,14 @@ func (r *reportsRepository) ByClass(ctx context.Context, userID uuid.UUID, month
 		WHERE f.user_id = $1`+s.filter+`
 		GROUP BY COALESCE(a.aircraft_class, 'Unclassified')
 		ORDER BY 3 DESC`,
-		s.args...,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	return scanAnalyticsGroupRows(rows)
+		s.args, scanAnalyticsGroupRow)
 }
 
 func (r *reportsRepository) ByCategory(ctx context.Context, userID uuid.UUID, months int) ([]*repository.AnalyticsGroupRow, error) {
 	s := newReportScope(userID, months)
 	// A flight can be tailwheel *and* complex, so the categories are unioned
 	// rather than grouped — rows deliberately overlap.
-	rows, err := r.db.QueryContext(ctx, `
+	return queryList(ctx, r.db, `
 		SELECT label, COUNT(*),
 			COALESCE(SUM(total_time), 0),
 			COALESCE(SUM(pic_time), 0),
@@ -551,25 +533,12 @@ func (r *reportsRepository) ByCategory(ctx context.Context, userID uuid.UUID, mo
 		) sub
 		GROUP BY label
 		ORDER BY 3 DESC`,
-		s.args...,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	return scanAnalyticsGroupRows(rows)
+		s.args, scanAnalyticsGroupRow)
 }
 
-func scanAnalyticsGroupRows(rows *sql.Rows) ([]*repository.AnalyticsGroupRow, error) {
-	out := []*repository.AnalyticsGroupRow{}
-	for rows.Next() {
-		r := &repository.AnalyticsGroupRow{}
-		if err := rows.Scan(&r.Label, &r.Flights, &r.TotalMinutes, &r.PicMinutes, &r.DualMinutes, &r.Landings); err != nil {
-			return nil, err
-		}
-		out = append(out, r)
-	}
-	return out, rows.Err()
+func scanAnalyticsGroupRow(row rowScanner) (*repository.AnalyticsGroupRow, error) {
+	r := &repository.AnalyticsGroupRow{}
+	return r, row.Scan(&r.Label, &r.Flights, &r.TotalMinutes, &r.PicMinutes, &r.DualMinutes, &r.Landings)
 }
 
 // ── Analytics: places ────────────────────────────────────────────────────
@@ -580,7 +549,7 @@ func (r *reportsRepository) ByAirport(ctx context.Context, userID uuid.UUID, mon
 	// the same airport, which is why the departure/arrival legs are counted
 	// separately from the DISTINCT flight id.
 	args, limitPh := s.withLimit(limit)
-	rows, err := r.db.QueryContext(ctx, `
+	return queryList(ctx, r.db, `
 		SELECT icao,
 			COALESCE(SUM(CASE WHEN role = 'dep' THEN 1 ELSE 0 END), 0),
 			COALESCE(SUM(CASE WHEN role = 'arr' THEN 1 ELSE 0 END), 0),
@@ -597,28 +566,16 @@ func (r *reportsRepository) ByAirport(ctx context.Context, userID uuid.UUID, mon
 		GROUP BY icao
 		ORDER BY COUNT(DISTINCT flight_id) DESC, icao ASC
 		LIMIT `+limitPh,
-		args...,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	out := []*repository.AnalyticsAirportRow{}
-	for rows.Next() {
-		row := &repository.AnalyticsAirportRow{}
-		if err := rows.Scan(&row.ICAO, &row.Departures, &row.Arrivals, &row.Flights); err != nil {
-			return nil, err
-		}
-		out = append(out, row)
-	}
-	return out, rows.Err()
+		args, func(row rowScanner) (*repository.AnalyticsAirportRow, error) {
+			r := &repository.AnalyticsAirportRow{}
+			return r, row.Scan(&r.ICAO, &r.Departures, &r.Arrivals, &r.Flights)
+		})
 }
 
 func (r *reportsRepository) ByRoute(ctx context.Context, userID uuid.UUID, months, limit int) ([]*repository.AnalyticsRouteRow, error) {
 	s := newReportScope(userID, months)
 	args, limitPh := s.withLimit(limit)
-	rows, err := r.db.QueryContext(ctx, `
+	return queryList(ctx, r.db, `
 		SELECT UPPER(f.departure_icao), UPPER(f.arrival_icao),
 			COUNT(*),
 			COALESCE(SUM(f.total_time), 0),
@@ -630,22 +587,10 @@ func (r *reportsRepository) ByRoute(ctx context.Context, userID uuid.UUID, month
 		GROUP BY 1, 2
 		ORDER BY COUNT(*) DESC, COALESCE(SUM(f.total_time), 0) DESC
 		LIMIT `+limitPh,
-		args...,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	out := []*repository.AnalyticsRouteRow{}
-	for rows.Next() {
-		row := &repository.AnalyticsRouteRow{}
-		if err := rows.Scan(&row.DepartureICAO, &row.ArrivalICAO, &row.Flights, &row.TotalMinutes, &row.DistanceNM); err != nil {
-			return nil, err
-		}
-		out = append(out, row)
-	}
-	return out, rows.Err()
+		args, func(row rowScanner) (*repository.AnalyticsRouteRow, error) {
+			r := &repository.AnalyticsRouteRow{}
+			return r, row.Scan(&r.DepartureICAO, &r.ArrivalICAO, &r.Flights, &r.TotalMinutes, &r.DistanceNM)
+		})
 }
 
 // ── Analytics: people ────────────────────────────────────────────────────
@@ -653,7 +598,7 @@ func (r *reportsRepository) ByRoute(ctx context.Context, userID uuid.UUID, month
 func (r *reportsRepository) ByInstructor(ctx context.Context, userID uuid.UUID, months, limit int) ([]*repository.AnalyticsPersonRow, error) {
 	s := newReportScope(userID, months)
 	args, limitPh := s.withLimit(limit)
-	rows, err := r.db.QueryContext(ctx, `
+	return queryList(ctx, r.db, `
 		SELECT TRIM(f.instructor_name), COUNT(*),
 			COALESCE(SUM(f.dual_time), 0), MAX(f.date)
 		FROM flights f
@@ -661,13 +606,7 @@ func (r *reportsRepository) ByInstructor(ctx context.Context, userID uuid.UUID, 
 		GROUP BY TRIM(f.instructor_name)
 		ORDER BY 3 DESC, 2 DESC
 		LIMIT `+limitPh,
-		args...,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	return scanAnalyticsPersonRows(rows)
+		args, scanAnalyticsPersonRow)
 }
 
 func (r *reportsRepository) ByCrew(ctx context.Context, userID uuid.UUID, months, limit int) ([]*repository.AnalyticsPersonRow, error) {
@@ -682,7 +621,7 @@ func (r *reportsRepository) ByCrew(ctx context.Context, userID uuid.UUID, months
 	// most-flown one as Role. The display name and the sort both prefer the
 	// most recent spelling and the busiest role, so a renamed or re-cased
 	// crew entry settles on what the pilot wrote last.
-	rows, err := r.db.QueryContext(ctx, `
+	return queryList(ctx, r.db, `
 		WITH per_role AS (
 			SELECT
 				COALESCE(cm.contact_id::text, c.id::text, 'name:' || LOWER(TRIM(cm.name))) AS person_key,
@@ -712,54 +651,44 @@ func (r *reportsRepository) ByCrew(ctx context.Context, userID uuid.UUID, months
 		GROUP BY person_key
 		ORDER BY 6 DESC, 5 DESC
 		LIMIT `+limitPh,
-		args...,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	out := []*repository.AnalyticsPersonRow{}
-	for rows.Next() {
-		p := &repository.AnalyticsPersonRow{}
-		var contactID, role sql.NullString
-		var roles pq.StringArray
-		var last sql.NullTime
-		if err := rows.Scan(&p.Name, &contactID, &role, &roles, &p.Flights, &p.TotalMinutes, &last); err != nil {
-			return nil, err
-		}
-		if contactID.Valid && contactID.String != "" {
-			v := contactID.String
-			p.ContactID = &v
-		}
-		if role.Valid && role.String != "" {
-			v := role.String
-			p.Role = &v
-		}
-		p.Roles = []string(roles)
-		if last.Valid {
-			l := last.Time
-			p.LastFlightDate = &l
-		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
+		args, scanAnalyticsCrewRow)
 }
 
-func scanAnalyticsPersonRows(rows *sql.Rows) ([]*repository.AnalyticsPersonRow, error) {
-	out := []*repository.AnalyticsPersonRow{}
-	for rows.Next() {
-		p := &repository.AnalyticsPersonRow{}
-		var last sql.NullTime
-		if err := rows.Scan(&p.Name, &p.Flights, &p.TotalMinutes, &last); err != nil {
-			return nil, err
-		}
-		if last.Valid {
-			l := last.Time
-			p.LastFlightDate = &l
-		}
-		out = append(out, p)
+func scanAnalyticsPersonRow(row rowScanner) (*repository.AnalyticsPersonRow, error) {
+	p := &repository.AnalyticsPersonRow{}
+	var last sql.NullTime
+	if err := row.Scan(&p.Name, &p.Flights, &p.TotalMinutes, &last); err != nil {
+		return nil, err
 	}
-	return out, rows.Err()
+	if last.Valid {
+		l := last.Time
+		p.LastFlightDate = &l
+	}
+	return p, nil
+}
+
+func scanAnalyticsCrewRow(row rowScanner) (*repository.AnalyticsPersonRow, error) {
+	p := &repository.AnalyticsPersonRow{}
+	var contactID, role sql.NullString
+	var roles pq.StringArray
+	var last sql.NullTime
+	if err := row.Scan(&p.Name, &contactID, &role, &roles, &p.Flights, &p.TotalMinutes, &last); err != nil {
+		return nil, err
+	}
+	if contactID.Valid && contactID.String != "" {
+		v := contactID.String
+		p.ContactID = &v
+	}
+	if role.Valid && role.String != "" {
+		v := role.String
+		p.Role = &v
+	}
+	p.Roles = []string(roles)
+	if last.Valid {
+		l := last.Time
+		p.LastFlightDate = &l
+	}
+	return p, nil
 }
 
 // ── Analytics: instrument ────────────────────────────────────────────────
@@ -769,7 +698,7 @@ func (r *reportsRepository) ApproachTypes(ctx context.Context, userID uuid.UUID,
 	// A flight with no structured approaches stores the JSON scalar `null`
 	// rather than an empty array, and jsonb_array_elements rejects scalars —
 	// so anything that is not an array is normalised away before unnesting.
-	rows, err := r.db.QueryContext(ctx, `
+	return queryList(ctx, r.db, `
 		SELECT COALESCE(NULLIF(elem->>'type', ''), 'Unknown'), COUNT(*)
 		FROM flights f
 		CROSS JOIN LATERAL jsonb_array_elements(
@@ -779,22 +708,10 @@ func (r *reportsRepository) ApproachTypes(ctx context.Context, userID uuid.UUID,
 		WHERE f.user_id = $1`+s.filter+`
 		GROUP BY 1
 		ORDER BY 2 DESC, 1 ASC`,
-		s.args...,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	out := []*repository.AnalyticsApproachTypeRow{}
-	for rows.Next() {
-		row := &repository.AnalyticsApproachTypeRow{}
-		if err := rows.Scan(&row.Type, &row.Count); err != nil {
-			return nil, err
-		}
-		out = append(out, row)
-	}
-	return out, rows.Err()
+		s.args, func(row rowScanner) (*repository.AnalyticsApproachTypeRow, error) {
+			r := &repository.AnalyticsApproachTypeRow{}
+			return r, row.Scan(&r.Type, &r.Count)
+		})
 }
 
 func (r *reportsRepository) ApproachesCountTotal(ctx context.Context, userID uuid.UUID, months int) (int, error) {

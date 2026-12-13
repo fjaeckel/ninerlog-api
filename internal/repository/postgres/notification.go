@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -21,17 +22,22 @@ func NewNotificationRepository(db *sql.DB) repository.NotificationRepository {
 	return &notificationRepository{db: db}
 }
 
+// scanNotificationPreferences scans one notification_preferences row; p is returned even on error.
+func scanNotificationPreferences(row rowScanner) (*models.NotificationPreferences, error) {
+	p := &models.NotificationPreferences{}
+	return p, row.Scan(
+		&p.ID, &p.UserID, &p.EmailEnabled, &p.EnabledCategories,
+		&p.WarningDays, &p.CheckHour, &p.CreatedAt, &p.UpdatedAt,
+	)
+}
+
 func (r *notificationRepository) GetPreferences(ctx context.Context, userID uuid.UUID) (*models.NotificationPreferences, error) {
 	query := `
 		SELECT id, user_id, email_enabled, enabled_categories, warning_days, check_hour, created_at, updated_at
 		FROM notification_preferences WHERE user_id = $1
 	`
-	p := &models.NotificationPreferences{}
-	err := r.db.QueryRowContext(ctx, query, userID).Scan(
-		&p.ID, &p.UserID, &p.EmailEnabled, &p.EnabledCategories,
-		&p.WarningDays, &p.CheckHour, &p.CreatedAt, &p.UpdatedAt,
-	)
-	if err == sql.ErrNoRows {
+	p, err := scanNotificationPreferences(r.db.QueryRowContext(ctx, query, userID))
+	if errors.Is(err, sql.ErrNoRows) {
 		// Return defaults if no record exists
 		return &models.NotificationPreferences{
 			UserID:            userID,
@@ -129,11 +135,8 @@ func (r *notificationRepository) GetAllUsersWithPreferences(ctx context.Context)
 
 	var prefs []*models.NotificationPreferences
 	for rows.Next() {
-		p := &models.NotificationPreferences{}
-		if err := rows.Scan(
-			&p.ID, &p.UserID, &p.EmailEnabled, &p.EnabledCategories,
-			&p.WarningDays, &p.CheckHour, &p.CreatedAt, &p.UpdatedAt,
-		); err != nil {
+		p, err := scanNotificationPreferences(rows)
+		if err != nil {
 			return nil, err
 		}
 		prefs = append(prefs, p)

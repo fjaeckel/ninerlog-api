@@ -74,8 +74,7 @@ var faaPassengerRatingRule = ratingRule{
 		rt.since = rt.rule.window.rollingSince(rt.now)
 		progress, err := rt.fetchProgress(ctx)
 		if err != nil {
-			rt.result.Status = StatusUnknown
-			rt.result.setMsg(MsgRatingEvaluationFailed, nil)
+			rt.result.setEvaluationFailed()
 			return
 		}
 		rt.result.Progress = progress
@@ -123,8 +122,7 @@ var faaInstrumentRule = ratingRule{
 		rt.since = rt.rule.window.rollingSince(rt.now)
 		progress, err := rt.fetchProgress(ctx)
 		if err != nil {
-			rt.result.Status = StatusUnknown
-			rt.result.setMsg(MsgRatingEvaluationFailed, nil)
+			rt.result.setEvaluationFailed()
 			return
 		}
 		rt.result.Progress = progress
@@ -182,8 +180,7 @@ var faaGliderRule = ratingRule{
 		rt.since = rt.rule.window.rollingSince(rt.now)
 		progress, err := rt.fetchProgress(ctx)
 		if err != nil {
-			rt.result.Status = StatusUnknown
-			rt.result.setMsg(MsgRatingEvaluationFailed, nil)
+			rt.result.setEvaluationFailed()
 			return
 		}
 		rt.result.Progress = progress

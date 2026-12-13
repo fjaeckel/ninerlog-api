@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/mail"
-	"strings"
 	"time"
 
 	"github.com/fjaeckel/ninerlog-api/internal/models"
@@ -366,7 +365,7 @@ func (s *WebAuthnService) FinishRegistration(ctx context.Context, userID uuid.UU
 // BeginLogin starts a passkey login ceremony. If email is non-empty, the user's existing
 // credentials are advertised; otherwise a discoverable-credential challenge is issued.
 func (s *WebAuthnService) BeginLogin(ctx context.Context, email string) (handle string, options *protocol.CredentialAssertion, err error) {
-	email = strings.ToLower(strings.TrimSpace(email))
+	email = normalizeEmail(email)
 
 	if email == "" {
 		assertion, sd, err := s.wa.BeginDiscoverableLogin()

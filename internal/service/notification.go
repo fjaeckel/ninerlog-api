@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"os"
 	"slices"
-	"strconv"
 	"time"
 
 	"github.com/fjaeckel/ninerlog-api/internal/models"
@@ -528,26 +527,9 @@ func (s *NotificationService) checkCustomCurrencyNotifications(ctx context.Conte
 	}
 }
 
-func strPtr(s string) *string {
-	return &s
-}
-
 // uuidFromString generates a deterministic UUID v5 from a string (for stable reference IDs)
 func uuidFromString(s string) uuid.UUID {
 	return uuid.NewSHA1(uuid.NameSpaceURL, []byte(s))
-}
-
-// parseCheckInterval parses a duration string, used for NOTIFICATION_CHECK_INTERVAL
-func parseCheckInterval(s string) (time.Duration, error) {
-	// Try as duration first (e.g. "1h", "30m")
-	if d, err := time.ParseDuration(s); err == nil {
-		return d, nil
-	}
-	// Try as minutes integer
-	if mins, err := strconv.Atoi(s); err == nil {
-		return time.Duration(mins) * time.Minute, nil
-	}
-	return 0, fmt.Errorf("invalid check interval: %s", s)
 }
 
 // formatDateForUser formats a time.Time using the user's preferred date format.
