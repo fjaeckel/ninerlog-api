@@ -243,9 +243,8 @@ func convertFlightTotals(t models.FlightTotals) generated.FlightTotals {
 // CreateFlight implements POST /flights
 // (POST /flights)
 func (h *APIHandler) CreateFlight(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -444,9 +443,8 @@ func (h *APIHandler) CreateFlight(c *gin.Context) {
 // GetFlight implements GET /flights/{flightId}
 // (GET /flights/{flightId})
 func (h *APIHandler) GetFlight(c *gin.Context, flightId generated.FlightId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -474,9 +472,8 @@ func (h *APIHandler) GetFlight(c *gin.Context, flightId generated.FlightId) {
 // UpdateFlight implements PUT /flights/{flightId}
 // (PUT /flights/{flightId})
 func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -704,9 +701,8 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 // DeleteFlight implements DELETE /flights/{flightId}
 // (DELETE /flights/{flightId})
 func (h *APIHandler) DeleteFlight(c *gin.Context, flightId generated.FlightId, params generated.DeleteFlightParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 

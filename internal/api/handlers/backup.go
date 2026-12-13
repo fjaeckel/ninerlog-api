@@ -45,9 +45,8 @@ func (h *APIHandler) ListBackupDestinations(c *gin.Context) {
 	if svc == nil {
 		return
 	}
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	dests, err := svc.ListDestinations(c.Request.Context(), userID)
@@ -68,9 +67,8 @@ func (h *APIHandler) CreateBackupDestination(c *gin.Context) {
 	if svc == nil {
 		return
 	}
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	var body generated.BackupDestinationCreate
@@ -106,9 +104,8 @@ func (h *APIHandler) GetBackupDestination(c *gin.Context, destinationID generate
 	if svc == nil {
 		return
 	}
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	d, err := svc.GetDestination(c.Request.Context(), uuid.UUID(destinationID), userID)
@@ -125,9 +122,8 @@ func (h *APIHandler) UpdateBackupDestination(c *gin.Context, destinationID gener
 	if svc == nil {
 		return
 	}
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	var body generated.BackupDestinationUpdate
@@ -162,9 +158,8 @@ func (h *APIHandler) DeleteBackupDestination(c *gin.Context, destinationID gener
 	if svc == nil {
 		return
 	}
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	if err := svc.DeleteDestination(c.Request.Context(), uuid.UUID(destinationID), userID); err != nil {
@@ -180,9 +175,8 @@ func (h *APIHandler) TestBackupDestination(c *gin.Context, destinationID generat
 	if svc == nil {
 		return
 	}
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, authed := h.requireUserID(c)
+	if !authed {
 		return
 	}
 	ok, msg, err := svc.TestDestination(c.Request.Context(), uuid.UUID(destinationID), userID)
@@ -203,9 +197,8 @@ func (h *APIHandler) RunBackupNow(c *gin.Context, destinationID generated.Backup
 	if svc == nil {
 		return
 	}
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	run, err := svc.RunOnce(c.Request.Context(), cloudbackup.RunRequest{
@@ -236,9 +229,8 @@ func (h *APIHandler) ListBackupRuns(c *gin.Context, destinationID generated.Back
 	if svc == nil {
 		return
 	}
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	page := intPtrOrDefault(params.Page, 1)
@@ -267,9 +259,8 @@ func (h *APIHandler) GetBackupRun(c *gin.Context, runID openapi_types.UUID) {
 	if svc == nil {
 		return
 	}
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	run, err := svc.GetRun(c.Request.Context(), uuid.UUID(runID), userID)

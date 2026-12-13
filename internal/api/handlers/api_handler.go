@@ -136,6 +136,16 @@ func (h *APIHandler) getUserIDFromContext(c *gin.Context) (uuid.UUID, error) {
 	return claims.UserID, nil
 }
 
+// requireUserID returns the authenticated user ID, or sends a 401 and false.
+func (h *APIHandler) requireUserID(c *gin.Context) (uuid.UUID, bool) {
+	userID, err := h.getUserIDFromContext(c)
+	if err != nil {
+		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+		return uuid.Nil, false
+	}
+	return userID, true
+}
+
 // getUserNameFromContext returns the authenticated user's display name, or ""
 // if the user cannot be resolved; flightcalc treats an empty name as "any
 // Instructor → Dual received".

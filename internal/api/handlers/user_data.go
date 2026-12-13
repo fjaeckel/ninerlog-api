@@ -39,9 +39,8 @@ func (h *APIHandler) ExportDataJSON(c *gin.Context) {
 }
 
 func (h *APIHandler) exportBackup(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	extendDeadlines(c)
@@ -83,9 +82,8 @@ func (h *APIHandler) ImportDataJSON(c *gin.Context, params generated.ImportDataJ
 }
 
 func (h *APIHandler) restoreBackup(c *gin.Context, modeParam string) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	if h.restorer == nil {
@@ -147,9 +145,8 @@ func (h *APIHandler) respondRestoreError(c *gin.Context, userID uuid.UUID, err e
 
 // DeleteAllUserData implements DELETE /users/me/data.
 func (h *APIHandler) DeleteAllUserData(c *gin.Context, params generated.DeleteAllUserDataParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -181,9 +178,8 @@ func (h *APIHandler) DeleteAllUserData(c *gin.Context, params generated.DeleteAl
 // DeleteAllFlights implements DELETE /flights/delete-all, the deprecated alias
 // of DELETE /users/me/data?scope=flights.
 func (h *APIHandler) DeleteAllFlights(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 

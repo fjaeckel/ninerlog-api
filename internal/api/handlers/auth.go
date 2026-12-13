@@ -291,9 +291,8 @@ func (h *APIHandler) ChangePassword(c *gin.Context) {
 	if !h.requireLocalAuth(c) {
 		return
 	}
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -323,9 +322,8 @@ func (h *APIHandler) ChangePassword(c *gin.Context) {
 // DeleteCurrentUser implements DELETE /users/me
 // (DELETE /users/me)
 func (h *APIHandler) DeleteCurrentUser(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 

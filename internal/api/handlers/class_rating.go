@@ -14,9 +14,8 @@ import (
 )
 
 func (h *APIHandler) ListClassRatings(c *gin.Context, licenseId generated.LicenseId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -39,9 +38,8 @@ func (h *APIHandler) ListClassRatings(c *gin.Context, licenseId generated.Licens
 }
 
 func (h *APIHandler) CreateClassRating(c *gin.Context, licenseId generated.LicenseId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -106,9 +104,8 @@ func (h *APIHandler) CreateClassRating(c *gin.Context, licenseId generated.Licen
 }
 
 func (h *APIHandler) UpdateClassRating(c *gin.Context, licenseId generated.LicenseId, ratingId openapi_types.UUID) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -167,9 +164,8 @@ func (h *APIHandler) UpdateClassRating(c *gin.Context, licenseId generated.Licen
 }
 
 func (h *APIHandler) DeleteClassRating(c *gin.Context, licenseId generated.LicenseId, ratingId openapi_types.UUID) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 

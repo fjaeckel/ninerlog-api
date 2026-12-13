@@ -69,9 +69,8 @@ func (h *APIHandler) GetAirportPackStatus(c *gin.Context) {
 
 // GetFlightRoutes implements GET /reports/routes
 func (h *APIHandler) GetFlightRoutes(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -127,9 +126,8 @@ func (h *APIHandler) GetFlightRoutes(c *gin.Context) {
 
 // GetAirportStats implements GET /reports/airport-stats
 func (h *APIHandler) GetAirportStats(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, authed := h.requireUserID(c)
+	if !authed {
 		return
 	}
 

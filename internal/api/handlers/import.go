@@ -279,9 +279,8 @@ func (h *APIHandler) UploadImportFile(c *gin.Context) {
 
 // PreviewImport implements POST /imports/preview
 func (h *APIHandler) PreviewImport(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, authed := h.requireUserID(c)
+	if !authed {
 		return
 	}
 
@@ -737,9 +736,8 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 
 // ListImports implements GET /imports
 func (h *APIHandler) ListImports(c *gin.Context, params generated.ListImportsParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -786,9 +784,8 @@ func (h *APIHandler) ListImports(c *gin.Context, params generated.ListImportsPar
 
 // GetImport implements GET /imports/{importId}
 func (h *APIHandler) GetImport(c *gin.Context, importId generated.ImportId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 

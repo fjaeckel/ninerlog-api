@@ -35,9 +35,8 @@ type TrendsResponse struct {
 
 // GetFlightTrends implements GET /reports/trends
 func (h *APIHandler) GetFlightTrends(c *gin.Context, params generated.GetFlightTrendsParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -94,9 +93,8 @@ func (h *APIHandler) GetFlightTrends(c *gin.Context, params generated.GetFlightT
 
 // GetStatsByClass implements GET /reports/stats-by-class
 func (h *APIHandler) GetStatsByClass(c *gin.Context, params generated.GetStatsByClassParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 

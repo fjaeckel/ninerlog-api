@@ -18,9 +18,8 @@ func (h *APIHandler) SetDeletionService(s *service.DeletionService) {
 
 // ListDeletions implements GET /sync/deletions
 func (h *APIHandler) ListDeletions(c *gin.Context, params generated.ListDeletionsParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	if h.deletionService == nil {

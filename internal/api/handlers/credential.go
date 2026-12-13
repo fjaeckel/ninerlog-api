@@ -42,9 +42,8 @@ func (h *APIHandler) ListCredentials(c *gin.Context, params generated.ListCreden
 
 // CreateCredential implements POST /credentials
 func (h *APIHandler) CreateCredential(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -96,9 +95,8 @@ func (h *APIHandler) CreateCredential(c *gin.Context) {
 
 // GetCredential implements GET /credentials/{credentialId}
 func (h *APIHandler) GetCredential(c *gin.Context, credentialId generated.CredentialId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -117,9 +115,8 @@ func (h *APIHandler) GetCredential(c *gin.Context, credentialId generated.Creden
 
 // UpdateCredential implements PATCH /credentials/{credentialId}
 func (h *APIHandler) UpdateCredential(c *gin.Context, credentialId generated.CredentialId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -179,9 +176,8 @@ func (h *APIHandler) UpdateCredential(c *gin.Context, credentialId generated.Cre
 
 // DeleteCredential implements DELETE /credentials/{credentialId}
 func (h *APIHandler) DeleteCredential(c *gin.Context, credentialId generated.CredentialId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 

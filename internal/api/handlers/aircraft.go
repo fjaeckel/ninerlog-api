@@ -29,9 +29,8 @@ func normalizeICAO(code *string) *string {
 // ListAircraft implements GET /aircraft
 // (GET /aircraft)
 func (h *APIHandler) ListAircraft(c *gin.Context, params generated.ListAircraftParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -79,9 +78,8 @@ func (h *APIHandler) ListAircraft(c *gin.Context, params generated.ListAircraftP
 // CreateAircraft implements POST /aircraft
 // (POST /aircraft)
 func (h *APIHandler) CreateAircraft(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -155,9 +153,8 @@ func (h *APIHandler) CreateAircraft(c *gin.Context) {
 // GetAircraft implements GET /aircraft/{aircraftId}
 // (GET /aircraft/{aircraftId})
 func (h *APIHandler) GetAircraft(c *gin.Context, aircraftId generated.AircraftId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -177,9 +174,8 @@ func (h *APIHandler) GetAircraft(c *gin.Context, aircraftId generated.AircraftId
 // UpdateAircraft implements PATCH /aircraft/{aircraftId}
 // (PATCH /aircraft/{aircraftId})
 func (h *APIHandler) UpdateAircraft(c *gin.Context, aircraftId generated.AircraftId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -278,9 +274,8 @@ func (h *APIHandler) UpdateAircraft(c *gin.Context, aircraftId generated.Aircraf
 // GetAircraftStats implements GET /aircraft/stats
 // (GET /aircraft/stats)
 func (h *APIHandler) GetAircraftStats(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -334,9 +329,8 @@ func (h *APIHandler) GetAircraftStats(c *gin.Context) {
 // DeleteAircraft implements DELETE /aircraft/{aircraftId}
 // (DELETE /aircraft/{aircraftId})
 func (h *APIHandler) DeleteAircraft(c *gin.Context, aircraftId generated.AircraftId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 

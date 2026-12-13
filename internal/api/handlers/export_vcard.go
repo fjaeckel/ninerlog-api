@@ -10,9 +10,8 @@ import (
 
 // ExportContactsVCard handles GET /exports/vcard
 func (h *APIHandler) ExportContactsVCard(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 

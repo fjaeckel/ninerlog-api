@@ -64,9 +64,8 @@ func convertToGeneratedLicencePrivilege(p *models.LicencePrivilege) generated.Li
 
 // ListLicencePrivileges implements GET /licenses/{licenseId}/privileges.
 func (h *APIHandler) ListLicencePrivileges(c *gin.Context, licenseId generated.LicenseId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	list, err := h.licencePrivilegeService.List(c.Request.Context(), userID, uuid.UUID(licenseId))
@@ -83,9 +82,8 @@ func (h *APIHandler) ListLicencePrivileges(c *gin.Context, licenseId generated.L
 
 // CreateLicencePrivilege implements POST /licenses/{licenseId}/privileges.
 func (h *APIHandler) CreateLicencePrivilege(c *gin.Context, licenseId generated.LicenseId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	var req generated.LicencePrivilegeCreate
@@ -121,9 +119,8 @@ func nullablePatch[T any](n nullable.Nullable[T]) (*T, bool) {
 
 // UpdateLicencePrivilege implements PATCH /licenses/{licenseId}/privileges/{privilegeId}.
 func (h *APIHandler) UpdateLicencePrivilege(c *gin.Context, licenseId generated.LicenseId, privilegeId generated.PrivilegeId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	var req generated.LicencePrivilegeUpdate
@@ -153,9 +150,8 @@ func (h *APIHandler) UpdateLicencePrivilege(c *gin.Context, licenseId generated.
 
 // DeleteLicencePrivilege implements DELETE /licenses/{licenseId}/privileges/{privilegeId}.
 func (h *APIHandler) DeleteLicencePrivilege(c *gin.Context, licenseId generated.LicenseId, privilegeId generated.PrivilegeId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	if err := h.licencePrivilegeService.Delete(c.Request.Context(), userID, uuid.UUID(licenseId), uuid.UUID(privilegeId)); err != nil {

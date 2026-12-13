@@ -15,9 +15,8 @@ func (h *APIHandler) Setup2FA(c *gin.Context) {
 	if !h.requireLocalAuth(c) {
 		return
 	}
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -42,9 +41,8 @@ func (h *APIHandler) Verify2FA(c *gin.Context) {
 	if !h.requireLocalAuth(c) {
 		return
 	}
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -78,9 +76,8 @@ func (h *APIHandler) Disable2FA(c *gin.Context) {
 	if !h.requireLocalAuth(c) {
 		return
 	}
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 

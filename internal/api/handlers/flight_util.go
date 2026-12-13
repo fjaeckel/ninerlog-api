@@ -14,9 +14,8 @@ import (
 
 // RecalculateFlights recalculates all auto-computed fields for every flight
 func (h *APIHandler) RecalculateFlights(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 

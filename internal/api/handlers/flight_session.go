@@ -14,9 +14,8 @@ import (
 // GetCurrentFlightSession implements GET /flight-sessions/current
 // (GET /flight-sessions/current)
 func (h *APIHandler) GetCurrentFlightSession(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -36,9 +35,8 @@ func (h *APIHandler) GetCurrentFlightSession(c *gin.Context) {
 // DiscardCurrentFlightSession implements DELETE /flight-sessions/current
 // (DELETE /flight-sessions/current)
 func (h *APIHandler) DiscardCurrentFlightSession(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -57,9 +55,8 @@ func (h *APIHandler) DiscardCurrentFlightSession(c *gin.Context) {
 // RecordFlightSessionEvent implements POST /flight-sessions/current/events
 // (POST /flight-sessions/current/events)
 func (h *APIHandler) RecordFlightSessionEvent(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 

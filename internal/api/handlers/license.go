@@ -46,9 +46,8 @@ func (h *APIHandler) ListLicenses(c *gin.Context, params generated.ListLicensesP
 // CreateLicense implements POST /licenses
 // (POST /licenses)
 func (h *APIHandler) CreateLicense(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -97,9 +96,8 @@ func (h *APIHandler) CreateLicense(c *gin.Context) {
 // GetLicense implements GET /licenses/{licenseId}
 // (GET /licenses/{licenseId})
 func (h *APIHandler) GetLicense(c *gin.Context, licenseId generated.LicenseId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -119,9 +117,8 @@ func (h *APIHandler) GetLicense(c *gin.Context, licenseId generated.LicenseId) {
 // UpdateLicense implements PATCH /licenses/{licenseId}
 // (PATCH /licenses/{licenseId})
 func (h *APIHandler) UpdateLicense(c *gin.Context, licenseId generated.LicenseId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -187,9 +184,8 @@ func (h *APIHandler) syncStrictLogbook(c *gin.Context, userID, licenseID uuid.UU
 // DeleteLicense implements DELETE /licenses/{licenseId}
 // (DELETE /licenses/{licenseId})
 func (h *APIHandler) DeleteLicense(c *gin.Context, licenseId generated.LicenseId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -209,9 +205,8 @@ func (h *APIHandler) DeleteLicense(c *gin.Context, licenseId generated.LicenseId
 // GetLicenseCurrency implements GET /licenses/{licenseId}/currency
 // (GET /licenses/{licenseId}/currency)
 func (h *APIHandler) GetLicenseCurrency(c *gin.Context, licenseId generated.LicenseId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 

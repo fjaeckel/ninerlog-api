@@ -43,9 +43,8 @@ func (h *APIHandler) ListContacts(c *gin.Context, params generated.ListContactsP
 
 // CreateContact handles POST /contacts
 func (h *APIHandler) CreateContact(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	var req struct {
@@ -74,9 +73,8 @@ func (h *APIHandler) CreateContact(c *gin.Context) {
 
 // GetContact handles GET /contacts/{contactId}
 func (h *APIHandler) GetContact(c *gin.Context, contactId openapi_types.UUID) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	contact, err := h.contactService.GetContact(c.Request.Context(), uuid.UUID(contactId), userID)
@@ -93,9 +91,8 @@ func (h *APIHandler) GetContact(c *gin.Context, contactId openapi_types.UUID) {
 
 // UpdateContact handles PUT /contacts/{contactId}
 func (h *APIHandler) UpdateContact(c *gin.Context, contactId openapi_types.UUID) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	var req struct {
@@ -134,9 +131,8 @@ func (h *APIHandler) UpdateContact(c *gin.Context, contactId openapi_types.UUID)
 
 // DeleteContact handles DELETE /contacts/{contactId}
 func (h *APIHandler) DeleteContact(c *gin.Context, contactId openapi_types.UUID) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	if err := h.contactService.DeleteContact(c.Request.Context(), uuid.UUID(contactId), userID); err != nil {
@@ -152,9 +148,8 @@ func (h *APIHandler) DeleteContact(c *gin.Context, contactId openapi_types.UUID)
 
 // SearchContacts handles GET /contacts/search
 func (h *APIHandler) SearchContacts(c *gin.Context, params generated.SearchContactsParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	if params.Q == "" {

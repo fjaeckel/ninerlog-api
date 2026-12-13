@@ -17,9 +17,8 @@ import (
 // GetCurrentUser implements GET /users/me
 // (GET /users/me)
 func (h *APIHandler) GetCurrentUser(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -35,9 +34,8 @@ func (h *APIHandler) GetCurrentUser(c *gin.Context) {
 // UpdateCurrentUser implements PATCH /users/me
 // (PATCH /users/me)
 func (h *APIHandler) UpdateCurrentUser(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -180,9 +178,8 @@ func (h *APIHandler) UpdateCurrentUser(c *gin.Context) {
 
 // GetMyStatistics implements GET /users/me/statistics
 func (h *APIHandler) GetMyStatistics(c *gin.Context, params generated.GetMyStatisticsParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
