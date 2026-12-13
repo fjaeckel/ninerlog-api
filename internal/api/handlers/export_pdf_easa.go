@@ -174,6 +174,52 @@ func (t *easaTotals) addBaseline(b *models.FlightBaseline) {
 	t.instr += b.DualGivenMinutes
 }
 
+// Cells of the left page, columns 1–12.
+func easaLeftCells(rd easaRow) []string {
+	f := rd.f
+	return []string{
+		f.Date.Format("02.01.06"),
+		exportPlace(f.DepartureICAO), fmtTime(f.OffBlockTime),
+		exportPlace(f.ArrivalICAO), fmtTime(f.OnBlockTime),
+		f.AircraftType, f.AircraftReg,
+		fmtDec(rd.spSE), fmtDec(rd.spME), fmtDec(rd.mp),
+		fmtDec(f.TotalTime),
+		rd.picName,
+	}
+}
+
+// Cells of the right page: date, then columns 13–24.
+func easaRightCells(rd easaRow) []string {
+	f := rd.f
+	return []string{
+		f.Date.Format("02.01.06"),
+		fmt.Sprintf("%d", f.LandingsDay),
+		fmt.Sprintf("%d", f.LandingsNight),
+		fmtDec(f.NightTime), fmtDec(rd.ifr),
+		fmtDec(flightrules.PICColumnTime(f)), fmtDec(flightrules.CoPilotColumnTime(f)),
+		fmtDec(f.DualTime), fmtDec(f.DualGivenTime),
+		rd.fstdDate, rd.fstdType, rd.fstdTime,
+		rd.remarks,
+	}
+}
+
+// easaRightFSTDDate is the FSTD date column among the right page's columns
+// 13–24.
+const easaRightFSTDDate = 8
+
+// withoutCol returns cells without the cell at i.
+func withoutCol(cells []string, i int) []string {
+	return append(cells[:i:i], cells[i+1:]...)
+}
+
+// easaSingleCells are the left page's cells, PIC name shortened, followed by
+// the right page's columns 13–24 without the FSTD date.
+func easaSingleCells(rd easaRow) []string {
+	cells := easaLeftCells(rd)
+	cells[len(cells)-1] = truncRunes(rd.picName, 16)
+	return append(cells, withoutCol(easaRightCells(rd)[1:], easaRightFSTDDate)...)
+}
+
 // Value cells for the three totals rows, one builder per layout.
 func easaLeftTotCells(t easaTotals) []string {
 	return []string{fmtDec(t.se), fmtDec(t.me), fmtDec(t.mp), fmtDec(t.total), ""}
@@ -190,14 +236,23 @@ func easaRightTotCells(t easaTotals) []string {
 }
 
 func easaSingleTotCells(t easaTotals) []string {
-	return []string{
-		fmtDec(t.se), fmtDec(t.me), fmtDec(t.mp), fmtDec(t.total), "",
-		fmt.Sprintf("%d", t.ldgD), fmt.Sprintf("%d", t.ldgN),
-		fmtDec(t.night), fmtDec(t.ifr),
-		fmtDec(t.pic), fmtDec(t.sic), fmtDec(t.dual), fmtDec(t.instr),
-		"", fmtDec(t.fstd), "",
-	}
+	return append(easaLeftTotCells(t), withoutCol(easaRightTotCells(t), easaRightFSTDDate)...)
 }
+
+var (
+	easaLeftSheet = logbookSheet[easaRow, easaTotals]{
+		easaLeftGroups, easaLeftSub, easaLeftBaseW, easaLeftAlign,
+		7, "TOTAL FROM PREVIOUS PAGES", easaLeftCells, easaLeftTotCells,
+	}
+	easaRightSheet = logbookSheet[easaRow, easaTotals]{
+		easaRightGroups, easaRightSub, easaRightBaseW, easaRightAlign,
+		1, "FROM PREV PAGES", easaRightCells, easaRightTotCells,
+	}
+	easaSingleSheet = logbookSheet[easaRow, easaTotals]{
+		easaSingleGroups, easaSingleSub, easaSingleBaseW, easaSingleAlign,
+		7, "TOTAL FROM PREVIOUS PAGES", easaSingleCells, easaSingleTotCells,
+	}
+)
 
 func generateEASAPDF(flights []*models.Flight, g pageGeometry, h *APIHandler, c *gin.Context, userID uuid.UUID, layout string, b *models.FlightBaseline, sigs map[uuid.UUID]*models.FlightSignature, strict *strictExport) *fpdf.Fpdf {
 	aircraftList, _ := h.aircraftService.ListAircraft(c.Request.Context(), userID)
@@ -219,158 +274,19 @@ func renderEASAWith(flights []*models.Flight, g pageGeometry, classes aircraftCl
 	d.note = joinNotes(baselineFooterNote(b), strict.footerNote())
 	d.sigs = sigs
 	d.strict = strict
+	var cum easaTotals
+	cum.addBaseline(b)
+	rows := func(remarksMax int) func([]*models.Flight) []easaRow {
+		return func(page []*models.Flight) []easaRow {
+			return buildEASARows(page, classes, userName, remarksMax, strict)
+		}
+	}
 	if layout == layoutSingle {
-		renderEASASingle(d, flights, classes, userName, b)
+		renderLogbookPages(d, flights, rows(26), cum, easaSingleSheet)
 	} else {
-		renderEASASpread(d, flights, classes, userName, b)
+		renderLogbookPages(d, flights, rows(38), cum, easaLeftSheet, easaRightSheet)
 	}
 	addGrandSummaryPage(d, flights, b)
 	d.drawStrictAppendix(flights)
 	return d.pdf
-}
-
-func renderEASASpread(d *pdfDoc, flights []*models.Flight, classes aircraftClassLookup, userName string, b *models.FlightBaseline) {
-	g, pdf := d.g, d.pdf
-	leftW := scaleWidths(easaLeftBaseW, g.usableWidth())
-	rightW := scaleWidths(easaRightBaseW, g.usableWidth())
-
-	rpp := g.logRowsPerPage()
-	totalSpreads := (len(flights) + rpp - 1) / rpp
-	spreadNum := 0
-
-	// Filler page so duplex printing opens each spread as facing pages.
-	if len(flights) > 0 {
-		d.addBlankPage()
-	}
-
-	// Cumulative running total across all spreads, opened with the baseline.
-	var cum easaTotals
-	cum.addBaseline(b)
-
-	for startIdx := 0; startIdx < len(flights); startIdx += rpp {
-		endIdx := startIdx + rpp
-		if endIdx > len(flights) {
-			endIdx = len(flights)
-		}
-		spreadNum++
-		rows := buildEASARows(flights[startIdx:endIdx], classes, userName, 38, d.strict)
-
-		var pt easaTotals
-		for _, rd := range rows {
-			pt.add(rd)
-		}
-		cumAfter := cum
-		cumAfter.addAll(pt)
-
-		// ── LEFT PAGE ───────────────────────────────────────────────────────
-		d.startPage(fmt.Sprintf("Spread %d of %d %s Left", spreadNum, totalSpreads, emdash()))
-		d.drawHeader(leftW, easaLeftGroups, easaLeftSub)
-
-		pdf.SetFont("Helvetica", "", g.fontBody)
-		for i, rd := range rows {
-			f := rd.f
-			cells := []string{
-				f.Date.Format("02.01.06"),
-				exportPlace(f.DepartureICAO), fmtTime(f.OffBlockTime),
-				exportPlace(f.ArrivalICAO), fmtTime(f.OnBlockTime),
-				f.AircraftType, f.AircraftReg,
-				fmtDec(rd.spSE), fmtDec(rd.spME), fmtDec(rd.mp),
-				fmtDec(f.TotalTime),
-				rd.picName,
-			}
-			d.drawDataRow(leftW, cells, easaLeftAlign, i, f.ID)
-		}
-		d.drawTotalsRow(leftW, 7, "TOTAL THIS PAGE", easaLeftTotCells(pt), easaLeftAlign, false)
-		d.drawTotalsRow(leftW, 7, "TOTAL FROM PREVIOUS PAGES", easaLeftTotCells(cum), easaLeftAlign, false)
-		d.drawTotalsRow(leftW, 7, "TOTAL TIME", easaLeftTotCells(cumAfter), easaLeftAlign, true)
-
-		// ── RIGHT PAGE ──────────────────────────────────────────────────────
-		d.startPage(fmt.Sprintf("Spread %d of %d %s Right", spreadNum, totalSpreads, emdash()))
-		d.drawHeader(rightW, easaRightGroups, easaRightSub)
-
-		pdf.SetFont("Helvetica", "", g.fontBody)
-		for i, rd := range rows {
-			f := rd.f
-			cells := []string{
-				f.Date.Format("02.01.06"),
-				fmt.Sprintf("%d", f.LandingsDay),
-				fmt.Sprintf("%d", f.LandingsNight),
-				fmtDec(f.NightTime), fmtDec(rd.ifr),
-				fmtDec(flightrules.PICColumnTime(f)), fmtDec(flightrules.CoPilotColumnTime(f)),
-				fmtDec(f.DualTime), fmtDec(f.DualGivenTime),
-				rd.fstdDate, rd.fstdType, rd.fstdTime,
-				rd.remarks,
-			}
-			d.drawDataRow(rightW, cells, easaRightAlign, i, f.ID)
-		}
-		d.drawTotalsRow(rightW, 1, "TOTAL THIS PAGE", easaRightTotCells(pt), easaRightAlign, false)
-		d.drawTotalsRow(rightW, 1, "FROM PREV PAGES", easaRightTotCells(cum), easaRightAlign, false)
-		d.drawTotalsRow(rightW, 1, "TOTAL TIME", easaRightTotCells(cumAfter), easaRightAlign, true)
-
-		cum = cumAfter
-		d.drawSignatureBlock()
-	}
-
-	// Filler page so the totals summary starts on its own sheet.
-	if len(flights) > 0 {
-		d.addBlankPage()
-	}
-}
-
-func renderEASASingle(d *pdfDoc, flights []*models.Flight, classes aircraftClassLookup, userName string, b *models.FlightBaseline) {
-	g, pdf := d.g, d.pdf
-	colW := scaleWidths(easaSingleBaseW, g.usableWidth())
-
-	rpp := g.logRowsPerPage()
-	totalPages := (len(flights) + rpp - 1) / rpp
-	pageNum := 0
-
-	// Cumulative running total, opened with the baseline.
-	var cum easaTotals
-	cum.addBaseline(b)
-
-	for startIdx := 0; startIdx < len(flights); startIdx += rpp {
-		endIdx := startIdx + rpp
-		if endIdx > len(flights) {
-			endIdx = len(flights)
-		}
-		pageNum++
-		rows := buildEASARows(flights[startIdx:endIdx], classes, userName, 26, d.strict)
-
-		d.startPage(fmt.Sprintf("Logbook Page %d of %d", pageNum, totalPages))
-		d.drawHeader(colW, easaSingleGroups, easaSingleSub)
-
-		var pt easaTotals
-		pdf.SetFont("Helvetica", "", g.fontBody)
-		for i, rd := range rows {
-			f := rd.f
-			cells := []string{
-				f.Date.Format("02.01.06"),
-				exportPlace(f.DepartureICAO), fmtTime(f.OffBlockTime),
-				exportPlace(f.ArrivalICAO), fmtTime(f.OnBlockTime),
-				f.AircraftType, f.AircraftReg,
-				fmtDec(rd.spSE), fmtDec(rd.spME), fmtDec(rd.mp),
-				fmtDec(f.TotalTime),
-				truncRunes(rd.picName, 16),
-				fmt.Sprintf("%d", f.LandingsDay),
-				fmt.Sprintf("%d", f.LandingsNight),
-				fmtDec(f.NightTime), fmtDec(rd.ifr),
-				fmtDec(flightrules.PICColumnTime(f)), fmtDec(flightrules.CoPilotColumnTime(f)),
-				fmtDec(f.DualTime), fmtDec(f.DualGivenTime),
-				rd.fstdType, rd.fstdTime,
-				rd.remarks,
-			}
-			d.drawDataRow(colW, cells, easaSingleAlign, i, f.ID)
-			pt.add(rd)
-		}
-
-		cumAfter := cum
-		cumAfter.addAll(pt)
-		d.drawTotalsRow(colW, 7, "TOTAL THIS PAGE", easaSingleTotCells(pt), easaSingleAlign, false)
-		d.drawTotalsRow(colW, 7, "TOTAL FROM PREVIOUS PAGES", easaSingleTotCells(cum), easaSingleAlign, false)
-		cum = cumAfter
-		d.drawTotalsRow(colW, 7, "TOTAL TIME", easaSingleTotCells(cum), easaSingleAlign, true)
-
-		d.drawSignatureBlock()
-	}
 }

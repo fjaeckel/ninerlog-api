@@ -589,6 +589,84 @@ func (d *pdfDoc) drawSignatureBlock() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Logbook pages
+// ─────────────────────────────────────────────────────────────────────────────
+
+// logbookSheet is one column table of a logbook page: R is the per-flight
+// row, T the page totals.
+type logbookSheet[R, T any] struct {
+	groups    []colGroup
+	sub       []string
+	baseW     []float64
+	align     []string
+	span      int    // leading columns merged into the totals label
+	prevLabel string // label of the previous-pages totals row
+	cells     func(R) []string
+	totals    func(T) []string
+}
+
+// pageTotals is a *T that accumulates rows of type R and other totals.
+type pageTotals[R, T any] interface {
+	*T
+	add(R)
+	addAll(T)
+}
+
+// spreadSides names the sheets of a spread in page context lines.
+var spreadSides = []string{"Left", "Right"}
+
+// renderLogbookPages draws flights in batches of logRowsPerPage, each batch
+// on one page per sheet with three totals rows, and the signature block on
+// the batch's last page. Two sheets render as a spread framed by blank
+// pages. rows builds a batch's rows in flight order; cum is the opening
+// balance.
+func renderLogbookPages[R, T any, P pageTotals[R, T]](d *pdfDoc, flights []*models.Flight, rows func([]*models.Flight) []R, cum T, sheets ...logbookSheet[R, T]) {
+	g, pdf := d.g, d.pdf
+	spread := len(sheets) > 1
+	widths := make([][]float64, len(sheets))
+	for i, s := range sheets {
+		widths[i] = scaleWidths(s.baseW, g.usableWidth())
+	}
+
+	rpp := g.logRowsPerPage()
+	batches := (len(flights) + rpp - 1) / rpp
+	if spread && len(flights) > 0 {
+		d.addBlankPage()
+	}
+	for num := 1; num <= batches; num++ {
+		batch := flights[(num-1)*rpp : min(num*rpp, len(flights))]
+		page := rows(batch)
+		var pt T
+		for _, r := range page {
+			P(&pt).add(r)
+		}
+		cumAfter := cum
+		P(&cumAfter).addAll(pt)
+
+		for i, s := range sheets {
+			if spread {
+				d.startPage(fmt.Sprintf("Spread %d of %d %s %s", num, batches, emdash(), spreadSides[i]))
+			} else {
+				d.startPage(fmt.Sprintf("Logbook Page %d of %d", num, batches))
+			}
+			d.drawHeader(widths[i], s.groups, s.sub)
+			pdf.SetFont("Helvetica", "", g.fontBody)
+			for j, r := range page {
+				d.drawDataRow(widths[i], s.cells(r), s.align, j, batch[j].ID)
+			}
+			d.drawTotalsRow(widths[i], s.span, "TOTAL THIS PAGE", s.totals(pt), s.align, false)
+			d.drawTotalsRow(widths[i], s.span, s.prevLabel, s.totals(cum), s.align, false)
+			d.drawTotalsRow(widths[i], s.span, "TOTAL TIME", s.totals(cumAfter), s.align, true)
+		}
+		d.drawSignatureBlock()
+		cum = cumAfter
+	}
+	if spread && len(flights) > 0 {
+		d.addBlankPage()
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Handler
 // ─────────────────────────────────────────────────────────────────────────────
 
