@@ -365,15 +365,8 @@ func (l *importTypeLookup) typeFor(reg string, date time.Time) string {
 // SIC and multi-pilot time, and a day/night landing or takeoff split, are set
 // with their override flags.
 func buildImportedFlight(userID uuid.UUID, flight generated.FlightCreate, extras importRowExtras) models.Flight {
-	offBlock := safeStr(flight.OffBlockTime)
-	onBlock := safeStr(flight.OnBlockTime)
-
 	totalTime := importedTotalTime(flight)
-
 	flightDate, _ := time.Parse("2006-01-02", flight.Date.String())
-
-	depTime := flight.DepartureTime
-	arrTime := flight.ArrivalTime
 	departureIcao := safeStr(flight.DepartureIcao)
 	arrivalIcao := safeStr(flight.ArrivalIcao)
 
@@ -390,12 +383,21 @@ func buildImportedFlight(userID uuid.UUID, flight generated.FlightCreate, extras
 		ActualInstrumentTime:    getIntOrDefault(flight.ActualInstrumentTime, 0),
 		SimulatedInstrumentTime: getIntOrDefault(flight.SimulatedInstrumentTime, 0),
 		IsSimulator:             isSimulatorCreate(&flight),
-	}
-	if flight.Holds != nil {
-		newFlight.Holds = *flight.Holds
-	}
-	if flight.ApproachesCount != nil {
-		newFlight.ApproachesCount = *flight.ApproachesCount
+		Holds:                   getIntOrDefault(flight.Holds, 0),
+		ApproachesCount:         getIntOrDefault(flight.ApproachesCount, 0),
+		IsIPC:                   flight.IsIpc != nil && *flight.IsIpc,
+		IsFlightReview:          flight.IsFlightReview != nil && *flight.IsFlightReview,
+		Route:                   flight.Route,
+		OffBlockTime:            nonEmptyCopy(flight.OffBlockTime),
+		OnBlockTime:             nonEmptyCopy(flight.OnBlockTime),
+		DepartureTime:           nonEmptyCopy(flight.DepartureTime),
+		ArrivalTime:             nonEmptyCopy(flight.ArrivalTime),
+		Remarks:                 flight.Remarks,
+		InstructorName:          flight.InstructorName,
+		InstructorComments:      flight.InstructorComments,
+		DualGivenTime:           getIntOrDefault(flight.DualGivenTime, 0),
+		FSTDType:                flight.FstdType,
+		SimulatedFlightTime:     getIntOrDefault(flight.SimulatedFlightTime, 0),
 	}
 	if flight.Approaches != nil {
 		for _, a := range *flight.Approaches {
@@ -411,38 +413,7 @@ func buildImportedFlight(userID uuid.UUID, flight generated.FlightCreate, extras
 			newFlight.Approaches = append(newFlight.Approaches, entry)
 		}
 	}
-	if flight.IsIpc != nil {
-		newFlight.IsIPC = *flight.IsIpc
-	}
-	if flight.IsFlightReview != nil {
-		newFlight.IsFlightReview = *flight.IsFlightReview
-	}
 	declarePICWhileDual(&newFlight, flight.IsPic)
-	if flight.Route != nil {
-		newFlight.Route = flight.Route
-	}
-	if offBlock != "" {
-		newFlight.OffBlockTime = &offBlock
-	}
-	if onBlock != "" {
-		newFlight.OnBlockTime = &onBlock
-	}
-	if depTime != nil && *depTime != "" {
-		newFlight.DepartureTime = depTime
-	}
-	if arrTime != nil && *arrTime != "" {
-		newFlight.ArrivalTime = arrTime
-	}
-	if flight.Remarks != nil {
-		newFlight.Remarks = flight.Remarks
-	}
-	if flight.InstructorName != nil {
-		newFlight.InstructorName = flight.InstructorName
-	}
-	if flight.InstructorComments != nil {
-		newFlight.InstructorComments = flight.InstructorComments
-	}
-	newFlight.DualGivenTime = getIntOrDefault(flight.DualGivenTime, 0)
 	// An imported night or cross-country value is stored as an override,
 	// capped at block time.
 	if flight.NightTime != nil {
@@ -470,23 +441,15 @@ func buildImportedFlight(userID uuid.UUID, flight generated.FlightCreate, extras
 	}
 	// A non-zero day/night landing split is stored as an override; landings
 	// counted only in the total column are added to the day landings.
-	if extras.landingsDay != nil || extras.landingsNight != nil {
-		day, night := getIntOrDefault(extras.landingsDay, 0), getIntOrDefault(extras.landingsNight, 0)
-		if day+night > 0 {
-			day += max(newFlight.AllLandings-day-night, 0)
-			newFlight.LandingsDay, newFlight.LandingsNight = day, night
-			newFlight.LandingsDayOverride, newFlight.LandingsNightOverride = true, true
-		}
+	if day, night := getIntOrDefault(extras.landingsDay, 0), getIntOrDefault(extras.landingsNight, 0); day+night > 0 {
+		day += max(newFlight.AllLandings-day-night, 0)
+		newFlight.LandingsDay, newFlight.LandingsNight = day, night
+		newFlight.LandingsDayOverride, newFlight.LandingsNightOverride = true, true
 	}
-	if flight.TakeoffsDay != nil || flight.TakeoffsNight != nil {
-		day, night := getIntOrDefault(flight.TakeoffsDay, 0), getIntOrDefault(flight.TakeoffsNight, 0)
-		if day+night > 0 {
-			newFlight.TakeoffsDay, newFlight.TakeoffsNight = day, night
-			newFlight.TakeoffsDayOverride, newFlight.TakeoffsNightOverride = true, true
-		}
+	if day, night := getIntOrDefault(flight.TakeoffsDay, 0), getIntOrDefault(flight.TakeoffsNight, 0); day+night > 0 {
+		newFlight.TakeoffsDay, newFlight.TakeoffsNight = day, night
+		newFlight.TakeoffsDayOverride, newFlight.TakeoffsNightOverride = true, true
 	}
-	newFlight.FSTDType = flight.FstdType
-	newFlight.SimulatedFlightTime = getIntOrDefault(flight.SimulatedFlightTime, 0)
 
 	if flight.CrewMembers != nil {
 		for _, cm := range *flight.CrewMembers {
@@ -497,6 +460,14 @@ func buildImportedFlight(userID uuid.UUID, flight generated.FlightCreate, extras
 		}
 	}
 	return newFlight
+}
+
+// nonEmptyCopy returns a copy of *p, or nil when p is nil or empty.
+func nonEmptyCopy(p *string) *string {
+	if s := safeStr(p); s != "" {
+		return &s
+	}
+	return nil
 }
 
 // collectMultiPilotRegistrations returns the canonical registrations of the
@@ -547,14 +518,6 @@ func collectAircraftFromRows(rows []map[string]string, mappings map[string]gener
 		return nil
 	}
 
-	firstValue := func(row map[string]string, cols []string, normalize func(string) string) string {
-		for _, col := range cols {
-			if v := normalize(row[col]); v != "" {
-				return v
-			}
-		}
-		return ""
-	}
 	upper := func(v string) string { return strings.ToUpper(strings.TrimSpace(v)) }
 
 	found := make(map[string]string)
@@ -562,11 +525,11 @@ func collectAircraftFromRows(rows []map[string]string, mappings map[string]gener
 		if isSelected != nil && !isSelected(i+1) {
 			continue
 		}
-		reg := firstValue(row, regCols, registration.Canonical)
+		reg := firstColumnValue(row, regCols, registration.Canonical)
 		if reg == "" {
 			continue
 		}
-		typeCode := firstValue(row, typeCols, upper)
+		typeCode := firstColumnValue(row, typeCols, upper)
 		if existing, seen := found[reg]; !seen || (existing == "" && typeCode != "") {
 			found[reg] = typeCode
 		}
@@ -574,38 +537,46 @@ func collectAircraftFromRows(rows []map[string]string, mappings map[string]gener
 	return found
 }
 
+// firstColumnValue returns the first non-empty normalized value of row's cols.
+func firstColumnValue(row map[string]string, cols []string, normalize func(string) string) string {
+	for _, col := range cols {
+		if v := normalize(row[col]); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// duplicateToleranceMinutes is the time difference within which two flights match.
+const duplicateToleranceMinutes = 6
+
+// findDuplicate returns the ID of the existing flight or session that a mapped
+// row duplicates, or nil.
 func findDuplicate(flight generated.FlightCreate, existing []*models.Flight) *openapi_types.UUID {
+	sim := isSimulatorCreate(&flight)
+	date := flight.Date.String()
+	within := func(a, b int) bool { return max(a-b, b-a) <= duplicateToleranceMinutes }
+	sameAirport := func(stored *string, imported string) bool {
+		if stored == nil {
+			return imported == ""
+		}
+		return strings.EqualFold(*stored, imported)
+	}
 	for _, e := range existing {
-		if e.Date.Format("2006-01-02") != flight.Date.String() {
+		if e.Date.Format("2006-01-02") != date || e.IsSimulator != sim {
 			continue
 		}
-		if sim := isSimulatorCreate(&flight); sim != e.IsSimulator {
-			continue
-		} else if sim {
-			diff := e.SimulatedFlightTime - getIntOrDefault(flight.SimulatedFlightTime, 0)
-			if strings.EqualFold(safeStr(e.FSTDType), safeStr(flight.FstdType)) && max(diff, -diff) <= 6 {
-				id := openapi_types.UUID(e.ID)
-				return &id
-			}
-			continue
+		var match bool
+		if sim {
+			match = strings.EqualFold(safeStr(e.FSTDType), safeStr(flight.FstdType)) &&
+				within(e.SimulatedFlightTime, getIntOrDefault(flight.SimulatedFlightTime, 0))
+		} else {
+			match = strings.EqualFold(e.AircraftReg, safeStr(flight.AircraftReg)) &&
+				sameAirport(e.DepartureICAO, safeStr(flight.DepartureIcao)) &&
+				sameAirport(e.ArrivalICAO, safeStr(flight.ArrivalIcao)) &&
+				within(e.TotalTime, importedTotalTime(flight))
 		}
-		if !strings.EqualFold(e.AircraftReg, safeStr(flight.AircraftReg)) {
-			continue
-		}
-		dep, arr := safeStr(flight.DepartureIcao), safeStr(flight.ArrivalIcao)
-		depMatch := (e.DepartureICAO != nil && strings.EqualFold(*e.DepartureICAO, dep)) ||
-			(e.DepartureICAO == nil && dep == "")
-		arrMatch := (e.ArrivalICAO != nil && strings.EqualFold(*e.ArrivalICAO, arr)) ||
-			(e.ArrivalICAO == nil && arr == "")
-		if !depMatch || !arrMatch {
-			continue
-		}
-		// Total time within ±6 minutes tolerance
-		diff := e.TotalTime - importedTotalTime(flight)
-		if diff < 0 {
-			diff = -diff
-		}
-		if diff <= 6 {
+		if match {
 			id := openapi_types.UUID(e.ID)
 			return &id
 		}
