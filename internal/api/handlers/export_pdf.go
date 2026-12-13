@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-pdf/fpdf"
 	"github.com/google/uuid"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // maxPDFExportFlights caps how many flights a single PDF export will render.
@@ -683,9 +685,8 @@ func dropEmptyRows(flights []*models.Flight) []*models.Flight {
 
 // ExportFlightsPDF implements GET /exports/pdf
 func (h *APIHandler) ExportFlightsPDF(c *gin.Context, params generated.ExportFlightsPDFParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -712,29 +713,7 @@ func (h *APIHandler) ExportFlightsPDF(c *gin.Context, params generated.ExportFli
 	flights = dropEmptyRows(flights)
 	h.attachCrewMembers(c.Request.Context(), flights)
 
-	classFiltered := false
-	if params.LogbookLicenseId != nil {
-		licenseID := uuid.UUID(*params.LogbookLicenseId)
-		classRatings, err := h.classRatingService.ListClassRatings(c.Request.Context(), licenseID, userID)
-		if err == nil && len(classRatings) > 0 {
-			classFiltered = true
-			allowedClasses := make(map[string]bool)
-			for _, cr := range classRatings {
-				allowedClasses[string(cr.ClassType)] = true
-			}
-			aircraftList, _ := h.aircraftService.ListAircraft(c.Request.Context(), userID)
-			classes := fleetClasses{service.NewFleetIndex(aircraftList)}
-			var filtered []*models.Flight
-			for _, f := range flights {
-				acClass := classOf(classes, f)
-				if acClass != "" && allowedClasses[acClass] {
-					filtered = append(filtered, f)
-				}
-			}
-			flights = filtered
-		}
-	}
-
+	flights, classFiltered := h.filterToLicenceClasses(c.Request.Context(), userID, params.LogbookLicenseId, flights)
 	sortFlightsChronological(flights)
 
 	// Prior experience opens the balance on every sheet; omitted for a
@@ -793,7 +772,8 @@ func (h *APIHandler) ExportFlightsPDF(c *gin.Context, params generated.ExportFli
 	case "summary":
 		pdf = generateSummaryPDF(flights, geom, userName, baseline)
 	default:
-		pdf = generateEASAPDF(flights, geom, h, c, userID, layout, baseline, sigs, strict)
+		classes := h.fleetClassLookup(c.Request.Context(), userID)
+		pdf = renderEASAWith(flights, geom, classes, userName, layout, baseline, sigs, strict)
 	}
 	name := fmt.Sprintf("ninerlog_%s_%s_%s_%s.pdf",
 		format, layout, strings.ToLower(geom.sizeName), time.Now().Format("2006-01-02"))
@@ -806,6 +786,37 @@ func (h *APIHandler) ExportFlightsPDF(c *gin.Context, params generated.ExportFli
 	if err := pdf.Output(c.Writer); err != nil {
 		slog.Error("pdf export output error", "error", err)
 	}
+}
+
+// fleetClassLookup returns the class lookup over the user's fleet.
+func (h *APIHandler) fleetClassLookup(ctx context.Context, userID uuid.UUID) fleetClasses {
+	aircraftList, _ := h.aircraftService.ListAircraft(ctx, userID)
+	return fleetClasses{service.NewFleetIndex(aircraftList)}
+}
+
+// filterToLicenceClasses keeps the flights flown in a class rated on the
+// licence, reporting whether a filter applied. A nil licence, or one without
+// class ratings, keeps every flight.
+func (h *APIHandler) filterToLicenceClasses(ctx context.Context, userID uuid.UUID, licenseID *openapi_types.UUID, flights []*models.Flight) ([]*models.Flight, bool) {
+	if licenseID == nil {
+		return flights, false
+	}
+	classRatings, err := h.classRatingService.ListClassRatings(ctx, uuid.UUID(*licenseID), userID)
+	if err != nil || len(classRatings) == 0 {
+		return flights, false
+	}
+	allowed := make(map[string]bool)
+	for _, cr := range classRatings {
+		allowed[string(cr.ClassType)] = true
+	}
+	classes := h.fleetClassLookup(ctx, userID)
+	var filtered []*models.Flight
+	for _, f := range flights {
+		if acClass := classOf(classes, f); acClass != "" && allowed[acClass] {
+			filtered = append(filtered, f)
+		}
+	}
+	return filtered, true
 }
 
 // Layout identifiers for the `layout` query parameter.

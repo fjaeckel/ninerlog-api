@@ -4,9 +4,7 @@ import (
 	"fmt"
 
 	"github.com/fjaeckel/ninerlog-api/internal/models"
-	"github.com/fjaeckel/ninerlog-api/internal/service"
 	"github.com/fjaeckel/ninerlog-api/internal/service/flightrules"
-	"github.com/gin-gonic/gin"
 	"github.com/go-pdf/fpdf"
 	"github.com/google/uuid"
 )
@@ -253,12 +251,6 @@ var (
 		7, "TOTAL FROM PREVIOUS PAGES", easaSingleCells, easaSingleTotCells,
 	}
 )
-
-func generateEASAPDF(flights []*models.Flight, g pageGeometry, h *APIHandler, c *gin.Context, userID uuid.UUID, layout string, b *models.FlightBaseline, sigs map[uuid.UUID]*models.FlightSignature, strict *strictExport) *fpdf.Fpdf {
-	aircraftList, _ := h.aircraftService.ListAircraft(c.Request.Context(), userID)
-	userName := h.getUserNameFromContext(c)
-	return renderEASAWith(flights, g, fleetClasses{service.NewFleetIndex(aircraftList)}, userName, layout, b, sigs, strict)
-}
 
 // renderEASAWith renders the EASA PDF with the audit trail of a strict-mode
 // export; a nil strict renders the standard document.

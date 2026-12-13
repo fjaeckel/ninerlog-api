@@ -102,9 +102,8 @@ func (p exportPrefs) formatDecimal(minutes int) string {
 
 // ExportFlightsCSV implements GET /exports/csv
 func (h *APIHandler) ExportFlightsCSV(c *gin.Context, params generated.ExportFlightsCSVParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
