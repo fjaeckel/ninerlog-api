@@ -4,6 +4,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -174,7 +175,7 @@ func (h *APIHandler) PreviewImport(c *gin.Context) {
 
 	// Store the mappings for the confirm step.
 	sessionMu.Lock()
-	session.mappings = append(session.mappings[:0], req.Mappings...)
+	session.mappings = slices.Clone(req.Mappings)
 	sessionMu.Unlock()
 
 	existingFlights, _ := h.flightService.ListFlights(c.Request.Context(), userID, nil)

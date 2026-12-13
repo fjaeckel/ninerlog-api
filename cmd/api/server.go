@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	_ "net/http/pprof" // #nosec G108 -- pprof is opt-in via PPROF_ENABLED and runs on a separate port
 	"os"
@@ -14,17 +15,17 @@ import (
 	"github.com/fjaeckel/ninerlog-api/internal/service/cloudbackup"
 )
 
-// startPprofServer serves /debug/pprof/ on PPROF_PORT (default 6060) when
-// PPROF_ENABLED=true.
+// startPprofServer serves /debug/pprof/ on PPROF_HOST:PPROF_PORT (default
+// 127.0.0.1:6060) when PPROF_ENABLED=true.
 func startPprofServer() {
 	if os.Getenv("PPROF_ENABLED") != "true" {
 		return
 	}
-	pprofPort := envOr("PPROF_PORT", "6060")
+	addr := net.JoinHostPort(envOr("PPROF_HOST", "127.0.0.1"), envOr("PPROF_PORT", "6060"))
 	go func() {
-		slog.Info("pprof debug server listening", "addr", ":"+pprofPort+"/debug/pprof/")
+		slog.Info("pprof debug server listening", "addr", addr+"/debug/pprof/")
 		pprofSrv := &http.Server{
-			Addr:              ":" + pprofPort,
+			Addr:              addr,
 			ReadTimeout:       30 * time.Second,
 			WriteTimeout:      30 * time.Second,
 			ReadHeaderTimeout: 10 * time.Second,

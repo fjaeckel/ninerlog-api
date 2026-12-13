@@ -691,7 +691,8 @@ Admin-only endpoints (caller must be an admin — the `users.is_admin` flag or t
 - **Release check** — a daily background lookup of the newest published release per
   component (`internal/updatecheck`), surfaced in the admin console and as
   `app_update_available`. Opt out with `UPDATE_CHECK_ENABLED=false`.
-- **Profiling** — optional pprof server when `PPROF_ENABLED=true`. See
+- **Profiling** — optional pprof server when `PPROF_ENABLED=true`, on
+  `PPROF_HOST:PPROF_PORT` (default `127.0.0.1:6060`, unauthenticated). See
   [PERFORMANCE.md](./PERFORMANCE.md).
 - **Structured logging, panic recovery, security headers, CORS, rate limiting** — see the
   middleware chain in [ARCHITECTURE.md](./ARCHITECTURE.md).

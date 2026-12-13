@@ -321,6 +321,10 @@ docker exec -i ninerlog-perf-db psql -U perfuser -d ninerlog_perf < test/perform
 
 ### Run Profiling
 
+The pprof server listens on `PPROF_HOST:PPROF_PORT`, default `127.0.0.1:6060`, and has no
+authentication. `docker-compose.perf.yaml` sets `PPROF_HOST=0.0.0.0` inside the container and
+publishes the port on the host's loopback only.
+
 ```bash
 cd ninerlog-api
 

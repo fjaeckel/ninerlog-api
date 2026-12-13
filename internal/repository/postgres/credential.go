@@ -90,12 +90,12 @@ func (r *credentialRepository) Update(ctx context.Context, credential *models.Cr
 		UPDATE credentials
 		SET credential_type = $1, credential_number = $2, issue_date = $3,
 		    expiry_date = $4, issuing_authority = $5, notes = $6, updated_at = $7
-		WHERE id = $8
+		WHERE id = $8 AND user_id = $9
 	`
 	result, err := r.db.ExecContext(ctx, query,
 		credential.CredentialType, credential.CredentialNumber, credential.IssueDate,
 		credential.ExpiryDate, credential.IssuingAuthority, credential.Notes,
-		time.Now(), credential.ID,
+		time.Now(), credential.ID, credential.UserID,
 	)
 	if err != nil {
 		return err
