@@ -49,7 +49,7 @@ func TestHobbsFlightLogging(t *testing.T) {
 	assertStr(t, "saved method", f["flightTimeMethod"], "hobbs")
 	assertInt(t, "total", gi(f, "totalTime"), 78)
 	assertInt(t, "PIC", gi(f, "picTime"), 78)
-	requireStatus(t, c.PUT("/flights/"+id, map[string]interface{}{"offBlockTime": "08:00", "onBlockTime": "11:00", "totalTime": 999}), 200)
+	requireStatus(t, c.PUT("/flights/"+id, map[string]interface{}{"offBlockTime": "08:00", "onBlockTime": "11:00", "totalTime": 78}), 200)
 	assertInt(t, "timestamps cannot override Hobbs", gi(read(id), "totalTime"), 78)
 	requireStatus(t, c.PATCH("/users/me", map[string]interface{}{"defaultFlightTimeMethod": "block"}), 200)
 	assertStr(t, "saved method unaffected", read(id)["flightTimeMethod"], "hobbs")
@@ -106,4 +106,67 @@ func TestManualFlightIndependentCredits(t *testing.T) {
 	r.MustJSON(t, &f)
 	assertInt(t, "explicit zero PIC", gi(f, "picTime"), 0)
 	assertInt(t, "automatic dual", gi(f, "dualTime"), 90)
+}
+
+func TestHobbsUpdateCompatibility(t *testing.T) {
+	c := NewE2EClient(t)
+	registerAndLogin(t, c, uniqueEmail("hobbscompat"), "SecurePass123!", "Compat Pilot")
+	read := func(id string) map[string]interface{} {
+		t.Helper()
+		r := c.GET("/flights/" + id)
+		requireStatus(t, r, 200)
+		var f map[string]interface{}
+		r.MustJSON(t, &f)
+		return f
+	}
+	create := func(body map[string]interface{}) string {
+		t.Helper()
+		r := c.POST("/flights", body)
+		requireStatus(t, r, 201)
+		var f map[string]interface{}
+		r.MustJSON(t, &f)
+		return f["id"].(string)
+	}
+	base := func() map[string]interface{} {
+		return map[string]interface{}{"date": today(), "aircraftReg": "N12345", "aircraftType": "C172", "departureIcao": "EDDF", "arrivalIcao": "EDDM", "landings": 1}
+	}
+
+	hobbs := base()
+	hobbs["flightTimeMethod"], hobbs["hobbsStartTenths"], hobbs["hobbsEndTenths"] = "hobbs", 15234, 15247
+	hobbs["offBlockTime"], hobbs["onBlockTime"] = "08:00", "10:00"
+	hobbsID := create(hobbs)
+	requireStatus(t, c.PUT("/flights/"+hobbsID, map[string]interface{}{"totalTime": 90}), 200)
+	f := read(hobbsID)
+	assertInt(t, "Hobbs totalTime edit is entered", gi(f, "totalTime"), 90)
+	assertInt(t, "entered total stored", gi(f, "manualTotalTime"), 90)
+	assertStr(t, "Hobbs method kept", f["flightTimeMethod"], "hobbs")
+	assertInt(t, "Hobbs end kept", gi(f, "hobbsEndTenths"), 15247)
+
+	entered := base()
+	entered["flightTimeMethod"], entered["manualTotalTime"] = "manual", 90
+	enteredID := create(entered)
+	requireStatus(t, c.PUT("/flights/"+enteredID, map[string]interface{}{"totalTime": 100}), 200)
+	assertInt(t, "entered totalTime edit", gi(read(enteredID), "totalTime"), 100)
+
+	echo := read(enteredID)
+	delete(echo, "id")
+	requireStatus(t, c.PUT("/flights/"+enteredID, echo), 200)
+	assertInt(t, "full echo keeps the entered total", gi(read(enteredID), "manualTotalTime"), 100)
+	requireStatus(t, c.PUT("/flights/"+enteredID, map[string]interface{}{"manualTotalTime": 80, "totalTime": 95}), 400)
+	requireStatus(t, c.PUT("/flights/"+enteredID, map[string]interface{}{"manualTotalTime": 80, "totalTime": 100}), 200)
+	assertInt(t, "new entered total with echoed totalTime", gi(read(enteredID), "totalTime"), 80)
+
+	clocks := base()
+	clocks["flightTimeMethod"], clocks["hobbsStartTenths"], clocks["hobbsEndTenths"] = "hobbs", 15234, 15247
+	clocks["offBlockTime"], clocks["onBlockTime"] = "08:00", "10:00"
+	clocksID := create(clocks)
+	requireStatus(t, c.PUT("/flights/"+clocksID, map[string]interface{}{"offBlockTime": nil, "onBlockTime": nil}), 200)
+	f = read(clocksID)
+	if f["offBlockTime"] != nil || f["onBlockTime"] != nil {
+		t.Fatalf("clocks not cleared: %v %v", f["offBlockTime"], f["onBlockTime"])
+	}
+	assertInt(t, "Hobbs total after clearing clocks", gi(f, "totalTime"), 78)
+	requireStatus(t, c.PUT("/flights/"+clocksID, map[string]interface{}{"departureTime": "08:10"}), 200)
+	requireStatus(t, c.PUT("/flights/"+clocksID, map[string]interface{}{"departureTime": nil, "hobbsEndTenths": 15249}), 400)
+	requireStatus(t, c.PUT("/flights/"+clocksID, map[string]interface{}{"departureTime": nil, "hobbsEndTenths": 15249, "clockTimePolicy": "recalculate"}), 200)
 }

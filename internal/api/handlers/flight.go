@@ -296,7 +296,7 @@ func (h *APIHandler) CreateFlight(c *gin.Context) {
 		flight.ArrivalTime = req.ArrivalTime
 		totalTime, err := selectedFlightMinutes(&flight)
 		if err != nil {
-			h.sendError(c, http.StatusBadRequest, err.Error())
+			h.sendError(c, http.StatusBadRequest, flightTimeErrorMessage(err))
 			return
 		}
 
@@ -456,6 +456,10 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 		h.sendFlightError(c, err, "Failed to retrieve flight")
 		return
 	}
+	if flight.SignatureID != nil {
+		h.sendError(c, http.StatusConflict, flightLockedMessage)
+		return
+	}
 
 	isSession := flight.IsSimulator
 	if req.IsSimulator != nil {
@@ -467,7 +471,7 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 		return
 	}
 	if err := reviewClockRemoval(flight, &req); err != nil {
-		h.sendError(c, http.StatusBadRequest, err.Error())
+		h.sendError(c, http.StatusBadRequest, flightTimeErrorMessage(err))
 		return
 	}
 	// Apply updates
@@ -532,7 +536,7 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 	}
 
 	if err := applyFlightTimeUpdate(flight, &req); err != nil {
-		h.sendError(c, http.StatusBadRequest, err.Error())
+		h.sendError(c, http.StatusBadRequest, flightTimeErrorMessage(err))
 		return
 	}
 

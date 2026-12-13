@@ -97,7 +97,7 @@ func TestClockRemovalRequiresExplicitReview(t *testing.T) {
 	off, on := "02:00", "04:00"
 	f := models.Flight{FlightTimeMethod: "hobbs", OffBlockTime: &off, OnBlockTime: &on, NightTime: 78, LandingsNight: 1, AllLandings: 1, TakeoffsNight: 1}
 	var req generated.UpdateFlightJSONRequestBody
-	require.NoError(t, json.Unmarshal([]byte(`{"offBlockTime":null,"onBlockTime":null}`), &req))
+	require.NoError(t, json.Unmarshal([]byte(`{"offBlockTime":null,"onBlockTime":null,"flightTimeMethod":"hobbs"}`), &req))
 	require.Error(t, reviewClockRemoval(&f, &req))
 	require.NoError(t, json.Unmarshal([]byte(`{"offBlockTime":null,"onBlockTime":null,"clockTimePolicy":"preserve"}`), &req))
 	require.NoError(t, reviewClockRemoval(&f, &req))
@@ -126,7 +126,7 @@ func TestBlockWithOverrideRequiresClockRemovalPolicy(t *testing.T) {
 	off, on, duration := "08:00", "09:00", 67
 	f := models.Flight{FlightTimeMethod: models.FlightTimeBlock, OffBlockTime: &off, OnBlockTime: &on, ManualTotalTime: &duration}
 	var req generated.UpdateFlightJSONRequestBody
-	require.NoError(t, json.Unmarshal([]byte(`{"offBlockTime":null}`), &req))
+	require.NoError(t, json.Unmarshal([]byte(`{"offBlockTime":null,"manualTotalTime":67}`), &req))
 	require.Error(t, reviewClockRemoval(&f, &req))
 	require.NoError(t, json.Unmarshal([]byte(`{"offBlockTime":null,"clockTimePolicy":"preserve"}`), &req))
 	require.NoError(t, reviewClockRemoval(&f, &req))
@@ -158,7 +158,7 @@ func TestImportMappingChecksDurationBounds(t *testing.T) {
 func TestExplicitRecordedDurationRejectsConflictingLegacyTotal(t *testing.T) {
 	f := models.Flight{FlightTimeMethod: models.FlightTimeBlock, TotalTime: 90}
 	var req generated.UpdateFlightJSONRequestBody
-	require.NoError(t, json.Unmarshal([]byte(`{"manualTotalTime":83,"totalTime":90}`), &req))
+	require.NoError(t, json.Unmarshal([]byte(`{"manualTotalTime":83,"totalTime":100}`), &req))
 	require.ErrorContains(t, applyFlightTimeUpdate(&f, &req), "totalTime conflicts with manualTotalTime")
 	require.Equal(t, 90, f.TotalTime)
 	require.Nil(t, f.ManualTotalTime)

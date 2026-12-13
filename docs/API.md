@@ -987,7 +987,41 @@ Updates retain an omitted method and omitted readings. Switching to block requir
 pair of block timestamps unless an explicit total is retained. Meter observations remain in the
 record unless explicitly cleared with JSON null. Editing unrelated fields preserves recorded totals.
 Simulator entries reject Hobbs methods/readings; passenger entries retain the readings but log
-zero flight time, following the existing passenger rules.
+zero flight time, following the existing passenger rules. Converting a Hobbs or Entered flight,
+or one with an entered total, to an FSTD session (`isSimulator: true`) returns 400 unless the
+same request sends `flightTimeMethod: "block"` and null `hobbsStartTenths`, `hobbsEndTenths` and
+`manualTotalTime`; the message names those fields, and nothing is cleared implicitly.
+
+`PUT /flights/{id}` and `totalTime`:
+
+- A block flight without an entered total keeps the legacy rules: a complete pair of new block
+  times recomputes `totalTime` and wins over a `totalTime` in the same request; otherwise
+  `totalTime` is stored as sent.
+- On a Hobbs or Entered flight, a flight with an entered total, or a request that changes
+  `flightTimeMethod`, a `totalTime` equal to the stored total, the stored source minutes or the
+  minutes the updated source resolves to is an echo and changes nothing. Any other value is
+  the pilot setting the total: it is stored as `manualTotalTime`, so it stays authoritative,
+  and the method and Hobbs readings are kept.
+- Block times sent for such a flight are stored; they recompute the total only on a block flight
+  without an entered total.
+- A request that changes `manualTotalTime` and sends a `totalTime` that is not an echo and
+  differs from the resolved total returns 400. Echoing the stored pair, including a passenger
+  flight's stored `totalTime` of 0 with its `manualTotalTime`, succeeds.
+- A Hobbs or entered duration over 24 hours (1440 minutes) returns 400; legacy block totals are
+  not bounded.
+
+Clearing `offBlockTime`, `onBlockTime`, `departureTime` or `arrivalTime` on a Hobbs, Entered or
+entered-total flight takes an optional `clockTimePolicy`: `preserve` freezes the night time and
+take-off/landing splits as overrides, `recalculate` resets the automatic night time. Without a
+policy the clocks are cleared and the regular auto-calculation runs, as for any older client;
+the policy is required (400) only when the request also sends `flightTimeMethod`,
+`manualTotalTime`, `hobbsStartTenths` or `hobbsEndTenths`. A signed flight answers 409 before
+any of these validations.
+
+Times of day on create and update accept `HH:MM` or `HH:MM:SS`; fractional seconds and a zone
+suffix (`Z`, `+02`, `+02:00`) are dropped. Departure and arrival times are otherwise stored as
+sent; invalid block times return 400 `Invalid block times format`. Flight time errors carry
+fixed messages.
 
 CSV import adds the target fields `flightTimeMethod`, `hobbsStart`, `hobbsEnd`,
 `manualTotalTime`, `picTime`, `dualTime`, `picTimeOverride` and `dualTimeOverride`. Only the
@@ -1021,8 +1055,9 @@ The Entered source (API enum `manual`) requires a positive `manualTotalTime` in 
 minutes. Block and Hobbs entries may use the same field to keep a recorded total without
 discarding their optional clocks or meter readings. The recorded total survives edits and
 recalculation until explicitly removed. An older client's `totalTime` echo does not change
-an existing recorded duration. To set it, use `manualTotalTime`; a request that supplies
-both an explicit duration and a conflicting legacy total is rejected.
+an existing recorded duration; a changed `totalTime` sets it, as described above. Strict mode
+treats `manualTotalTime` as an override: entering or raising it after the flight day is a
+correction, and under a downward-only licence it must not exceed the source minutes.
 
 `overridePicTime` and `overrideDualTime` on create or update are optional independent minute credits.
 Echoed `picTime` and `dualTime` response fields do not change these credits.

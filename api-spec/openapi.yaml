@@ -7705,7 +7705,7 @@ components:
       default: block
       description: >-
         Selected duration source: block uses off/on-block timestamps, Hobbs uses meter readings,
-        and Entered (manual) uses manualTotalTime. An explicit manualTotalTime is authoritative
+        and Entered (enum value `manual`) uses manualTotalTime. An explicit manualTotalTime is authoritative
         without removing saved observations. An omitted create method uses block when block times
         are supplied, otherwise it uses the user's default. An omitted update method keeps the saved method.
         Legacy records without a method are block flights. Preference changes
@@ -7849,7 +7849,12 @@ components:
           type: integer
           minimum: 0
           example: 150
-          description: Total block time in minutes (off-block to on-block)
+          description: >-
+            Total flight time in minutes, resolved from flightTimeMethod: block flights use
+            off-block to on-block time, Hobbs flights (end - start) x 6, and Entered (`manual`)
+            flights manualTotalTime. A manualTotalTime on a block or Hobbs flight is an entered
+            total that overrides the calculation. 0 for an FSTD session and for a passenger
+            flight.
         isPic:
           type: boolean
           example: true
@@ -7868,12 +7873,16 @@ components:
           type: integer
           minimum: 0
           example: 150
-          description: Pilot-in-command block time in minutes (computed from isPic and totalTime)
+          description: >-
+            Pilot-in-command time in minutes. Derived from the crew roles and totalTime unless
+            picTimeOverride is true, in which case it is the independently entered credit.
         dualTime:
           type: integer
           minimum: 0
           example: 0
-          description: Dual instruction block time in minutes (computed from isDual and totalTime)
+          description: >-
+            Dual instruction received in minutes. Derived from the crew roles and totalTime unless
+            dualTimeOverride is true, in which case it is the independently entered credit.
         nightTime:
           type: integer
           minimum: 0
@@ -8136,7 +8145,11 @@ components:
         `offBlockTime` and `onBlockTime`; Hobbs flights require `hobbsStartTenths`
         and `hobbsEndTenths` instead. An explicit `manualTotalTime` makes source observations
         optional. Entered (`manual`) flights always require `manualTotalTime`.
-        Missing required fields or invalid readings return 400.
+        Missing required fields or invalid readings return 400, as does a Hobbs or entered
+        duration over 24 hours (1440 minutes).
+
+        Times of day accept `HH:MM` or `HH:MM:SS`; fractional seconds and a zone suffix
+        (`Z`, `+02`, `+02:00`) are dropped.
 
         For an FSTD session (`isSimulator: true`) they must be omitted — a training
         device is not flown between places and has no block times. The session
@@ -8149,8 +8162,8 @@ components:
         manualTotalTime:
           type: integer
           minimum: 1
-          maximum: 2147483647
-          description: Explicit recorded duration in integer minutes. Required for the Entered (`manual`) source; when present on block or Hobbs entries, overrides calculation until explicitly cleared. Original source observations are retained.
+          maximum: 1440
+          description: Entered total in integer minutes. Required for the Entered (`manual`) source; when present on block or Hobbs entries, overrides calculation until explicitly cleared. Original source observations are retained. Over 1440 (24 hours) returns 400.
         flightTimeMethod:
           $ref: '#/components/schemas/FlightTimeMethod'
         hobbsStartTenths:
@@ -8217,7 +8230,7 @@ components:
         overridePicTime:
           type: integer
           minimum: 0
-          description: Explicit PIC credit in minutes. Omit for crew-based calculation. Bounded by totalTime.
+          description: Explicit PIC credit in minutes. Omit for crew-based calculation. Each credit is bounded by totalTime. Entered PIC and dual credits together must stay within totalTime unless the flight is declared PIC-while-dual (isPic and isDual, 14 CFR §61.51(e)(1)(i)); only then do their shared minutes count once.
         dualTime:
           type: integer
           minimum: 0
@@ -8226,7 +8239,7 @@ components:
         overrideDualTime:
           type: integer
           minimum: 0
-          description: Explicit dual received credit in minutes. Omit for crew-based calculation. Bounded by totalTime.
+          description: Explicit dual received credit in minutes. Omit for crew-based calculation. Each credit is bounded by totalTime. Entered PIC and dual credits together must stay within totalTime unless the flight is declared PIC-while-dual (isPic and isDual, 14 CFR §61.51(e)(1)(i)); only then do their shared minutes count once.
         ifrTime:
           type: integer
           minimum: 0
@@ -8382,11 +8395,17 @@ components:
         clockTimePolicy:
           type: string
           enum: [preserve, recalculate]
-          description: Required when removing clock evidence from a non-block entry. Preserve explicitly retains recorded night and event splits; recalculate resets only automatic values.
+          description: >-
+            Applies when the update clears offBlockTime, onBlockTime, departureTime or arrivalTime
+            on a Hobbs, Entered or entered-total flight. Preserve freezes the recorded night time and
+            take-off/landing splits as overrides; recalculate resets the automatic night time.
+            Required (400 otherwise) only when the same request also sends flightTimeMethod,
+            manualTotalTime, hobbsStartTenths or hobbsEndTenths; omitted otherwise, the clocks are
+            cleared and the regular auto-calculation runs.
         overridePicTime:
           type: [integer, 'null']
           minimum: 0
-          description: Independent pic credit in minutes; null restores crew-based calculation. Each credit is bounded by totalTime and may overlap the other explicitly entered credit.
+          description: Independent pic credit in minutes; null restores crew-based calculation. Each credit is bounded by totalTime. Entered PIC and dual credits together must stay within totalTime unless the flight is declared PIC-while-dual (isPic and isDual, 14 CFR §61.51(e)(1)(i)); only then do their shared minutes count once.
           x-go-type: nullable.Nullable[int]
           x-go-type-import:
             path: github.com/oapi-codegen/nullable
@@ -8394,7 +8413,7 @@ components:
         overrideDualTime:
           type: [integer, 'null']
           minimum: 0
-          description: Independent dual credit in minutes; null restores crew-based calculation. Each credit is bounded by totalTime and may overlap the other explicitly entered credit.
+          description: Independent dual credit in minutes; null restores crew-based calculation. Each credit is bounded by totalTime. Entered PIC and dual credits together must stay within totalTime unless the flight is declared PIC-while-dual (isPic and isDual, 14 CFR §61.51(e)(1)(i)); only then do their shared minutes count once.
           x-go-type: nullable.Nullable[int]
           x-go-type-import:
             path: github.com/oapi-codegen/nullable
@@ -8402,8 +8421,13 @@ components:
         manualTotalTime:
           type: [integer, 'null']
           minimum: 1
-          maximum: 2147483647
-          description: Explicit recorded duration in integer minutes. Null restores calculation from the saved source. A conflicting totalTime cannot be supplied with a new non-null manualTotalTime.
+          maximum: 1440
+          description: >-
+            Entered total in integer minutes; null restores calculation from the saved source.
+            When the request changes manualTotalTime, a totalTime that is neither the stored
+            total, the stored source minutes nor the minutes the updated source resolves to is a
+            conflict (400); an echo of the stored totalTime is accepted. Over 1440 (24 hours)
+            returns 400.
           x-go-type: nullable.Nullable[int]
           x-go-type-import:
             path: github.com/oapi-codegen/nullable
@@ -8450,7 +8474,11 @@ components:
         offBlockTime:
           type: [string, 'null']
           format: time
-          description: Off-block time (chocks off / engine start) in UTC
+          description: >-
+            Off-block time (chocks off / engine start) in UTC. Always stored. On a block flight
+            without an entered total, a complete pair of block times recomputes totalTime and
+            takes precedence over a totalTime in the same request. On a Hobbs or Entered flight,
+            or one with an entered total, block times never change totalTime.
           x-go-type: nullable.Nullable[string]
           x-go-type-import:
             path: github.com/oapi-codegen/nullable
@@ -8458,7 +8486,7 @@ components:
         onBlockTime:
           type: [string, 'null']
           format: time
-          description: On-block time (chocks on / engine shutdown) in UTC
+          description: On-block time (chocks on / engine shutdown) in UTC. Recomputes totalTime under the same rule as offBlockTime.
           x-go-type: nullable.Nullable[string]
           x-go-type-import:
             path: github.com/oapi-codegen/nullable
@@ -8482,6 +8510,14 @@ components:
         totalTime:
           type: integer
           minimum: 1
+          description: >-
+            On a block flight without an entered total (the legacy case) totalTime is stored as
+            sent, unless block times in the same request recompute it. On any other flight a
+            totalTime equal to the stored totalTime, to the stored source minutes or to the
+            minutes the updated source resolves to changes nothing; any other value sets the
+            entered total: it is stored as manualTotalTime, stays authoritative over later block
+            or Hobbs edits, and keeps flightTimeMethod and the Hobbs readings. Over 1440 (24 hours)
+            on such a flight returns 400.
         ifrTime:
           type: integer
           minimum: 0
@@ -8624,7 +8660,11 @@ components:
           x-go-type-skip-optional-pointer: true
         isSimulator:
           type: boolean
-          description: Switches the entry between flight and FSTD session. Changing it clears the columns that do not apply to the new kind.
+          description: >-
+            Switches the entry between flight and FSTD session. Changing it clears the columns
+            that do not apply to the new kind. A Hobbs or Entered flight, or one with an entered
+            total, converts only when the same request sends flightTimeMethod `block` and null
+            hobbsStartTenths, hobbsEndTenths and manualTotalTime; otherwise 400 names those fields.
         fstdType:
           type: [string, 'null']
           description: FSTD type designation
@@ -11819,7 +11859,12 @@ components:
           type: integer
           minimum: 0
           example: 150
-          description: Total block time in minutes (off-block to on-block)
+          description: >-
+            Total flight time in minutes, resolved from flightTimeMethod: block flights use
+            off-block to on-block time, Hobbs flights (end - start) x 6, and Entered (`manual`)
+            flights manualTotalTime. A manualTotalTime on a block or Hobbs flight is an entered
+            total that overrides the calculation. 0 for an FSTD session and for a passenger
+            flight.
         isPic:
           type: boolean
           example: true
@@ -11832,12 +11877,16 @@ components:
           type: integer
           minimum: 0
           example: 150
-          description: Pilot-in-command block time in minutes (computed from isPic and totalTime)
+          description: >-
+            Pilot-in-command time in minutes. Derived from the crew roles and totalTime unless
+            picTimeOverride is true, in which case it is the independently entered credit.
         dualTime:
           type: integer
           minimum: 0
           example: 0
-          description: Dual instruction block time in minutes (computed from isDual and totalTime)
+          description: >-
+            Dual instruction received in minutes. Derived from the crew roles and totalTime unless
+            dualTimeOverride is true, in which case it is the independently entered credit.
         nightTime:
           type: integer
           minimum: 0
