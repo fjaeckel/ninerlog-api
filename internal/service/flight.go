@@ -85,18 +85,7 @@ func (s *FlightService) CreateFlightChecked(ctx context.Context, flight *models.
 func (s *FlightService) CreateFlightWith(ctx context.Context, flight *models.Flight, opts FlightWriteOptions) error {
 	flight.AircraftReg = registration.Canonical(flight.AircraftReg)
 
-	// Validate text field lengths
-	if err := models.ValidateFlightTextFields(flight); err != nil {
-		return err
-	}
-
-	// Validate basic fields
-	if !flight.IsValid() {
-		return ErrInvalidFlight
-	}
-
-	// Validate time distribution
-	if err := flight.ValidateTimeDistribution(); err != nil {
+	if err := validateFlight(flight); err != nil {
 		return err
 	}
 
@@ -108,6 +97,17 @@ func (s *FlightService) CreateFlightWith(ctx context.Context, flight *models.Fli
 		crew = *opts.Crew
 	}
 	return s.flightRepo.CreateWithCrew(ctx, flight, crew)
+}
+
+// validateFlight checks text lengths, required fields and time distribution.
+func validateFlight(flight *models.Flight) error {
+	if err := models.ValidateFlightTextFields(flight); err != nil {
+		return err
+	}
+	if !flight.IsValid() {
+		return ErrInvalidFlight
+	}
+	return flight.ValidateTimeDistribution()
 }
 
 // GetFlight retrieves a flight by ID and verifies user ownership
@@ -145,35 +145,16 @@ func (s *FlightService) UpdateFlight(ctx context.Context, flight *models.Flight,
 func (s *FlightService) UpdateFlightWith(ctx context.Context, flight *models.Flight, userID uuid.UUID, opts FlightWriteOptions) error {
 	flight.AircraftReg = registration.Canonical(flight.AircraftReg)
 
-	// Verify ownership
-	existing, err := s.flightRepo.GetByID(ctx, flight.ID)
+	existing, err := s.GetFlight(ctx, flight.ID, userID)
 	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return ErrFlightNotFound
-		}
 		return err
-	}
-
-	if existing.UserID != userID {
-		return ErrUnauthorizedFlight
 	}
 
 	if existing.SignatureID != nil {
 		return ErrFlightLocked
 	}
 
-	// Validate text field lengths
-	if err := models.ValidateFlightTextFields(flight); err != nil {
-		return err
-	}
-
-	// Validate basic fields
-	if !flight.IsValid() {
-		return ErrInvalidFlight
-	}
-
-	// Validate time distribution
-	if err := flight.ValidateTimeDistribution(); err != nil {
+	if err := validateFlight(flight); err != nil {
 		return err
 	}
 
@@ -233,17 +214,9 @@ func (s *FlightService) DeleteFlight(ctx context.Context, flightID, userID uuid.
 // DeleteFlightWithReason deletes a flight and verifies user ownership. In
 // strict logbook mode the reason is stored on the void record.
 func (s *FlightService) DeleteFlightWithReason(ctx context.Context, flightID, userID uuid.UUID, reason string) error {
-	// Verify ownership
-	flight, err := s.flightRepo.GetByID(ctx, flightID)
+	flight, err := s.GetFlight(ctx, flightID, userID)
 	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return ErrFlightNotFound
-		}
 		return err
-	}
-
-	if flight.UserID != userID {
-		return ErrUnauthorizedFlight
 	}
 
 	if flight.SignatureID != nil {
