@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -8,6 +9,8 @@ import (
 	"time"
 
 	"github.com/fjaeckel/ninerlog-api/internal/api/generated"
+	"github.com/fjaeckel/ninerlog-api/internal/models"
+	"github.com/fjaeckel/ninerlog-api/internal/service/flightcalc"
 	"github.com/fjaeckel/ninerlog-api/internal/service/flightrules"
 	"github.com/fjaeckel/ninerlog-api/internal/service/importtemplate"
 	"github.com/fjaeckel/ninerlog-api/pkg/registration"
@@ -32,6 +35,8 @@ func mapRowToFlight(row map[string]string, mappings map[string]generated.ImportC
 type importRowExtras struct {
 	// landingsDay and landingsNight are the file's own split; nil when the
 	// row has no value in a mapped split column.
+	picOverride   *bool
+	dualOverride  *bool
 	landingsDay   *int
 	landingsNight *int
 	// selfSIC is set when the row lists the logbook owner with the SIC role.
@@ -125,6 +130,38 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 		case "arrivalTime":
 			flight.ArrivalTime = new(string)
 			setTime(flight.ArrivalTime, val, &timestampDate)
+		case "flightTimeMethod":
+			method := generated.FlightTimeMethod(strings.ToLower(val))
+			if method != generated.FlightTimeMethodBlock && method != generated.FlightTimeMethodHobbs && method != generated.FlightTimeMethodManual {
+				errs = append(errs, fieldError{"flightTimeMethod", models.ErrFlightTimeMethod.Error()})
+			}
+			flight.FlightTimeMethod = &method
+		case "hobbsStart", "hobbsEnd":
+			if reading, err := models.ParseHobbsReading(val); err != nil {
+				errs = append(errs, fieldError{string(mapping.TargetField), err.Error()})
+			} else if mapping.TargetField == "hobbsStart" {
+				flight.HobbsStartTenths = &reading
+			} else {
+				flight.HobbsEndTenths = &reading
+			}
+		case "manualTotalTime":
+			setDuration(&flight.ManualTotalTime, val, mapping)
+		case "picTime":
+			setDuration(&flight.PicTime, val, mapping)
+		case "dualTime":
+			setDuration(&flight.DualTime, val, mapping)
+			if flight.DualTime != nil {
+				dualReceived = *flight.DualTime
+			}
+		case "picTimeOverride", "dualTimeOverride":
+			flag, err := strconv.ParseBool(val)
+			if err != nil {
+				errs = append(errs, fieldError{string(mapping.TargetField), "Invalid override flag"})
+			} else if mapping.TargetField == "picTimeOverride" {
+				extras.picOverride = &flag
+			} else {
+				extras.dualOverride = &flag
+			}
 		case "totalTime":
 			setDuration(&flight.TotalTime, val, mapping)
 		case "isPic":
@@ -277,6 +314,7 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 		errs = append(errs, fieldError{"date", "Date is required"})
 	}
 	if isSession {
+		checkImportedSessionSource(&flight, &errs)
 		return flight, extras, errs
 	}
 
@@ -301,8 +339,75 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 		errs = append(errs, fieldError{"arrivalIcao", "Arrival ICAO is required"})
 	}
 
+	resolveImportedFlightTime(&flight, mappings, extras, &errs)
 	deriveImportedIFRTime(&flight)
 	return flight, extras, errs
+}
+
+// resolveImportedFlightTime sets the row's flight-time method and total. An
+// unset method is hobbs when the row has a meter reading, manual when it has
+// an entered total, and block otherwise.
+func resolveImportedFlightTime(flight *generated.FlightCreate, mappings map[string]generated.ImportColumnMapping, extras importRowExtras, errs *[]fieldError) {
+	if flight.FlightTimeMethod == nil {
+		method := generated.FlightTimeMethodBlock
+		switch {
+		case flight.HobbsStartTenths != nil || flight.HobbsEndTenths != nil:
+			method = generated.FlightTimeMethodHobbs
+		case flight.ManualTotalTime != nil:
+			method = generated.FlightTimeMethodManual
+		}
+		flight.FlightTimeMethod = &method
+	}
+	policy := generated.Calculated
+	for _, mapping := range mappings {
+		if mapping.TargetField == "totalTime" && mapping.TotalTimePolicy != nil {
+			policy = *mapping.TotalTimePolicy
+		}
+	}
+	if !policy.Valid() {
+		*errs = append(*errs, fieldError{"totalTime", "Invalid total-time conflict policy"})
+	}
+	if *flight.FlightTimeMethod == generated.FlightTimeMethodManual && flight.ManualTotalTime == nil {
+		flight.ManualTotalTime = flight.TotalTime
+	}
+	source := models.Flight{
+		FlightTimeMethod: string(*flight.FlightTimeMethod),
+		OffBlockTime:     flight.OffBlockTime, OnBlockTime: flight.OnBlockTime,
+		HobbsStartTenths: flight.HobbsStartTenths, HobbsEndTenths: flight.HobbsEndTenths,
+		ManualTotalTime: flight.ManualTotalTime,
+	}
+	if minutes, err := flightcalc.ResolveFlightMinutes(&source); err != nil {
+		switch {
+		case errors.Is(err, models.ErrManualTime):
+			*errs = append(*errs, fieldError{"manualTotalTime", err.Error()})
+		case errors.Is(err, models.ErrHobbsReadings), errors.Is(err, models.ErrHobbsOrder):
+			*errs = append(*errs, fieldError{"hobbsEnd", err.Error()})
+		}
+	} else if source.ManualTotalTime != nil || flight.TotalTime == nil || *flight.TotalTime == minutes || policy == generated.Calculated {
+		flight.TotalTime = &minutes
+	} else if policy == generated.Recorded {
+		flight.ManualTotalTime = flight.TotalTime
+	} else {
+		*errs = append(*errs, fieldError{"totalTime", fmt.Sprintf("Recorded total %d min differs from calculated %d min; choose which total to use", *flight.TotalTime, minutes)})
+	}
+
+	if extras.picOverride != nil && !*extras.picOverride {
+		flight.PicTime = nil
+	}
+	if extras.dualOverride != nil && !*extras.dualOverride {
+		flight.DualTime = nil
+	}
+}
+
+// checkImportedSessionSource rejects a time source other than block on an
+// FSTD session row.
+func checkImportedSessionSource(flight *generated.FlightCreate, errs *[]fieldError) {
+	switch {
+	case flight.FlightTimeMethod != nil && *flight.FlightTimeMethod == generated.FlightTimeMethodManual || flight.ManualTotalTime != nil:
+		*errs = append(*errs, fieldError{"manualTotalTime", models.ErrManualMethod.Error()})
+	case flight.FlightTimeMethod != nil && *flight.FlightTimeMethod != generated.FlightTimeMethodBlock || flight.HobbsStartTenths != nil || flight.HobbsEndTenths != nil:
+		*errs = append(*errs, fieldError{"flightTimeMethod", models.ErrHobbsMethod.Error()})
+	}
 }
 
 // applyAuxColumns reads the template's auxiliary columns into flight; an
@@ -368,15 +473,7 @@ func deriveImportedIFRTime(flight *generated.FlightCreate) {
 		return
 	}
 	ifrTotal := getIntOrDefault(flight.ActualInstrumentTime, 0) + getIntOrDefault(flight.SimulatedInstrumentTime, 0)
-	totalCap := 0
-	if *flight.OffBlockTime != "" && *flight.OnBlockTime != "" {
-		if m, err := calculateBlockTime(*flight.OffBlockTime, *flight.OnBlockTime); err == nil {
-			totalCap = m
-		}
-	}
-	if totalCap == 0 && flight.TotalTime != nil {
-		totalCap = *flight.TotalTime
-	}
+	totalCap := getIntOrDefault(flight.TotalTime, 0)
 	if totalCap > 0 && ifrTotal > totalCap {
 		ifrTotal = totalCap
 	}
@@ -446,9 +543,13 @@ func addInt(p *int, n int) *int {
 	return &sum
 }
 
-// importedTotalTime returns a mapped row's block time, or its total-time
+// importedTotalTime returns a mapped row's resolved total for a non-block
+// method, else its block time, or its total-time
 // column when it has no block times.
 func importedTotalTime(flight generated.FlightCreate) int {
+	if flight.FlightTimeMethod != nil && *flight.FlightTimeMethod != generated.FlightTimeMethodBlock {
+		return getIntOrDefault(flight.TotalTime, 0)
+	}
 	if off, on := safeStr(flight.OffBlockTime), safeStr(flight.OnBlockTime); off != "" && on != "" {
 		total, _ := calculateBlockTime(off, on)
 		return total

@@ -39,13 +39,17 @@ type Flight struct {
 	ArrivalTime   *string `json:"arrivalTime,omitempty"`   // HH:MM:SS format - landing time (UTC)
 
 	// Flight times (in minutes)
-	TotalTime int  `json:"totalTime"`
-	IsPIC     bool `json:"isPic"`
-	IsDual    bool `json:"isDual"`
-	PICTime   int  `json:"picTime"`
-	DualTime  int  `json:"dualTime"`
-	NightTime int  `json:"nightTime"`
-	IFRTime   int  `json:"ifrTime"`
+	ManualTotalTime  *int   `json:"manualTotalTime,omitempty"`
+	FlightTimeMethod string `json:"flightTimeMethod,omitempty"`
+	HobbsStartTenths *int   `json:"hobbsStartTenths,omitempty"`
+	HobbsEndTenths   *int   `json:"hobbsEndTenths,omitempty"`
+	TotalTime        int    `json:"totalTime"`
+	IsPIC            bool   `json:"isPic"`
+	IsDual           bool   `json:"isDual"`
+	PICTime          int    `json:"picTime"`
+	DualTime         int    `json:"dualTime"`
+	NightTime        int    `json:"nightTime"`
+	IFRTime          int    `json:"ifrTime"`
 
 	// Landings
 	LandingsDay   int `json:"landingsDay"`
@@ -70,6 +74,8 @@ type Flight struct {
 	TakeoffsNightOverride    bool `json:"takeoffsNightOverride,omitempty"`
 	LandingsDayOverride      bool `json:"landingsDayOverride,omitempty"`
 	LandingsNightOverride    bool `json:"landingsNightOverride,omitempty"`
+	PICTimeOverride          bool `json:"picTimeOverride,omitempty"`
+	DualTimeOverride         bool `json:"dualTimeOverride,omitempty"`
 	SICTimeOverride          bool `json:"sicTimeOverride,omitempty"`
 	MultiPilotTimeOverride   bool `json:"multiPilotTimeOverride,omitempty"`
 	NightTimeOverride        bool `json:"nightTimeOverride,omitempty"`
@@ -194,12 +200,9 @@ func (f *Flight) ValidateTimeDistribution() error {
 		return ErrInvalidCrossCountryTime
 	}
 
-	// PIC and dual time share minutes only on a flight logged as both
-	if f.PICTime > 0 && f.DualTime > 0 && !f.IsPICWhileDual() {
+	if f.PICTime > 0 && f.DualTime > 0 && f.IsPIC != f.IsDual && !f.PICTimeOverride && !f.DualTimeOverride {
 		return ErrInvalidTimeDistribution
 	}
-
-	// Pilot function time decomposes total time
 	if f.PICTime+f.PICUSTime+f.SPICTime+f.SICTime+f.DualTime+f.ReliefTime-f.PICDualOverlap() > f.TotalTime {
 		return ErrInvalidFunctionTime
 	}
@@ -239,7 +242,7 @@ func (f *Flight) IsPICWhileDual() bool {
 // PICDualOverlap returns the minutes logged in both the PIC and the dual
 // received column, or 0 unless the flight is logged as both.
 func (f *Flight) PICDualOverlap() int {
-	if !f.IsPICWhileDual() {
+	if !f.IsPICWhileDual() && !f.PICTimeOverride && !f.DualTimeOverride {
 		return 0
 	}
 	return min(f.PICTime, f.DualTime)

@@ -367,7 +367,11 @@ func (l *importTypeLookup) typeFor(reg string, date time.Time) string {
 // SIC and multi-pilot time, and a day/night landing or takeoff split, are set
 // with their override flags.
 func buildImportedFlight(userID uuid.UUID, flight generated.FlightCreate, extras importRowExtras) models.Flight {
-	totalTime := importedTotalTime(flight)
+	method := models.FlightTimeBlock
+	if flight.FlightTimeMethod != nil {
+		method = string(*flight.FlightTimeMethod)
+	}
+	totalTime := getIntOrDefault(flight.TotalTime, 0)
 	flightDate, _ := time.Parse("2006-01-02", flight.Date.String())
 	departureIcao := safeStr(flight.DepartureIcao)
 	arrivalIcao := safeStr(flight.ArrivalIcao)
@@ -380,6 +384,14 @@ func buildImportedFlight(userID uuid.UUID, flight generated.FlightCreate, extras
 		DepartureICAO:           &departureIcao,
 		ArrivalICAO:             &arrivalIcao,
 		TotalTime:               totalTime,
+		FlightTimeMethod:        method,
+		ManualTotalTime:         flight.ManualTotalTime,
+		PICTime:                 getIntOrDefault(flight.PicTime, 0),
+		DualTime:                getIntOrDefault(flight.DualTime, 0),
+		PICTimeOverride:         flight.PicTime != nil,
+		DualTimeOverride:        flight.DualTime != nil,
+		HobbsStartTenths:        flight.HobbsStartTenths,
+		HobbsEndTenths:          flight.HobbsEndTenths,
 		IFRTime:                 getIntOrDefault(flight.IfrTime, 0),
 		AllLandings:             getIntOrDefault(flight.Landings, 0),
 		ActualInstrumentTime:    getIntOrDefault(flight.ActualInstrumentTime, 0),

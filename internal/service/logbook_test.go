@@ -1014,3 +1014,14 @@ func TestLogbookService_LastCorrectedAt(t *testing.T) {
 			e.lbRepo.lastCorrectionsCalls, e.lbRepo.listUserRevisionCalls)
 	}
 }
+
+func TestDiffFlightStatesNormalizesLegacyCreditFlags(t *testing.T) {
+	changes, err := DiffFlightStates([]byte(`{}`), nil, []byte(`{"flight_time_method":"block","pic_time_override":false,"dual_time_override":false}`), nil)
+	if err != nil || len(changes) != 0 {
+		t.Fatalf("unchanged legacy credits: changes=%+v err=%v", changes, err)
+	}
+	changes, err = DiffFlightStates([]byte(`{}`), nil, []byte(`{"pic_time_override":true}`), nil)
+	if err != nil || len(changes) != 1 || changes[0].Field != "picTimeOverride" || changes[0].OldValue != false || changes[0].NewValue != true {
+		t.Fatalf("explicit override change: changes=%+v err=%v", changes, err)
+	}
+}

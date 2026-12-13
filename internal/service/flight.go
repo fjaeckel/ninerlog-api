@@ -104,6 +104,9 @@ func validateFlight(flight *models.Flight) error {
 	if err := models.ValidateFlightTextFields(flight); err != nil {
 		return err
 	}
+	if err := flight.ValidateFlightTimeSource(); err != nil {
+		return err
+	}
 	if !flight.IsValid() {
 		return ErrInvalidFlight
 	}

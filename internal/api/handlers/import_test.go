@@ -247,7 +247,7 @@ func TestMapRowToFlight_MissingRequiredFields(t *testing.T) {
 func TestSuggestGenericCSV_CanonicalFieldAliases(t *testing.T) {
 	headers := []string{
 		"Date", "Aircraft Type", "aircraftReg", "Day Landings", "Night Landings",
-		"PIC", "Total Time", "Departure ICAO", "Arrival ICAO", "Remarks",
+		"PIC", "PICEntered", "T/O", "Land", "Total Time", "Departure ICAO", "Arrival ICAO", "Remarks",
 		"On-Block", "Out-Block",
 	}
 
@@ -264,12 +264,18 @@ func TestSuggestGenericCSV_CanonicalFieldAliases(t *testing.T) {
 		"Day Landings":   "landingsDay",
 		"Night Landings": "landingsNight",
 		"PIC":            "isPic",
+		"PICEntered":     "picTime",
 		"Total Time":     "totalTime",
 		"Departure ICAO": "departureIcao",
 		"Arrival ICAO":   "arrivalIcao",
 		"Remarks":        "remarks",
 		"On-Block":       "onBlockTime",
 		"Out-Block":      "offBlockTime",
+	}
+	for _, col := range []string{"T/O", "Land"} {
+		if got[col] != "" {
+			t.Errorf("ambiguous column %q must not auto-map", col)
+		}
 	}
 	for src, target := range want {
 		if got[src] != target {
@@ -1269,3 +1275,6 @@ func TestCollectAircraftFromRows_TypeMissingEverywhere(t *testing.T) {
 		t.Errorf("got %v, want D-EABC with an empty type", got)
 	}
 }
+
+// These fixtures test the pre-existing calculated-clock path after a pilot
+// explicitly chooses calculated totals. Separate tests cover unresolved conflicts.

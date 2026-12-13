@@ -43,12 +43,20 @@ func ApplyAutoCalculations(flight *models.Flight, userName string, aircraft *fli
 		return
 	}
 
-	// A zero total is recovered from the block times; a non-zero one is kept.
-	if flight.TotalTime == 0 {
-		flight.TotalTime = blockMinutes(flight)
+	if flight.ManualTotalTime != nil || models.EffectiveFlightTimeMethod(flight.FlightTimeMethod) != models.FlightTimeBlock || flight.TotalTime == 0 {
+		if minutes, err := ResolveFlightMinutes(flight); err == nil {
+			flight.TotalTime = minutes
+		}
 	}
 
 	role := determineUserRole(flight, userName, aircraft)
+	if role == rolePassenger {
+		if flight.PICTimeOverride && flight.PICTime > 0 {
+			role = rolePIC
+		} else if flight.DualTimeOverride && flight.DualTime > 0 {
+			role = roleDualReceiving
+		}
+	}
 	flight.IsPassenger = role == rolePassenger
 	if flight.IsPassenger {
 		applyPassengerCalculations(flight)
@@ -179,27 +187,6 @@ func applyPassengerCalculations(flight *models.Flight) {
 	calculateDistance(flight)
 }
 
-// blockMinutes returns the off-block to on-block duration in minutes, or 0
-// when either block time is absent or unparseable. Times after midnight are
-// treated as the following day.
-func blockMinutes(flight *models.Flight) int {
-	if flight.OffBlockTime == nil || flight.OnBlockTime == nil {
-		return 0
-	}
-	off, err := parseTimeOfDay(flight.Date, *flight.OffBlockTime)
-	if err != nil {
-		return 0
-	}
-	on, err := parseTimeOfDay(flight.Date, *flight.OnBlockTime)
-	if err != nil {
-		return 0
-	}
-	if !on.After(off) {
-		on = on.Add(24 * time.Hour)
-	}
-	return int(on.Sub(off).Minutes())
-}
-
 // determineUserRole is a thin wrapper over flightrules.DetermineRole.
 func determineUserRole(flight *models.Flight, userName string, aircraft *flightrules.AircraftFacts) userPilotRole {
 	return flightrules.DetermineRole(flight, userName, aircraft)
@@ -233,6 +220,15 @@ func derivedFunctionMinutes(flight *models.Flight) int {
 // receives instruction: PIC time then equals dual time (14 CFR
 // §61.51(e)(1)(i)). Any other role clears the declaration.
 func calculatePICDual(flight *models.Flight, role userPilotRole) {
+	pic, dual := flight.PICTime, flight.DualTime
+	defer func() {
+		if flight.PICTimeOverride {
+			flight.PICTime = pic
+		}
+		if flight.DualTimeOverride {
+			flight.DualTime = dual
+		}
+	}()
 	switch role {
 	case roleDualReceiving:
 		picWhileDual := flight.IsPICWhileDual()
@@ -306,7 +302,7 @@ func calculateNightTime(flight *models.Flight) {
 // pilot — means the flight is not solo, as does any declared PICUS, SPIC,
 // examiner or relief time (each implies another pilot on board).
 func calculateSoloTime(flight *models.Flight, userName string) {
-	if !flight.IsPIC || flight.IsDual {
+	if !flight.IsPIC || flight.IsDual || flight.PICTime == 0 || flight.DualTime > 0 {
 		flight.SoloTime = 0
 		return
 	}
@@ -320,7 +316,7 @@ func calculateSoloTime(flight *models.Flight, userName string) {
 			return
 		}
 	}
-	flight.SoloTime = flight.TotalTime
+	flight.SoloTime = min(flight.TotalTime, flight.PICTime)
 }
 
 func calculateCrossCountryTime(flight *models.Flight) {
