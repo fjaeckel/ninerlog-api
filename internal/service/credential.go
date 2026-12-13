@@ -59,15 +59,8 @@ func (s *CredentialService) ListCredentialsUpdatedSince(ctx context.Context, use
 }
 
 func (s *CredentialService) UpdateCredential(ctx context.Context, credential *models.Credential, userID uuid.UUID) error {
-	existing, err := s.credentialRepo.GetByID(ctx, credential.ID)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return ErrCredentialNotFound
-		}
+	if _, err := s.GetCredential(ctx, credential.ID, userID); err != nil {
 		return err
-	}
-	if existing.UserID != userID {
-		return ErrUnauthorizedCredential
 	}
 	if err := models.ValidateCredentialTextFields(credential); err != nil {
 		return err
@@ -79,15 +72,8 @@ func (s *CredentialService) UpdateCredential(ctx context.Context, credential *mo
 }
 
 func (s *CredentialService) DeleteCredential(ctx context.Context, id, userID uuid.UUID) error {
-	credential, err := s.credentialRepo.GetByID(ctx, id)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return ErrCredentialNotFound
-		}
+	if _, err := s.GetCredential(ctx, id, userID); err != nil {
 		return err
-	}
-	if credential.UserID != userID {
-		return ErrUnauthorizedCredential
 	}
 	return s.credentialRepo.Delete(ctx, id)
 }

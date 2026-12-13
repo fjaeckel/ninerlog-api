@@ -222,15 +222,9 @@ func (s *ContactService) SearchContacts(ctx context.Context, userID uuid.UUID, q
 // completed instructor signature, and entries not linked to the contact, are
 // excluded; the repository enforces that boundary in SQL.
 func (s *ContactService) UpdateContact(ctx context.Context, contact *models.Contact, userID uuid.UUID) (int, error) {
-	existing, err := s.contactRepo.GetByID(ctx, contact.ID)
+	existing, err := s.GetContact(ctx, contact.ID, userID)
 	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return 0, ErrContactNotFound
-		}
 		return 0, err
-	}
-	if existing.UserID != userID {
-		return 0, ErrUnauthorizedContact
 	}
 	contact.Name = strings.TrimSpace(contact.Name)
 	if contact.Name == "" {
@@ -259,15 +253,8 @@ func (s *ContactService) UpdateContact(ctx context.Context, contact *models.Cont
 // row keeps the name it was logged with. Deleting is always allowed, even for
 // a contact referenced by signed flights.
 func (s *ContactService) DeleteContact(ctx context.Context, id, userID uuid.UUID) error {
-	contact, err := s.contactRepo.GetByID(ctx, id)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return ErrContactNotFound
-		}
+	if _, err := s.GetContact(ctx, id, userID); err != nil {
 		return err
-	}
-	if contact.UserID != userID {
-		return ErrUnauthorizedContact
 	}
 	return s.contactRepo.Delete(ctx, id)
 }
