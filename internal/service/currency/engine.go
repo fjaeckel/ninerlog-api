@@ -398,8 +398,7 @@ func recencyFinalize(withCheck bool) func(ctx context.Context, rt *ratingRuntime
 		rt.since = rt.rule.window.rollingSince(rt.now)
 		progress, err := rt.fetchProgress(ctx)
 		if err != nil {
-			rt.result.Status = StatusUnknown
-			rt.result.setMsg(MsgRatingEvaluationFailed, nil)
+			rt.result.setEvaluationFailed()
 			return
 		}
 		rt.result.Progress = progress
@@ -409,8 +408,7 @@ func recencyFinalize(withCheck bool) func(ctx context.Context, rt *ratingRuntime
 		if withCheck {
 			checkDate, err := rt.lastProficiencyCheck(ctx)
 			if err != nil {
-				rt.result.Status = StatusUnknown
-				rt.result.setMsg(MsgRatingEvaluationFailed, nil)
+				rt.result.setEvaluationFailed()
 				return
 			}
 			reqCheck := profCheckRequirement(checkDate)
@@ -420,6 +418,12 @@ func recencyFinalize(withCheck bool) func(ctx context.Context, rt *ratingRuntime
 		rt.result.Requirements = reqs
 		setRecencyStatus(rt.result, met)
 	}
+}
+
+// setEvaluationFailed marks the result unknown because its flight data could not be read.
+func (r *ClassRatingCurrency) setEvaluationFailed() {
+	r.Status = StatusUnknown
+	r.setMsg(MsgRatingEvaluationFailed, nil)
 }
 
 // setRecencyStatus sets a recency rule's status and message.

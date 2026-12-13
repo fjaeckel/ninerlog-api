@@ -319,7 +319,7 @@ evaluator-registry engine in `internal/service/currency` (handlers in
 
 ## Import & export
 
-- **Import** (`internal/api/handlers/import.go`) — upload a file
+- **Import** (`internal/api/handlers/import*.go`) — upload a file
   (CSV/XLSX) → preview → confirm. Restoring a JSON backup is `POST /users/me/data`
   (`internal/api/handlers/user_data.go`, `internal/service/cloudbackup/restore.go`).
   Import sessions are tracked (history endpoints).
@@ -611,7 +611,7 @@ currency lapses.
   trigger) holds it and nothing is sent. A failed send deletes the claim, so the next run
   retries; a failed log write is logged as an error and nothing is sent.
 - **Scheduler** — `NotificationService.StartBackgroundChecker(ctx, interval)` runs in a
-  goroutine started by `main.go`; the interval comes from `GetCheckInterval()`
+  goroutine started by `startWorkers` (`cmd/api/workers.go`); the interval comes from `GetCheckInterval()`
   (`NOTIFICATION_CHECK_INTERVAL`, default 1h). An unparseable, zero or negative value logs
   a warning and uses the 1h default.
 - **Delivery** — emails are sent via `pkg/email` (SMTP) using localized templates
@@ -631,7 +631,7 @@ back up their data to their own storage on a schedule.
 
 - **Providers** (`internal/service/cloudbackup/provider`) — pluggable `Provider` interface
   with `s3`, `sftp`, and `webdav` implementations registered into a provider registry in
-  `main.go`. S3 uses `minio-go`, SFTP uses `pkg/sftp`, WebDAV uses `gowebdav`.
+  `newBackupScheduler` (`cmd/api/wiring.go`). S3 uses `minio-go`, SFTP uses `pkg/sftp`, WebDAV uses `gowebdav`.
 - **Destinations** (`destinations.go`) — CRUD; provider config plus schedule and retention
   count. Credentials are **AES-256-GCM encrypted** at rest (`pkg/cryptoutil`); the key
   comes from the environment, never the database.

@@ -45,18 +45,9 @@ func (h *APIHandler) respondCustomReportError(c *gin.Context, err error) {
 	}
 }
 
-func (h *APIHandler) customReportUser(c *gin.Context) (uuid.UUID, bool) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
-		return uuid.Nil, false
-	}
-	return userID, true
-}
-
 // ListCustomReports implements GET /reports/custom.
 func (h *APIHandler) ListCustomReports(c *gin.Context) {
-	userID, ok := h.customReportUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}
@@ -70,7 +61,7 @@ func (h *APIHandler) ListCustomReports(c *gin.Context) {
 
 // CreateCustomReport implements POST /reports/custom.
 func (h *APIHandler) CreateCustomReport(c *gin.Context) {
-	userID, ok := h.customReportUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}
@@ -90,7 +81,7 @@ func (h *APIHandler) CreateCustomReport(c *gin.Context) {
 
 // PreviewCustomReport implements POST /reports/custom/preview.
 func (h *APIHandler) PreviewCustomReport(c *gin.Context) {
-	userID, ok := h.customReportUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}
@@ -109,7 +100,7 @@ func (h *APIHandler) PreviewCustomReport(c *gin.Context) {
 
 // ReorderCustomReports implements PUT /reports/custom/order.
 func (h *APIHandler) ReorderCustomReports(c *gin.Context) {
-	userID, ok := h.customReportUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}
@@ -128,7 +119,7 @@ func (h *APIHandler) ReorderCustomReports(c *gin.Context) {
 
 // GetCustomReport implements GET /reports/custom/{reportId}.
 func (h *APIHandler) GetCustomReport(c *gin.Context, reportID generated.CustomReportId) {
-	userID, ok := h.customReportUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}
@@ -142,7 +133,7 @@ func (h *APIHandler) GetCustomReport(c *gin.Context, reportID generated.CustomRe
 
 // UpdateCustomReport implements PUT /reports/custom/{reportId}.
 func (h *APIHandler) UpdateCustomReport(c *gin.Context, reportID generated.CustomReportId) {
-	userID, ok := h.customReportUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}
@@ -162,7 +153,7 @@ func (h *APIHandler) UpdateCustomReport(c *gin.Context, reportID generated.Custo
 
 // DeleteCustomReport implements DELETE /reports/custom/{reportId}.
 func (h *APIHandler) DeleteCustomReport(c *gin.Context, reportID generated.CustomReportId) {
-	userID, ok := h.customReportUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}
@@ -175,7 +166,7 @@ func (h *APIHandler) DeleteCustomReport(c *gin.Context, reportID generated.Custo
 
 // GetCustomReportResult implements GET /reports/custom/{reportId}/result.
 func (h *APIHandler) GetCustomReportResult(c *gin.Context, reportID generated.CustomReportId) {
-	userID, ok := h.customReportUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}
@@ -189,7 +180,7 @@ func (h *APIHandler) GetCustomReportResult(c *gin.Context, reportID generated.Cu
 
 // ExportCustomReport implements GET /reports/custom/{reportId}/export.
 func (h *APIHandler) ExportCustomReport(c *gin.Context, reportID generated.CustomReportId, params generated.ExportCustomReportParams) {
-	userID, ok := h.customReportUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}

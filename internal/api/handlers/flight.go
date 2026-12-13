@@ -76,9 +76,8 @@ func (h *APIHandler) applyFlightFilters(ctx context.Context, userID uuid.UUID, p
 // ListFlights implements GET /flights
 // (GET /flights)
 func (h *APIHandler) ListFlights(c *gin.Context, params generated.ListFlightsParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -243,9 +242,8 @@ func convertFlightTotals(t models.FlightTotals) generated.FlightTotals {
 // CreateFlight implements POST /flights
 // (POST /flights)
 func (h *APIHandler) CreateFlight(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -303,10 +301,7 @@ func (h *APIHandler) CreateFlight(c *gin.Context) {
 		flight.PICTime = totalTime
 	}
 
-	// Set route if provided
-	if req.Route != nil {
-		flight.Route = req.Route
-	}
+	flight.Route = req.Route
 
 	// Set takeoffs with manual override flags if provided
 	if req.TakeoffsDay != nil {
@@ -326,9 +321,7 @@ func (h *APIHandler) CreateFlight(c *gin.Context) {
 		flight.CrossCountryTimeOverride = true
 	}
 
-	if req.Remarks != nil {
-		flight.Remarks = req.Remarks
-	}
+	flight.Remarks = req.Remarks
 
 	// New fields: instructor, comments, advanced times
 	flight.InstructorName = req.InstructorName
@@ -348,26 +341,14 @@ func (h *APIHandler) CreateFlight(c *gin.Context) {
 	if req.IfrTime == nil || *req.IfrTime == 0 {
 		flight.IFRTime = flight.ActualInstrumentTime + flight.SimulatedInstrumentTime
 	}
-	if req.Holds != nil {
-		flight.Holds = *req.Holds
-	}
-	if req.ApproachesCount != nil {
-		flight.ApproachesCount = *req.ApproachesCount
-	}
-	if req.IsIpc != nil {
-		flight.IsIPC = *req.IsIpc
-	}
-	if req.IsFlightReview != nil {
-		flight.IsFlightReview = *req.IsFlightReview
-	}
-	if req.IsProficiencyCheck != nil {
-		flight.IsProficiencyCheck = *req.IsProficiencyCheck
-	}
-	if req.LaunchMethod != nil {
-		if *req.LaunchMethod != "null" {
-			lm := string(*req.LaunchMethod)
-			flight.LaunchMethod = &lm
-		}
+	assignIfSet(&flight.Holds, req.Holds)
+	assignIfSet(&flight.ApproachesCount, req.ApproachesCount)
+	assignIfSet(&flight.IsIPC, req.IsIpc)
+	assignIfSet(&flight.IsFlightReview, req.IsFlightReview)
+	assignIfSet(&flight.IsProficiencyCheck, req.IsProficiencyCheck)
+	if req.LaunchMethod != nil && *req.LaunchMethod != "null" {
+		lm := string(*req.LaunchMethod)
+		flight.LaunchMethod = &lm
 	}
 
 	// Phase 6c: PIC Name, Multi-Pilot Time, FSTD Type, Approaches, Endorsements
@@ -377,35 +358,12 @@ func (h *APIHandler) CreateFlight(c *gin.Context) {
 	flight.FSTDType = req.FstdType
 	flight.Endorsements = req.Endorsements
 
-	// Parse structured approaches
 	if req.Approaches != nil {
-		for _, a := range *req.Approaches {
-			entry := models.ApproachEntry{Type: string(a.Type)}
-			if a.Airport != nil {
-				entry.Airport = a.Airport
-			}
-			if a.Runway != nil {
-				entry.Runway = a.Runway
-			}
-			flight.Approaches = append(flight.Approaches, entry)
-		}
+		flight.Approaches = approachesFromRequest(*req.Approaches)
 		flight.ApproachesCount = len(flight.Approaches)
 	}
-
-	// Parse crew members; names are trimmed here, before
-	// ApplyAutoCalculations and ResolvePICNameForSave read them.
 	if req.CrewMembers != nil {
-		for _, cm := range *req.CrewMembers {
-			member := models.FlightCrewMember{
-				Name: strings.TrimSpace(cm.Name),
-				Role: models.CrewRole(cm.Role),
-			}
-			if cm.ContactId != nil {
-				cid := uuid.UUID(*cm.ContactId)
-				member.ContactID = &cid
-			}
-			flight.CrewMembers = append(flight.CrewMembers, member)
-		}
+		flight.CrewMembers = crewFromRequest(*req.CrewMembers)
 	}
 
 	userName := h.getUserNameFromContext(c)
@@ -444,19 +402,14 @@ func (h *APIHandler) CreateFlight(c *gin.Context) {
 // GetFlight implements GET /flights/{flightId}
 // (GET /flights/{flightId})
 func (h *APIHandler) GetFlight(c *gin.Context, flightId generated.FlightId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
 	flight, err := h.flightService.GetFlight(c.Request.Context(), uuid.UUID(flightId), userID)
 	if err != nil {
-		if errors.Is(err, service.ErrFlightNotFound) || errors.Is(err, service.ErrUnauthorizedFlight) {
-			h.sendError(c, http.StatusNotFound, "Flight not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve flight")
+		h.sendFlightError(c, err, "Failed to retrieve flight")
 		return
 	}
 
@@ -474,9 +427,8 @@ func (h *APIHandler) GetFlight(c *gin.Context, flightId generated.FlightId) {
 // UpdateFlight implements PUT /flights/{flightId}
 // (PUT /flights/{flightId})
 func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -489,11 +441,7 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 	// Get existing flight
 	flight, err := h.flightService.GetFlight(c.Request.Context(), uuid.UUID(flightId), userID)
 	if err != nil {
-		if errors.Is(err, service.ErrFlightNotFound) || errors.Is(err, service.ErrUnauthorizedFlight) {
-			h.sendError(c, http.StatusNotFound, "Flight not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve flight")
+		h.sendFlightError(c, err, "Failed to retrieve flight")
 		return
 	}
 
@@ -506,21 +454,11 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 		}
 		flight.Date = flightDate
 	}
-	if req.AircraftReg != nil {
-		flight.AircraftReg = *req.AircraftReg
-	}
-	if req.AircraftType != nil {
-		flight.AircraftType = *req.AircraftType
-	}
-	if req.IsSimulator != nil {
-		flight.IsSimulator = *req.IsSimulator
-	}
-	if req.IfrTime != nil {
-		flight.IFRTime = *req.IfrTime
-	}
-	if req.Landings != nil {
-		flight.AllLandings = *req.Landings
-	}
+	assignIfSet(&flight.AircraftReg, req.AircraftReg)
+	assignIfSet(&flight.AircraftType, req.AircraftType)
+	assignIfSet(&flight.IsSimulator, req.IsSimulator)
+	assignIfSet(&flight.IFRTime, req.IfrTime)
+	assignIfSet(&flight.AllLandings, req.Landings)
 	applyNullable(&flight.DepartureICAO, req.DepartureIcao)
 	applyNullable(&flight.ArrivalICAO, req.ArrivalIcao)
 	applyNullable(&flight.OffBlockTime, req.OffBlockTime)
@@ -538,48 +476,20 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 	applyNullable(&flight.InstructorName, req.InstructorName)
 	applyNullable(&flight.InstructorComments, req.InstructorComments)
 	applyOverride(&flight.SICTime, &flight.SICTimeOverride, req.SicTime)
-	if req.DualGivenTime != nil {
-		flight.DualGivenTime = *req.DualGivenTime
-	}
-	if req.PicusTime != nil {
-		flight.PICUSTime = *req.PicusTime
-	}
-	if req.SpicTime != nil {
-		flight.SPICTime = *req.SpicTime
-	}
-	if req.ExaminerTime != nil {
-		flight.ExaminerTime = *req.ExaminerTime
-	}
-	if req.ReliefTime != nil {
-		flight.ReliefTime = *req.ReliefTime
-	}
-	if req.SimulatedFlightTime != nil {
-		flight.SimulatedFlightTime = *req.SimulatedFlightTime
-	}
-	if req.GroundTrainingTime != nil {
-		flight.GroundTrainingTime = *req.GroundTrainingTime
-	}
-	if req.ActualInstrumentTime != nil {
-		flight.ActualInstrumentTime = *req.ActualInstrumentTime
-	}
-	if req.SimulatedInstrumentTime != nil {
-		flight.SimulatedInstrumentTime = *req.SimulatedInstrumentTime
-	}
-	if req.Holds != nil {
-		flight.Holds = *req.Holds
-	}
-	if req.ApproachesCount != nil {
-		flight.ApproachesCount = *req.ApproachesCount
-	}
-	if req.IsIpc != nil {
-		flight.IsIPC = *req.IsIpc
-	}
-	if req.IsFlightReview != nil {
-		flight.IsFlightReview = *req.IsFlightReview
-	}
-	if req.IsProficiencyCheck != nil {
-		flight.IsProficiencyCheck = *req.IsProficiencyCheck
-	}
+	assignIfSet(&flight.DualGivenTime, req.DualGivenTime)
+	assignIfSet(&flight.PICUSTime, req.PicusTime)
+	assignIfSet(&flight.SPICTime, req.SpicTime)
+	assignIfSet(&flight.ExaminerTime, req.ExaminerTime)
+	assignIfSet(&flight.ReliefTime, req.ReliefTime)
+	assignIfSet(&flight.SimulatedFlightTime, req.SimulatedFlightTime)
+	assignIfSet(&flight.GroundTrainingTime, req.GroundTrainingTime)
+	assignIfSet(&flight.ActualInstrumentTime, req.ActualInstrumentTime)
+	assignIfSet(&flight.SimulatedInstrumentTime, req.SimulatedInstrumentTime)
+	assignIfSet(&flight.Holds, req.Holds)
+	assignIfSet(&flight.ApproachesCount, req.ApproachesCount)
+	assignIfSet(&flight.IsIPC, req.IsIpc)
+	assignIfSet(&flight.IsFlightReview, req.IsFlightReview)
+	assignIfSet(&flight.IsProficiencyCheck, req.IsProficiencyCheck)
 	applyNullable(&flight.LaunchMethod, req.LaunchMethod)
 	// Phase 6c fields
 	applyNullable(&flight.PICName, req.PicName)
@@ -587,32 +497,11 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 	applyNullable(&flight.FSTDType, req.FstdType)
 	applyNullable(&flight.Endorsements, req.Endorsements)
 	if req.Approaches != nil {
-		flight.Approaches = nil
-		for _, a := range *req.Approaches {
-			entry := models.ApproachEntry{Type: string(a.Type)}
-			if a.Airport != nil {
-				entry.Airport = a.Airport
-			}
-			if a.Runway != nil {
-				entry.Runway = a.Runway
-			}
-			flight.Approaches = append(flight.Approaches, entry)
-		}
+		flight.Approaches = approachesFromRequest(*req.Approaches)
 		flight.ApproachesCount = len(flight.Approaches)
 	}
 	if req.CrewMembers != nil {
-		flight.CrewMembers = nil
-		for _, cm := range *req.CrewMembers {
-			member := models.FlightCrewMember{
-				Name: strings.TrimSpace(cm.Name),
-				Role: models.CrewRole(cm.Role),
-			}
-			if cm.ContactId != nil {
-				cid := uuid.UUID(*cm.ContactId)
-				member.ContactID = &cid
-			}
-			flight.CrewMembers = append(flight.CrewMembers, member)
-		}
+		flight.CrewMembers = crewFromRequest(*req.CrewMembers)
 	}
 
 	// Recalculate totalTime from block times if either was updated
@@ -679,7 +568,7 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 
 	if err := h.flightService.UpdateFlightWith(c.Request.Context(), flight, userID, opts); err != nil {
 		if errors.Is(err, service.ErrFlightLocked) {
-			h.sendError(c, http.StatusConflict, "This flight is locked by a completed signature. Void the signature to make changes.")
+			h.sendError(c, http.StatusConflict, flightLockedMessage)
 			return
 		}
 		if errors.Is(err, service.ErrFlightNotFound) || errors.Is(err, service.ErrUnauthorizedFlight) {
@@ -704,9 +593,8 @@ func (h *APIHandler) UpdateFlight(c *gin.Context, flightId generated.FlightId) {
 // DeleteFlight implements DELETE /flights/{flightId}
 // (DELETE /flights/{flightId})
 func (h *APIHandler) DeleteFlight(c *gin.Context, flightId generated.FlightId, params generated.DeleteFlightParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -721,14 +609,10 @@ func (h *APIHandler) DeleteFlight(c *gin.Context, flightId generated.FlightId, p
 
 	if err := h.flightService.DeleteFlightWithReason(c.Request.Context(), uuid.UUID(flightId), userID, reason); err != nil {
 		if errors.Is(err, service.ErrFlightLocked) {
-			h.sendError(c, http.StatusConflict, "This flight is locked by a completed signature. Void the signature to make changes.")
+			h.sendError(c, http.StatusConflict, flightLockedMessage)
 			return
 		}
-		if errors.Is(err, service.ErrFlightNotFound) || errors.Is(err, service.ErrUnauthorizedFlight) {
-			h.sendError(c, http.StatusNotFound, "Flight not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to delete flight")
+		h.sendFlightError(c, err, "Failed to delete flight")
 		return
 	}
 
@@ -738,6 +622,9 @@ func (h *APIHandler) DeleteFlight(c *gin.Context, flightId generated.FlightId, p
 
 // maxReasonLen bounds correctionReason and the delete reason.
 const maxReasonLen = 500
+
+// flightLockedMessage is the 409 message for a write to a signed flight.
+const flightLockedMessage = "This flight is locked by a completed signature. Void the signature to make changes."
 
 // sendOverrideError answers 422 override_exceeds_calculated for err and
 // reports whether it did.
@@ -828,24 +715,12 @@ func convertToGeneratedFlight(f *models.Flight) generated.Flight {
 		flight.ArrivalIcao = f.ArrivalICAO
 		flight.ArrivalAirportName = lookupAirportName(*f.ArrivalICAO)
 	}
-	if f.OffBlockTime != nil {
-		flight.OffBlockTime = f.OffBlockTime
-	}
-	if f.OnBlockTime != nil {
-		flight.OnBlockTime = f.OnBlockTime
-	}
-	if f.DepartureTime != nil {
-		flight.DepartureTime = f.DepartureTime
-	}
-	if f.ArrivalTime != nil {
-		flight.ArrivalTime = f.ArrivalTime
-	}
-	if f.Route != nil {
-		flight.Route = f.Route
-	}
-	if f.Remarks != nil {
-		flight.Remarks = f.Remarks
-	}
+	flight.OffBlockTime = f.OffBlockTime
+	flight.OnBlockTime = f.OnBlockTime
+	flight.DepartureTime = f.DepartureTime
+	flight.ArrivalTime = f.ArrivalTime
+	flight.Route = f.Route
+	flight.Remarks = f.Remarks
 	if f.SignatureID != nil {
 		sigID := openapi_types.UUID(*f.SignatureID)
 		flight.SignatureId = &sigID
@@ -914,6 +789,32 @@ func convertToGeneratedFlight(f *models.Flight) generated.Flight {
 	return flight
 }
 
+// approachesFromRequest converts request approach entries to models.
+func approachesFromRequest(in []generated.ApproachEntryInput) []models.ApproachEntry {
+	var out []models.ApproachEntry
+	for _, a := range in {
+		out = append(out, models.ApproachEntry{Type: string(a.Type), Airport: a.Airport, Runway: a.Runway})
+	}
+	return out
+}
+
+// crewFromRequest converts request crew entries to models, trimming names.
+func crewFromRequest(in []generated.FlightCrewMemberInput) []models.FlightCrewMember {
+	var out []models.FlightCrewMember
+	for _, cm := range in {
+		member := models.FlightCrewMember{
+			Name: strings.TrimSpace(cm.Name),
+			Role: models.CrewRole(cm.Role),
+		}
+		if cm.ContactId != nil {
+			cid := uuid.UUID(*cm.ContactId)
+			member.ContactID = &cid
+		}
+		out = append(out, member)
+	}
+	return out
+}
+
 func getIntOrDefault(val *int, def int) int {
 	if val != nil {
 		return *val
@@ -932,20 +833,13 @@ func ptrBool(v bool) *bool {
 // calculateBlockTime computes total block time in minutes from off-block and on-block time strings (HH:MM:SS).
 // Handles overnight flights (on-block before off-block crosses midnight).
 func calculateBlockTime(offBlock, onBlock string) (int, error) {
-	offT, err := time.Parse("15:04:05", offBlock)
+	offT, err := parseClockTime(offBlock)
 	if err != nil {
-		// Try HH:MM format as well
-		offT, err = time.Parse("15:04", offBlock)
-		if err != nil {
-			return 0, fmt.Errorf("invalid off-block time format: %s", offBlock)
-		}
+		return 0, fmt.Errorf("invalid off-block time format: %s", offBlock)
 	}
-	onT, err := time.Parse("15:04:05", onBlock)
+	onT, err := parseClockTime(onBlock)
 	if err != nil {
-		onT, err = time.Parse("15:04", onBlock)
-		if err != nil {
-			return 0, fmt.Errorf("invalid on-block time format: %s", onBlock)
-		}
+		return 0, fmt.Errorf("invalid on-block time format: %s", onBlock)
 	}
 
 	duration := onT.Sub(offT)
@@ -961,6 +855,14 @@ func calculateBlockTime(offBlock, onBlock string) (int, error) {
 	return minutes, nil
 }
 
+// parseClockTime parses HH:MM:SS or HH:MM.
+func parseClockTime(s string) (time.Time, error) {
+	if t, err := time.Parse("15:04:05", s); err == nil {
+		return t, nil
+	}
+	return time.Parse("15:04", s)
+}
+
 // declarePICWhileDual applies the request's isPic declaration ahead of
 // auto-calculation: true logs the flight as both PIC and dual received, false
 // clears it, omitted keeps the flight's current flags.
@@ -970,4 +872,9 @@ func declarePICWhileDual(flight *models.Flight, isPic *bool) {
 	}
 	flight.IsPIC = *isPic
 	flight.IsDual = *isPic
+}
+
+// sendFlightError sends 404 for a missing or foreign flight, else 500 with fallback.
+func (h *APIHandler) sendFlightError(c *gin.Context, err error, fallback string) {
+	h.sendNotFoundOr500(c, err, "Flight not found", fallback, service.ErrFlightNotFound, service.ErrUnauthorizedFlight)
 }

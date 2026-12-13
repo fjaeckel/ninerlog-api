@@ -45,9 +45,8 @@ func (h *APIHandler) WebauthnRegisterOptions(c *gin.Context) {
 	if !h.requireWebAuthn(c) {
 		return
 	}
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -68,9 +67,8 @@ func (h *APIHandler) WebauthnRegisterVerify(c *gin.Context) {
 	if !h.requireWebAuthn(c) {
 		return
 	}
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -180,9 +178,8 @@ func (h *APIHandler) ListWebauthnCredentials(c *gin.Context) {
 	if !h.requireWebAuthn(c) {
 		return
 	}
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	creds, err := h.webauthnService.ListCredentials(c.Request.Context(), userID)
@@ -202,9 +199,8 @@ func (h *APIHandler) DeleteWebauthnCredential(c *gin.Context, credentialId opena
 	if !h.requireWebAuthn(c) {
 		return
 	}
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	if err := h.webauthnService.DeleteCredential(c.Request.Context(), userID, uuid.UUID(credentialId)); err != nil {

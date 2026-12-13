@@ -268,8 +268,8 @@ func insertFlightRow(ctx context.Context, db queryExecer, flight *models.Flight)
 	return db.QueryRowContext(ctx, query, args...).Scan(&flight.ID, &flight.CreatedAt, &flight.UpdatedAt)
 }
 
-func (r *flightRepository) GetByID(ctx context.Context, id uuid.UUID) (*models.Flight, error) {
-	query := `
+// flightSelectSQL selects every flights column read by scanFlight, up to and including WHERE.
+const flightSelectSQL = `
 		SELECT id, user_id, date, aircraft_reg, aircraft_type,
 		       departure_icao, arrival_icao, off_block_time, on_block_time,
 		       departure_time, arrival_time,
@@ -289,97 +289,16 @@ func (r *flightRepository) GetByID(ctx context.Context, id uuid.UUID) (*models.F
 		       picus_time, spic_time, examiner_time, relief_time,
 		       night_time_override, cross_country_time_override
 		FROM flights
-		WHERE id = $1
-	`
+		WHERE `
 
-	flight := &models.Flight{}
-	var offBlock, onBlock, depTime, arrTime *time.Time
-	var approachesJSON []byte
-	err := r.db.QueryRowContext(ctx, query, id).Scan(
-		&flight.ID,
-		&flight.UserID,
-		&flight.Date,
-		&flight.AircraftReg,
-		&flight.AircraftType,
-		&flight.DepartureICAO,
-		&flight.ArrivalICAO,
-		&offBlock,
-		&onBlock,
-		&depTime,
-		&arrTime,
-		&flight.TotalTime,
-		&flight.IsPIC,
-		&flight.IsDual,
-		&flight.PICTime,
-		&flight.DualTime,
-		&flight.NightTime,
-		&flight.IFRTime,
-		&flight.LandingsDay,
-		&flight.LandingsNight,
-		&flight.AllLandings,
-		&flight.TakeoffsDay,
-		&flight.TakeoffsNight,
-		&flight.Route,
-		&flight.SoloTime,
-		&flight.CrossCountryTime,
-		&flight.Distance,
-		&flight.TakeoffsDayOverride,
-		&flight.TakeoffsNightOverride,
-		&flight.LandingsDayOverride,
-		&flight.LandingsNightOverride,
-		&flight.Remarks,
-		&flight.CreatedAt,
-		&flight.UpdatedAt,
-		&flight.InstructorName,
-		&flight.InstructorComments,
-		&flight.SICTime,
-		&flight.DualGivenTime,
-		&flight.SimulatedFlightTime,
-		&flight.GroundTrainingTime,
-		&flight.ActualInstrumentTime,
-		&flight.SimulatedInstrumentTime,
-		&flight.Holds,
-		&flight.ApproachesCount,
-		&flight.IsIPC,
-		&flight.IsFlightReview,
-		&flight.IsProficiencyCheck,
-		&flight.LaunchMethod,
-		&flight.PICName,
-		&flight.MultiPilotTime,
-		&flight.FSTDType,
-		&approachesJSON,
-		&flight.Endorsements,
-		&flight.SignatureID,
-		&flight.IsSimulator,
-		&flight.IsPassenger,
-		&flight.SICTimeOverride,
-		&flight.MultiPilotTimeOverride,
-		&flight.PICUSTime,
-		&flight.SPICTime,
-		&flight.ExaminerTime,
-		&flight.ReliefTime,
-		&flight.NightTimeOverride,
-		&flight.CrossCountryTimeOverride,
-	)
-
-	if err == sql.ErrNoRows {
+func (r *flightRepository) GetByID(ctx context.Context, id uuid.UUID) (*models.Flight, error) {
+	flight, err := scanFlight(r.db.QueryRowContext(ctx, flightSelectSQL+"id = $1", id))
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-
-	flight.OffBlockTime = timeToString(offBlock)
-	flight.OnBlockTime = timeToString(onBlock)
-	flight.DepartureTime = timeToString(depTime)
-	flight.ArrivalTime = timeToString(arrTime)
-
-	if len(approachesJSON) > 0 {
-		if err := json.Unmarshal(approachesJSON, &flight.Approaches); err != nil {
-			flight.Approaches = nil
-		}
-	}
-
 	return flight, nil
 }
 
@@ -824,27 +743,7 @@ func (r *flightRepository) GetCurrencyData(ctx context.Context, userID uuid.UUID
 }
 
 func (r *flightRepository) buildQuery(baseCondition string, baseValue interface{}, opts *repository.FlightQueryOptions) (string, []interface{}) {
-	query := `
-		SELECT id, user_id, date, aircraft_reg, aircraft_type,
-		       departure_icao, arrival_icao, off_block_time, on_block_time,
-		       departure_time, arrival_time,
-		       total_time, is_pic, is_dual, pic_time, dual_time, night_time, ifr_time,
-		       landings_day, landings_night, all_landings,
-		       takeoffs_day, takeoffs_night,
-		       route, solo_time, cross_country_time, distance,
-		       takeoffs_day_override, takeoffs_night_override,
-		       landings_day_override, landings_night_override,
-		       remarks, created_at, updated_at,
-		       instructor_name, instructor_comments,
-		       sic_time, dual_given_time, simulated_flight_time, ground_training_time,
-		       actual_instrument_time, simulated_instrument_time, holds, approaches_count, is_ipc, is_flight_review, is_proficiency_check,
-		       launch_method,
-		       pic_name, multi_pilot_time, fstd_type, approaches, endorsements,
-		       signature_id, is_simulator, is_passenger, sic_time_override, multi_pilot_time_override,
-		       picus_time, spic_time, examiner_time, relief_time,
-		       night_time_override, cross_country_time_override
-		FROM flights
-		WHERE ` + baseCondition
+	query := flightSelectSQL + baseCondition
 
 	args := []interface{}{baseValue}
 	argNum := 2
@@ -896,90 +795,99 @@ func (r *flightRepository) buildQuery(baseCondition string, baseValue interface{
 	return query, args
 }
 
+// scanFlight scans one row of flightSelectSQL columns into a Flight.
+func scanFlight(s rowScanner) (*models.Flight, error) {
+	flight := &models.Flight{}
+	var offBlock, onBlock, depTime, arrTime *time.Time
+	var approachesJSON []byte
+	err := s.Scan(
+		&flight.ID,
+		&flight.UserID,
+		&flight.Date,
+		&flight.AircraftReg,
+		&flight.AircraftType,
+		&flight.DepartureICAO,
+		&flight.ArrivalICAO,
+		&offBlock,
+		&onBlock,
+		&depTime,
+		&arrTime,
+		&flight.TotalTime,
+		&flight.IsPIC,
+		&flight.IsDual,
+		&flight.PICTime,
+		&flight.DualTime,
+		&flight.NightTime,
+		&flight.IFRTime,
+		&flight.LandingsDay,
+		&flight.LandingsNight,
+		&flight.AllLandings,
+		&flight.TakeoffsDay,
+		&flight.TakeoffsNight,
+		&flight.Route,
+		&flight.SoloTime,
+		&flight.CrossCountryTime,
+		&flight.Distance,
+		&flight.TakeoffsDayOverride,
+		&flight.TakeoffsNightOverride,
+		&flight.LandingsDayOverride,
+		&flight.LandingsNightOverride,
+		&flight.Remarks,
+		&flight.CreatedAt,
+		&flight.UpdatedAt,
+		&flight.InstructorName,
+		&flight.InstructorComments,
+		&flight.SICTime,
+		&flight.DualGivenTime,
+		&flight.SimulatedFlightTime,
+		&flight.GroundTrainingTime,
+		&flight.ActualInstrumentTime,
+		&flight.SimulatedInstrumentTime,
+		&flight.Holds,
+		&flight.ApproachesCount,
+		&flight.IsIPC,
+		&flight.IsFlightReview,
+		&flight.IsProficiencyCheck,
+		&flight.LaunchMethod,
+		&flight.PICName,
+		&flight.MultiPilotTime,
+		&flight.FSTDType,
+		&approachesJSON,
+		&flight.Endorsements,
+		&flight.SignatureID,
+		&flight.IsSimulator,
+		&flight.IsPassenger,
+		&flight.SICTimeOverride,
+		&flight.MultiPilotTimeOverride,
+		&flight.PICUSTime,
+		&flight.SPICTime,
+		&flight.ExaminerTime,
+		&flight.ReliefTime,
+		&flight.NightTimeOverride,
+		&flight.CrossCountryTimeOverride,
+	)
+	if err != nil {
+		return nil, err
+	}
+	flight.OffBlockTime = timeToString(offBlock)
+	flight.OnBlockTime = timeToString(onBlock)
+	flight.DepartureTime = timeToString(depTime)
+	flight.ArrivalTime = timeToString(arrTime)
+	if len(approachesJSON) > 0 {
+		if err := json.Unmarshal(approachesJSON, &flight.Approaches); err != nil {
+			flight.Approaches = nil
+		}
+	}
+	return flight, nil
+}
+
 func (r *flightRepository) scanFlights(rows *sql.Rows) ([]*models.Flight, error) {
 	var flights []*models.Flight
 
 	for rows.Next() {
-		flight := &models.Flight{}
-		var offBlock, onBlock, depTime, arrTime *time.Time
-		var approachesJSON []byte
-		err := rows.Scan(
-			&flight.ID,
-			&flight.UserID,
-			&flight.Date,
-			&flight.AircraftReg,
-			&flight.AircraftType,
-			&flight.DepartureICAO,
-			&flight.ArrivalICAO,
-			&offBlock,
-			&onBlock,
-			&depTime,
-			&arrTime,
-			&flight.TotalTime,
-			&flight.IsPIC,
-			&flight.IsDual,
-			&flight.PICTime,
-			&flight.DualTime,
-			&flight.NightTime,
-			&flight.IFRTime,
-			&flight.LandingsDay,
-			&flight.LandingsNight,
-			&flight.AllLandings,
-			&flight.TakeoffsDay,
-			&flight.TakeoffsNight,
-			&flight.Route,
-			&flight.SoloTime,
-			&flight.CrossCountryTime,
-			&flight.Distance,
-			&flight.TakeoffsDayOverride,
-			&flight.TakeoffsNightOverride,
-			&flight.LandingsDayOverride,
-			&flight.LandingsNightOverride,
-			&flight.Remarks,
-			&flight.CreatedAt,
-			&flight.UpdatedAt,
-			&flight.InstructorName,
-			&flight.InstructorComments,
-			&flight.SICTime,
-			&flight.DualGivenTime,
-			&flight.SimulatedFlightTime,
-			&flight.GroundTrainingTime,
-			&flight.ActualInstrumentTime,
-			&flight.SimulatedInstrumentTime,
-			&flight.Holds,
-			&flight.ApproachesCount,
-			&flight.IsIPC,
-			&flight.IsFlightReview,
-			&flight.IsProficiencyCheck,
-			&flight.LaunchMethod,
-			&flight.PICName,
-			&flight.MultiPilotTime,
-			&flight.FSTDType,
-			&approachesJSON,
-			&flight.Endorsements,
-			&flight.SignatureID,
-			&flight.IsSimulator,
-			&flight.IsPassenger,
-			&flight.SICTimeOverride,
-			&flight.MultiPilotTimeOverride,
-			&flight.PICUSTime,
-			&flight.SPICTime,
-			&flight.ExaminerTime,
-			&flight.ReliefTime,
-			&flight.NightTimeOverride,
-			&flight.CrossCountryTimeOverride,
-		)
+		flight, err := scanFlight(rows)
 		if err != nil {
 			return nil, err
-		}
-		flight.OffBlockTime = timeToString(offBlock)
-		flight.OnBlockTime = timeToString(onBlock)
-		flight.DepartureTime = timeToString(depTime)
-		flight.ArrivalTime = timeToString(arrTime)
-		if len(approachesJSON) > 0 {
-			if err := json.Unmarshal(approachesJSON, &flight.Approaches); err != nil {
-				flight.Approaches = nil
-			}
 		}
 		flights = append(flights, flight)
 	}

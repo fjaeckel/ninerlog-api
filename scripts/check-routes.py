@@ -18,11 +18,12 @@ Checks:
      and the generator rejects the file outright, so a collision is worth
      catching here with a readable message.
 
-Method: a static scan, because the router is assembled inline in
-cmd/api/main.go and cannot be built without a database. It resolves
-`x := y.Group("/prefix")` chains within a file, and treats a
-`*gin.RouterGroup` parameter of an exported Register* function as the group
-that main.go passes in — which the scan confirms by reading the call site.
+Method: a static scan, because the router is assembled across the cmd/api
+files and cannot be built without a database. It resolves
+`x := y.Group("/prefix")` chains within a file, treats a `*gin.RouterGroup`
+parameter of an exported Register* function as the group cmd/api passes in
+(confirmed by reading the call site), and treats any other `*gin.RouterGroup`
+parameter as /api/v1 and any `*gin.Engine` parameter as the root.
 
 Usage: python3 scripts/check-routes.py   (exit 1 on failure)
 """
@@ -56,6 +57,9 @@ REGISTRAR_DEF_RE = re.compile(
     r"^func (Register\w+)\(\s*(\w+) \*gin\.RouterGroup", re.MULTILINE
 )
 REGISTRAR_CALL_RE = re.compile(r"\b(?:handlers\.)?(Register\w+)\(\s*(\w+)\s*,")
+# A `name *gin.RouterGroup` / `name *gin.Engine` parameter of any function.
+GROUP_PARAM_RE = re.compile(r"\b(\w+) \*gin\.RouterGroup\b")
+ENGINE_PARAM_RE = re.compile(r"\b(\w+) \*gin\.Engine\b")
 
 
 def go_files():
@@ -117,8 +121,15 @@ def resolve_prefixes(src, registrar_mounts, path):
     """Map each variable that holds a router or group to its path prefix."""
     prefixes = {"router": "", "r": "", "engine": ""}
 
+    # Any other function taking a group is mounted on /api/v1, the only
+    # group the server creates; any function taking the engine is at root.
+    for name in GROUP_PARAM_RE.findall(src):
+        prefixes[name] = API_PREFIX
+    for name in ENGINE_PARAM_RE.findall(src):
+        prefixes[name] = ""
+
     for name, defn in REGISTRAR_DEF_RE.findall(src):
-        # The group main.go passes to this registrar.
+        # The group cmd/api passes to this registrar.
         prefixes[defn] = registrar_mounts.get(name, API_PREFIX)
 
     # Resolve group chains; a few passes settle any declaration order.
@@ -130,12 +141,13 @@ def resolve_prefixes(src, registrar_mounts, path):
 
 
 def collect_registrar_mounts():
-    """Read main.go for `handlers.RegisterX(api, ...)` and record the prefix of
-    the group each registrar is mounted on."""
-    main = "cmd/api/main.go"
-    if not os.path.exists(main):
+    """Read cmd/api/*.go for `handlers.RegisterX(api, ...)` and record the
+    prefix of the group each registrar is mounted on."""
+    files = sorted(glob.glob("cmd/api/*.go"))
+    files = [f for f in files if not f.endswith("_test.go")]
+    if not files:
         return {}
-    src = open(main).read()
+    src = "\n".join(open(f).read() for f in files)
     prefixes = {"router": "", "r": "", "engine": ""}
     for _ in range(5):
         for child, parent, sub in GROUP_RE.findall(src):

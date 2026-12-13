@@ -15,13 +15,13 @@ import (
 
 // ListCredentials implements GET /credentials
 func (h *APIHandler) ListCredentials(c *gin.Context, params generated.ListCredentialsParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
 	var credentials []*models.Credential
+	var err error
 	if since := deltaWatermark(params.UpdatedSince); since != nil {
 		credentials, err = h.credentialService.ListCredentialsUpdatedSince(c.Request.Context(), userID, *since)
 	} else {
@@ -42,9 +42,8 @@ func (h *APIHandler) ListCredentials(c *gin.Context, params generated.ListCreden
 
 // CreateCredential implements POST /credentials
 func (h *APIHandler) CreateCredential(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -96,19 +95,14 @@ func (h *APIHandler) CreateCredential(c *gin.Context) {
 
 // GetCredential implements GET /credentials/{credentialId}
 func (h *APIHandler) GetCredential(c *gin.Context, credentialId generated.CredentialId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
 	credential, err := h.credentialService.GetCredential(c.Request.Context(), uuid.UUID(credentialId), userID)
 	if err != nil {
-		if errors.Is(err, service.ErrCredentialNotFound) || errors.Is(err, service.ErrUnauthorizedCredential) {
-			h.sendError(c, http.StatusNotFound, "Credential not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve credential")
+		h.sendCredentialError(c, err, "Failed to retrieve credential")
 		return
 	}
 
@@ -117,9 +111,8 @@ func (h *APIHandler) GetCredential(c *gin.Context, credentialId generated.Creden
 
 // UpdateCredential implements PATCH /credentials/{credentialId}
 func (h *APIHandler) UpdateCredential(c *gin.Context, credentialId generated.CredentialId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -131,11 +124,7 @@ func (h *APIHandler) UpdateCredential(c *gin.Context, credentialId generated.Cre
 
 	credential, err := h.credentialService.GetCredential(c.Request.Context(), uuid.UUID(credentialId), userID)
 	if err != nil {
-		if errors.Is(err, service.ErrCredentialNotFound) || errors.Is(err, service.ErrUnauthorizedCredential) {
-			h.sendError(c, http.StatusNotFound, "Credential not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve credential")
+		h.sendCredentialError(c, err, "Failed to retrieve credential")
 		return
 	}
 
@@ -160,9 +149,7 @@ func (h *APIHandler) UpdateCredential(c *gin.Context, credentialId generated.Cre
 			credential.ExpiryDate = &expiry
 		}
 	}
-	if req.IssuingAuthority != nil {
-		credential.IssuingAuthority = *req.IssuingAuthority
-	}
+	assignIfSet(&credential.IssuingAuthority, req.IssuingAuthority)
 	applyNullable(&credential.Notes, req.Notes)
 
 	if err := h.credentialService.UpdateCredential(c.Request.Context(), credential, userID); err != nil {
@@ -179,18 +166,13 @@ func (h *APIHandler) UpdateCredential(c *gin.Context, credentialId generated.Cre
 
 // DeleteCredential implements DELETE /credentials/{credentialId}
 func (h *APIHandler) DeleteCredential(c *gin.Context, credentialId generated.CredentialId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
 	if err := h.credentialService.DeleteCredential(c.Request.Context(), uuid.UUID(credentialId), userID); err != nil {
-		if errors.Is(err, service.ErrCredentialNotFound) || errors.Is(err, service.ErrUnauthorizedCredential) {
-			h.sendError(c, http.StatusNotFound, "Credential not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to delete credential")
+		h.sendCredentialError(c, err, "Failed to delete credential")
 		return
 	}
 
@@ -220,4 +202,9 @@ func convertToGeneratedCredential(c *models.Credential) generated.Credential {
 	}
 
 	return cred
+}
+
+// sendCredentialError sends 404 for a missing or foreign credential, else 500 with fallback.
+func (h *APIHandler) sendCredentialError(c *gin.Context, err error, fallback string) {
+	h.sendNotFoundOr500(c, err, "Credential not found", fallback, service.ErrCredentialNotFound, service.ErrUnauthorizedCredential)
 }

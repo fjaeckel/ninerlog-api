@@ -17,9 +17,8 @@ import (
 // GetAnnouncements implements GET /announcements
 // Returns active system announcements + auto-generated user hints
 func (h *APIHandler) GetAnnouncements(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -42,9 +41,6 @@ func (h *APIHandler) GetAnnouncements(c *gin.Context) {
 		}
 	} else {
 		slog.Error("announcements: listing failed", "error", err)
-	}
-	if announcements == nil {
-		announcements = []generated.Announcement{}
 	}
 
 	// 2. Generate automatic user hints
@@ -103,13 +99,10 @@ func (h *APIHandler) GetAnnouncements(c *gin.Context) {
 			})
 		}
 	}
-	if hints == nil {
-		hints = []generated.Announcement{}
-	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"announcements": announcements,
-		"hints":         hints,
+		"announcements": nonNil(announcements),
+		"hints":         nonNil(hints),
 	})
 }
 

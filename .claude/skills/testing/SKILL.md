@@ -68,6 +68,25 @@ prebuilt or older golangci-lint on `PATH` refuses this module's Go version; buil
 `GOTOOLCHAIN=go1.27.5 go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0`
 if you want to call it directly.
 
+### Sandboxes that cannot reach proxy.golang.org
+
+When `go` cannot download the `go.mod` toolchain or modules (egress allows `github.com` but
+not `proxy.golang.org`, `golang.org`, `gopkg.in`…), build your own instead of handing the
+gate to CI:
+
+```bash
+bash scripts/sandbox-go-setup.sh            # builds go from github.com/golang/go, fetches golangci-lint
+source ~/.sandbox-go/env.sh
+make fmt && golangci-lint run && make test && make route-check
+```
+
+The script needs any bootstrap `go` ≥ 1.24.6 on `PATH`, takes a few minutes the first time,
+and resolves vanity module paths through their GitHub mirrors in a scratch modfile
+(`GOFLAGS=-modfile=…`); `go.mod`/`go.sum` stay untouched. Call `golangci-lint` directly here —
+`make lint` would try to download it. A module the script has no mirror for shows up as a
+403 on its host; add it to `mirror()` in the script. Integration and e2e tiers still need
+Docker; without it, CI runs them.
+
 Add `make migrate-check` when `db/migrations/` changed and `make dashboard-check` when a metric
 or dashboard did.
 

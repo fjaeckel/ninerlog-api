@@ -116,7 +116,7 @@ flowchart TD
 
 ```
 api-spec/      OpenAPI 3.1 specification (single source of truth for the HTTP contract)
-cmd/api/       main.go — application entry point and dependency wiring
+cmd/api/       main.go entry point; config, DB, wiring, router, workers, server in sibling files
 db/migrations/ Ordered SQL migrations applied at startup via golang-migrate
 docs/          This documentation
 internal/      Private application code (handlers, services, repositories, models, ...)

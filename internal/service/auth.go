@@ -2,8 +2,6 @@ package service
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
 	"log/slog"
 	"net/mail"
@@ -135,7 +133,7 @@ type TokenPair struct {
 // verification token (see VerifyEmail) before logging in.
 func (s *AuthService) Register(ctx context.Context, input RegisterInput) (*models.User, string, error) {
 	// Normalize and validate input
-	input.Email = strings.ToLower(strings.TrimSpace(input.Email))
+	input.Email = normalizeEmail(input.Email)
 	input.Name = strings.TrimSpace(input.Name)
 
 	if input.Email == "" {
@@ -213,11 +211,10 @@ func (s *AuthService) createEmailVerificationToken(ctx context.Context, userID u
 		return "", err
 	}
 
-	tokenBytes := make([]byte, 32)
-	if _, err := rand.Read(tokenBytes); err != nil {
+	token, err := generateRawToken()
+	if err != nil {
 		return "", err
 	}
-	token := base64.URLEncoding.EncodeToString(tokenBytes)
 
 	rec := &models.EmailVerificationToken{
 		UserID:    userID,
@@ -245,11 +242,8 @@ func (s *AuthService) VerifyEmail(ctx context.Context, token string) (*models.Us
 		}
 		return nil, nil, err
 	}
-	if rec.Used {
-		return nil, nil, ErrTokenUsed
-	}
-	if rec.ExpiresAt.Before(time.Now()) {
-		return nil, nil, ErrTokenExpired
+	if err := checkSingleUseToken(rec.Used, rec.ExpiresAt); err != nil {
+		return nil, nil, err
 	}
 
 	user, err := s.userRepo.GetByID(ctx, rec.UserID)
@@ -284,7 +278,7 @@ func (s *AuthService) VerifyEmail(ctx context.Context, token string) (*models.Us
 // returned values are empty when nothing should be sent; "unknown email" and
 // "already verified" are indistinguishable to callers.
 func (s *AuthService) ResendVerification(ctx context.Context, email string) (token, userEmail, userName, locale string, err error) {
-	email = strings.ToLower(strings.TrimSpace(email))
+	email = normalizeEmail(email)
 	user, err := s.userRepo.GetByEmail(ctx, email)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
@@ -322,8 +316,7 @@ func (s *AuthService) MarkEmailVerified(ctx context.Context, userID uuid.UUID) e
 
 // Login authenticates a user and returns tokens
 func (s *AuthService) Login(ctx context.Context, input LoginInput) (*models.User, *TokenPair, error) {
-	// Normalize email
-	input.Email = strings.ToLower(strings.TrimSpace(input.Email))
+	input.Email = normalizeEmail(input.Email)
 
 	// Get user by email
 	user, err := s.userRepo.GetByEmail(ctx, input.Email)
@@ -498,8 +491,7 @@ type PasswordResetRequest struct {
 // the reset token together with the recipient details loaded from the
 // database, never from the HTTP request.
 func (s *AuthService) RequestPasswordReset(ctx context.Context, email string) (*PasswordResetRequest, error) {
-	// Normalize email
-	email = strings.ToLower(strings.TrimSpace(email))
+	email = normalizeEmail(email)
 
 	// Get user
 	user, err := s.userRepo.GetByEmail(ctx, email)
@@ -516,12 +508,10 @@ func (s *AuthService) RequestPasswordReset(ctx context.Context, email string) (*
 		return nil, err
 	}
 
-	// Generate reset token
-	tokenBytes := make([]byte, 32)
-	if _, err := rand.Read(tokenBytes); err != nil {
+	token, err := generateRawToken()
+	if err != nil {
 		return nil, err
 	}
-	token := base64.URLEncoding.EncodeToString(tokenBytes)
 
 	// Store token
 	resetToken := &models.PasswordResetToken{
@@ -571,13 +561,8 @@ func (s *AuthService) ResetPassword(ctx context.Context, token, newPassword, two
 		return nil, err
 	}
 
-	// Check if token is valid
-	if resetToken.Used {
-		return nil, ErrTokenUsed
-	}
-
-	if resetToken.ExpiresAt.Before(time.Now()) {
-		return nil, ErrTokenExpired
+	if err := checkSingleUseToken(resetToken.Used, resetToken.ExpiresAt); err != nil {
+		return nil, err
 	}
 
 	// Get user
@@ -614,16 +599,8 @@ func (s *AuthService) ResetPassword(ctx context.Context, token, newPassword, two
 		}
 	}
 
-	// Hash new password
-	hashedPassword, err := hash.HashPassword(newPassword)
-	if err != nil {
-		return nil, err
-	}
-
 	// Update the password only; 2FA enrolment is untouched.
-	user.PasswordHash = hashedPassword
-	user.UpdatedAt = time.Now()
-	if err := s.userRepo.Update(ctx, user); err != nil {
+	if err := s.storePassword(ctx, user, newPassword); err != nil {
 		return nil, err
 	}
 
@@ -768,8 +745,7 @@ func (s *AuthService) GenerateTokensForUser(ctx context.Context, userID uuid.UUI
 
 // UpdateUser updates user information
 func (s *AuthService) UpdateUser(ctx context.Context, user *models.User) error {
-	// Normalize email
-	user.Email = strings.ToLower(strings.TrimSpace(user.Email))
+	user.Email = normalizeEmail(user.Email)
 
 	// Keep the stored flights-list preference canonical: a known mode, and a
 	// deduplicated column list in display order with unknown keys dropped.
@@ -820,12 +796,8 @@ func (s *AuthService) ChangePassword(ctx context.Context, userID uuid.UUID, curr
 		return err
 	}
 
-	// Verify current password
-	if !user.HasPassword() {
-		return ErrPasswordNotSet
-	}
-	if err := hash.ComparePassword(user.PasswordHash, currentPassword); err != nil {
-		return ErrInvalidCredentials
+	if err := checkCurrentPassword(user, currentPassword); err != nil {
+		return err
 	}
 
 	// Validate new password
@@ -833,15 +805,7 @@ func (s *AuthService) ChangePassword(ctx context.Context, userID uuid.UUID, curr
 		return err
 	}
 
-	// Hash new password
-	hashedPassword, err := hash.HashPassword(newPassword)
-	if err != nil {
-		return err
-	}
-
-	user.PasswordHash = hashedPassword
-	user.UpdatedAt = time.Now()
-	if err := s.userRepo.Update(ctx, user); err != nil {
+	if err := s.storePassword(ctx, user, newPassword); err != nil {
 		return err
 	}
 
@@ -856,12 +820,8 @@ func (s *AuthService) DeleteUser(ctx context.Context, userID uuid.UUID, password
 		return err
 	}
 
-	// Verify password
-	if !user.HasPassword() {
-		return ErrPasswordNotSet
-	}
-	if err := hash.ComparePassword(user.PasswordHash, password); err != nil {
-		return ErrInvalidCredentials
+	if err := checkCurrentPassword(user, password); err != nil {
+		return err
 	}
 
 	return s.deleteUserAndTokens(ctx, userID)
@@ -884,4 +844,42 @@ func (s *AuthService) deleteUserAndTokens(ctx context.Context, userID uuid.UUID)
 
 	// Delete user (cascades to licenses, flights via FK)
 	return s.userRepo.Delete(ctx, userID)
+}
+
+// normalizeEmail lower-cases and trims an email address.
+func normalizeEmail(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
+}
+
+// checkSingleUseToken returns ErrTokenUsed or ErrTokenExpired for a spent or expired token.
+func checkSingleUseToken(used bool, expiresAt time.Time) error {
+	if used {
+		return ErrTokenUsed
+	}
+	if expiresAt.Before(time.Now()) {
+		return ErrTokenExpired
+	}
+	return nil
+}
+
+// checkCurrentPassword returns ErrPasswordNotSet or ErrInvalidCredentials unless password matches user's hash.
+func checkCurrentPassword(user *models.User, password string) error {
+	if !user.HasPassword() {
+		return ErrPasswordNotSet
+	}
+	if err := hash.ComparePassword(user.PasswordHash, password); err != nil {
+		return ErrInvalidCredentials
+	}
+	return nil
+}
+
+// storePassword hashes password onto user and persists the user.
+func (s *AuthService) storePassword(ctx context.Context, user *models.User, password string) error {
+	hashed, err := hash.HashPassword(password)
+	if err != nil {
+		return err
+	}
+	user.PasswordHash = hashed
+	user.UpdatedAt = time.Now()
+	return s.userRepo.Update(ctx, user)
 }

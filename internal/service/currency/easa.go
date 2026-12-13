@@ -119,43 +119,13 @@ var easaSEPTMGRule = ratingRule{
 		{nameKey: ReqKeyRefresherTraining, metric: mInstructorMinutes, threshold: 60, unit: "minutes"},
 	},
 	finalize: func(ctx context.Context, rt *ratingRuntime) {
-		rating := rt.rating
-		if rating.ExpiryDate == nil {
-			rt.result.Status = StatusUnknown
-			rt.result.setMsg(MsgRatingNoExpiryDate, nil)
+		progress, ok := easaPrecedingExpiryProgress(ctx, rt)
+		if !ok {
 			return
 		}
-		since := rating.ExpiryDate.AddDate(-1, 0, 0)
-		if r, closed := applyClosedWindow(rating, &since, *rt.result); closed {
-			*rt.result = r
-			return
-		}
-		rt.since = since
-		progress, err := rt.fetchProgress(ctx)
-		if err != nil {
-			rt.result.Status = StatusUnknown
-			rt.result.setMsg(MsgRatingEvaluationFailed, nil)
-			return
-		}
-		rt.result.Progress = progress
 		reqs := buildReqs(progress, rt.rule.baseReqs)
 		rt.result.Requirements = reqs
-		allMet := allReqsMet(reqs)
-
-		if rating.IsExpired() {
-			rt.result.Status = StatusExpired
-			rt.result.setMsg(MsgRatingExpired, nil)
-		} else if !allMet {
-			rt.result.Status = StatusExpiring
-			rt.result.setMsg(MsgRatingRevalidationNotMet, nil)
-		} else if rating.IsExpiringSoon(90) {
-			daysLeft := models.DaysUntilExpiry(*rating.ExpiryDate, time.Now())
-			rt.result.Status = StatusExpiring
-			rt.result.setMsg(MsgRatingRevalidationExpiringMet, msgDays(daysLeft))
-		} else {
-			rt.result.Status = StatusCurrent
-			rt.result.setMsg(MsgRatingRevalidationCurrent, nil)
-		}
+		setRevalidationStatus(rt.rating, rt.result, allReqsMet(reqs), MsgRatingRevalidationNotMet)
 	},
 }
 
@@ -175,61 +145,20 @@ var easaMEPSETRule = ratingRule{
 		{nameKey: ReqKeyRefresherTraining, metric: mInstructorMinutes, threshold: 60, unit: "minutes"},
 	},
 	finalize: func(ctx context.Context, rt *ratingRuntime) {
-		rating := rt.rating
-		if rating.ExpiryDate == nil {
-			rt.result.Status = StatusUnknown
-			rt.result.setMsg(MsgRatingNoExpiryDate, nil)
+		progress, ok := easaPrecedingExpiryProgress(ctx, rt)
+		if !ok {
 			return
 		}
-		since := rating.ExpiryDate.AddDate(-1, 0, 0)
-		if r, closed := applyClosedWindow(rating, &since, *rt.result); closed {
-			*rt.result = r
-			return
-		}
-		rt.since = since
-		progress, err := rt.fetchProgress(ctx)
-		if err != nil {
-			rt.result.Status = StatusUnknown
-			rt.result.setMsg(MsgRatingEvaluationFailed, nil)
-			return
-		}
-		rt.result.Progress = progress
 		reqs := buildReqs(progress, rt.rule.baseReqs)
 		reqSectors := reqs[0]
 		reqInstructor := reqs[1]
 
-		profCheckDate, _ := rt.dp.GetLastProficiencyCheck(ctx, rt.license.UserID, rt.classes, since)
-		hasProfCheck := profCheckDate != nil
-		reqProfCheck := Requirement{
-			NameKey: ReqKeyProficiencyCheck, Met: hasProfCheck,
-			Current: 0, Required: 1, Unit: "check",
-			MessageKey: MsgRequirementProfCheckMissing,
-		}
-		if hasProfCheck {
-			reqProfCheck.Current = 1
-			reqProfCheck.MessageKey = MsgRequirementProfCheckCompleted
-			reqProfCheck.MessageParams = msgDate(profCheckDate.Format("2006-01-02"))
-		}
-
+		profCheckDate, _ := rt.dp.GetLastProficiencyCheck(ctx, rt.license.UserID, rt.classes, rt.since)
+		reqProfCheck := profCheckRequirement(profCheckDate)
 		rt.result.Requirements = []Requirement{reqSectors, reqInstructor, reqProfCheck}
 
-		allMetByExperience := reqSectors.Met && reqInstructor.Met
-		allMet := allMetByExperience || hasProfCheck
-
-		if rating.IsExpired() {
-			rt.result.Status = StatusExpired
-			rt.result.setMsg(MsgRatingExpired, nil)
-		} else if !allMet {
-			rt.result.Status = StatusExpiring
-			rt.result.setMsg(MsgRatingRevalidationNotMetProfCheck, nil)
-		} else if rating.IsExpiringSoon(90) {
-			daysLeft := models.DaysUntilExpiry(*rating.ExpiryDate, time.Now())
-			rt.result.Status = StatusExpiring
-			rt.result.setMsg(MsgRatingRevalidationExpiringMet, msgDays(daysLeft))
-		} else {
-			rt.result.Status = StatusCurrent
-			rt.result.setMsg(MsgRatingRevalidationCurrent, nil)
-		}
+		allMet := (reqSectors.Met && reqInstructor.Met) || reqProfCheck.Met
+		setRevalidationStatus(rt.rating, rt.result, allMet, MsgRatingRevalidationNotMetProfCheck)
 	},
 }
 
@@ -245,65 +174,28 @@ var easaIRRule = ratingRule{
 		{nameKey: ReqKeyIFRTime, metric: mIFRMinutes, threshold: 600, unit: "minutes"},
 	},
 	finalize: func(ctx context.Context, rt *ratingRuntime) {
-		rating := rt.rating
-		if rating.ExpiryDate == nil {
-			rt.result.Status = StatusUnknown
-			rt.result.setMsg(MsgRatingNoExpiryDate, nil)
+		progress, ok := easaPrecedingExpiryProgress(ctx, rt)
+		if !ok {
 			return
 		}
-		since := rating.ExpiryDate.AddDate(-1, 0, 0)
-		if r, closed := applyClosedWindow(rating, &since, *rt.result); closed {
-			*rt.result = r
-			return
-		}
-		rt.since = since
-		progress, err := rt.fetchProgress(ctx)
-		if err != nil {
-			rt.result.Status = StatusUnknown
-			rt.result.setMsg(MsgRatingEvaluationFailed, nil)
-			return
-		}
-		rt.result.Progress = progress
 		reqs := buildReqs(progress, rt.rule.baseReqs)
 		reqIFRHours := reqs[0]
 
-		profCheckDate, _ := rt.dp.GetLastProficiencyCheck(ctx, rt.license.UserID, []models.ClassType{models.ClassTypeIR}, since)
-		hasProfCheck := profCheckDate != nil
-		reqProfCheck := Requirement{
-			NameKey: ReqKeyProficiencyCheck, Met: hasProfCheck,
-			Current: 0, Required: 1, Unit: "check",
-			MessageKey: MsgRequirementProfCheckMissing,
-		}
-		if hasProfCheck {
-			reqProfCheck.Current = 1
-			reqProfCheck.MessageKey = MsgRequirementProfCheckCompleted
-			reqProfCheck.MessageParams = msgDate(profCheckDate.Format("2006-01-02"))
-		}
+		profCheckDate, _ := rt.dp.GetLastProficiencyCheck(ctx, rt.license.UserID, []models.ClassType{models.ClassTypeIR}, rt.since)
+		reqProfCheck := profCheckRequirement(profCheckDate)
+		hasProfCheck := reqProfCheck.Met
 
 		rt.result.Requirements = []Requirement{reqIFRHours, reqProfCheck}
 
 		allMet := reqIFRHours.Met && hasProfCheck
 
-		if rating.IsExpired() {
-			rt.result.Status = StatusExpired
-			rt.result.setMsg(MsgRatingExpired, nil)
-		} else if !allMet {
-			rt.result.Status = StatusExpiring
-			if !reqIFRHours.Met && !hasProfCheck {
-				rt.result.setMsg(MsgRatingIRHoursAndCheckNotMet, nil)
-			} else if !reqIFRHours.Met {
-				rt.result.setMsg(MsgRatingIRHoursNotMet, nil)
-			} else {
-				rt.result.setMsg(MsgRatingIRCheckNotMet, nil)
-			}
-		} else if rating.IsExpiringSoon(90) {
-			daysLeft := models.DaysUntilExpiry(*rating.ExpiryDate, time.Now())
-			rt.result.Status = StatusExpiring
-			rt.result.setMsg(MsgRatingRevalidationExpiringMet, msgDays(daysLeft))
-		} else {
-			rt.result.Status = StatusCurrent
-			rt.result.setMsg(MsgRatingRevalidationCurrent, nil)
+		notMetMsg := MsgRatingIRCheckNotMet
+		if !reqIFRHours.Met && !hasProfCheck {
+			notMetMsg = MsgRatingIRHoursAndCheckNotMet
+		} else if !reqIFRHours.Met {
+			notMetMsg = MsgRatingIRHoursNotMet
 		}
+		setRevalidationStatus(rt.rating, rt.result, allMet, notMetMsg)
 	},
 }
 
@@ -360,8 +252,7 @@ var easaLAPLRule = ratingRule{
 		rt.since = rt.rule.window.rollingSince(rt.now)
 		progress, err := rt.fetchProgress(ctx)
 		if err != nil {
-			rt.result.Status = StatusUnknown
-			rt.result.setMsg(MsgRatingEvaluationFailed, nil)
+			rt.result.setEvaluationFailed()
 			return
 		}
 		rt.result.Progress = progress
@@ -370,8 +261,7 @@ var easaLAPLRule = ratingRule{
 		if hasClass(rt.peers, models.ClassTypeSEPLand) && hasClass(rt.peers, models.ClassTypeSEPSea) {
 			split, err := easaLAPLLandSeaReqs(ctx, rt)
 			if err != nil {
-				rt.result.Status = StatusUnknown
-				rt.result.setMsg(MsgRatingEvaluationFailed, nil)
+				rt.result.setEvaluationFailed()
 				return
 			}
 			reqs = append(reqs, split...)
@@ -379,26 +269,9 @@ var easaLAPLRule = ratingRule{
 		allMetByExperience := allReqsMet(reqs)
 
 		profCheckDate, _ := rt.dp.GetLastProficiencyCheck(ctx, rt.license.UserID, rt.classes, rt.since)
-		hasProfCheck := profCheckDate != nil
-		reqProfCheck := Requirement{
-			NameKey: ReqKeyProficiencyCheck, Met: hasProfCheck,
-			Current: 0, Required: 1, Unit: "check",
-			MessageKey: MsgRequirementProfCheckMissing,
-		}
-		if hasProfCheck {
-			reqProfCheck.Current = 1
-			reqProfCheck.MessageKey = MsgRequirementProfCheckCompleted
-			reqProfCheck.MessageParams = msgDate(profCheckDate.Format("2006-01-02"))
-		}
+		reqProfCheck := profCheckRequirement(profCheckDate)
 		rt.result.Requirements = append(reqs, reqProfCheck)
-
-		if !allMetByExperience && !hasProfCheck {
-			rt.result.Status = StatusExpiring
-			rt.result.setMsg(MsgRatingRecencyNotMet, nil)
-		} else {
-			rt.result.Status = StatusCurrent
-			rt.result.setMsg(MsgRatingRecencyCurrent, nil)
-		}
+		setRecencyStatus(rt.result, allMetByExperience || reqProfCheck.Met)
 	},
 }
 
@@ -449,8 +322,7 @@ var easaSPLRule = ratingRule{
 		rt.since = rt.rule.window.rollingSince(rt.now)
 		sailplane, err := rt.fetchProgress(ctx)
 		if err != nil {
-			rt.result.Status = StatusUnknown
-			rt.result.setMsg(MsgRatingEvaluationFailed, nil)
+			rt.result.setEvaluationFailed()
 			return
 		}
 		hours := *sailplane
@@ -458,8 +330,7 @@ var easaSPLRule = ratingRule{
 		if rt.rating.ClassType == models.ClassTypeGlider {
 			tmg, err = rt.dp.GetProgressByAircraftClass(ctx, rt.license.UserID, []models.ClassType{models.ClassTypeTMG}, false, rt.since)
 			if err != nil {
-				rt.result.Status = StatusUnknown
-				rt.result.setMsg(MsgRatingEvaluationFailed, nil)
+				rt.result.setEvaluationFailed()
 				return
 			}
 			hours.PICMinutes += tmg.PICMinutes
@@ -468,8 +339,7 @@ var easaSPLRule = ratingRule{
 			rt.result.CountedClasses = []models.ClassType{models.ClassTypeGlider, models.ClassTypeTMG}
 			ulMinutes, err := rt.ulHoursCredit(ctx, models.ULKindSailplane, models.ULKindThreeAxisMotorglider)
 			if err != nil {
-				rt.result.Status = StatusUnknown
-				rt.result.setMsg(MsgRatingEvaluationFailed, nil)
+				rt.result.setEvaluationFailed()
 				return
 			}
 			hours.PICMinutes += ulMinutes
@@ -488,13 +358,7 @@ var easaSPLRule = ratingRule{
 
 		rt.result.LaunchMethodCurrency = easaLaunchMethodCurrency(ctx, rt, tmg.Launches)
 
-		if !allMetByExperience && !reqProfCheck.Met {
-			rt.result.Status = StatusExpiring
-			rt.result.setMsg(MsgRatingRecencyNotMet, nil)
-		} else {
-			rt.result.Status = StatusCurrent
-			rt.result.setMsg(MsgRatingRecencyCurrent, nil)
-		}
+		setRecencyStatus(rt.result, allMetByExperience || reqProfCheck.Met)
 	},
 }
 
@@ -584,26 +448,22 @@ var easaSPLTMGRule = ratingRule{
 		rt.since = rt.rule.window.rollingSince(rt.now)
 		tmg, err := rt.fetchProgress(ctx)
 		if err != nil {
-			rt.result.Status = StatusUnknown
-			rt.result.setMsg(MsgRatingEvaluationFailed, nil)
+			rt.result.setEvaluationFailed()
 			return
 		}
 		glider, err := rt.dp.GetProgressByAircraftClass(ctx, rt.license.UserID, []models.ClassType{models.ClassTypeGlider}, true, rt.since)
 		if err != nil {
-			rt.result.Status = StatusUnknown
-			rt.result.setMsg(MsgRatingEvaluationFailed, nil)
+			rt.result.setEvaluationFailed()
 			return
 		}
 		ulSailplane, err := rt.ulHoursCredit(ctx, models.ULKindSailplane)
 		if err != nil {
-			rt.result.Status = StatusUnknown
-			rt.result.setMsg(MsgRatingEvaluationFailed, nil)
+			rt.result.setEvaluationFailed()
 			return
 		}
 		ulMotorglider, err := rt.ulHoursCredit(ctx, models.ULKindThreeAxisMotorglider)
 		if err != nil {
-			rt.result.Status = StatusUnknown
-			rt.result.setMsg(MsgRatingEvaluationFailed, nil)
+			rt.result.setEvaluationFailed()
 			return
 		}
 		rt.result.CreditedULKinds = []models.ULKind{models.ULKindSailplane, models.ULKindThreeAxisMotorglider}
@@ -624,14 +484,52 @@ var easaSPLTMGRule = ratingRule{
 		reqProfCheck := profCheckRequirement(profCheckDate)
 		rt.result.Requirements = append(reqs, reqProfCheck)
 
-		if !allMetByExperience && !reqProfCheck.Met {
-			rt.result.Status = StatusExpiring
-			rt.result.setMsg(MsgRatingRecencyNotMet, nil)
-		} else {
-			rt.result.Status = StatusCurrent
-			rt.result.setMsg(MsgRatingRecencyCurrent, nil)
-		}
+		setRecencyStatus(rt.result, allMetByExperience || reqProfCheck.Met)
 	},
+}
+
+// easaPrecedingExpiryProgress sets rt.since to the 12 months before the rating's
+// expiry and fetches progress for it; ok is false when rt.result is already final.
+func easaPrecedingExpiryProgress(ctx context.Context, rt *ratingRuntime) (progress *Progress, ok bool) {
+	rating := rt.rating
+	if rating.ExpiryDate == nil {
+		rt.result.Status = StatusUnknown
+		rt.result.setMsg(MsgRatingNoExpiryDate, nil)
+		return nil, false
+	}
+	since := rating.ExpiryDate.AddDate(-1, 0, 0)
+	if r, closed := applyClosedWindow(rating, &since, *rt.result); closed {
+		*rt.result = r
+		return nil, false
+	}
+	rt.since = since
+	progress, err := rt.fetchProgress(ctx)
+	if err != nil {
+		rt.result.setEvaluationFailed()
+		return nil, false
+	}
+	rt.result.Progress = progress
+	return progress, true
+}
+
+// setRevalidationStatus sets an FCL.740.A / FCL.625.A rule's status and
+// message; notMetMsg is used when the rating is unexpired and met is false.
+func setRevalidationStatus(rating *models.ClassRating, result *ClassRatingCurrency, met bool, notMetMsg string) {
+	switch {
+	case rating.IsExpired():
+		result.Status = StatusExpired
+		result.setMsg(MsgRatingExpired, nil)
+	case !met:
+		result.Status = StatusExpiring
+		result.setMsg(notMetMsg, nil)
+	case rating.IsExpiringSoon(90):
+		daysLeft := models.DaysUntilExpiry(*rating.ExpiryDate, time.Now())
+		result.Status = StatusExpiring
+		result.setMsg(MsgRatingRevalidationExpiringMet, msgDays(daysLeft))
+	default:
+		result.Status = StatusCurrent
+		result.setMsg(MsgRatingRevalidationCurrent, nil)
+	}
 }
 
 // applyClosedWindow handles the period between a rating's revalidation and

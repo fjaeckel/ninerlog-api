@@ -22,7 +22,7 @@ make docker-up             # start PostgreSQL (docker-compose.yml)
 make run                   # runs migrations automatically, then starts the server
 ```
 
-Migrations are applied **automatically at startup** (`m.Up()` in `cmd/api/main.go`), so
+Migrations are applied **automatically at startup** (`m.Up()` in `cmd/api/database.go`), so
 `make run` brings the schema up to date. The server listens on `PORT` (default 3000);
 check `GET /health`.
 
@@ -137,7 +137,7 @@ it.
 
 ```
 api-spec/      OpenAPI 3.1 spec (source of truth)
-cmd/api/       main.go entry point + wiring
+cmd/api/       main.go entry point; config, DB, wiring, router, workers, server in sibling files
 db/migrations/ ordered SQL migrations (auto-applied at startup)
 docs/          developer documentation (this directory)
 internal/      private app code (handlers, middleware, services, repositories, models, ...)

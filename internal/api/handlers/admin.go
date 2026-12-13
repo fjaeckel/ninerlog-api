@@ -19,14 +19,7 @@ func (h *APIHandler) ListAdminAuditLog(c *gin.Context, params generated.ListAdmi
 		return
 	}
 
-	page := 1
-	pageSize := 20
-	if params.Page != nil && *params.Page > 0 {
-		page = *params.Page
-	}
-	if params.PageSize != nil && *params.PageSize > 0 {
-		pageSize = *params.PageSize
-	}
+	page, pageSize := adminPage(params.Page, params.PageSize)
 
 	total, err := h.adminRepo.CountAuditLog(c.Request.Context())
 	if err != nil {
@@ -52,9 +45,7 @@ func (h *APIHandler) ListAdminAuditLog(c *gin.Context, params generated.ListAdmi
 			e := openapi_types.Email(*le.AdminEmail)
 			entry.AdminEmail = &e
 		}
-		if le.AdminName != nil {
-			entry.AdminName = le.AdminName
-		}
+		entry.AdminName = le.AdminName
 		if le.TargetUserID != nil {
 			tid := openapi_types.UUID(*le.TargetUserID)
 			entry.TargetUserId = &tid
@@ -63,19 +54,14 @@ func (h *APIHandler) ListAdminAuditLog(c *gin.Context, params generated.ListAdmi
 			e := openapi_types.Email(*le.TargetUserEmail)
 			entry.TargetUserEmail = &e
 		}
-		if le.TargetUserName != nil {
-			entry.TargetUserName = le.TargetUserName
-		}
+		entry.TargetUserName = le.TargetUserName
 
 		entries = append(entries, entry)
-	}
-	if entries == nil {
-		entries = []generated.AdminAuditLogEntry{}
 	}
 
 	totalPages := (total + pageSize - 1) / pageSize
 	c.JSON(http.StatusOK, generated.PaginatedAdminAuditLog{
-		Data: entries,
+		Data: nonNil(entries),
 		Pagination: struct {
 			Page       int `json:"page"`
 			PageSize   int `json:"pageSize"`
@@ -88,6 +74,19 @@ func (h *APIHandler) ListAdminAuditLog(c *gin.Context, params generated.ListAdmi
 			TotalPages: totalPages,
 		},
 	})
+}
+
+// adminPage returns the page and page size of an admin listing, defaulting to
+// page 1 of 20.
+func adminPage(page, pageSize *int) (int, int) {
+	p, size := 1, 20
+	if page != nil && *page > 0 {
+		p = *page
+	}
+	if pageSize != nil && *pageSize > 0 {
+		size = *pageSize
+	}
+	return p, size
 }
 
 // logAdminAction records an admin action to the audit log. details is

@@ -88,7 +88,7 @@ func (h *APIHandler) sendSignatureServiceError(c *gin.Context, err error) {
 	case errors.Is(err, service.ErrFlightNotFound), errors.Is(err, service.ErrUnauthorizedFlight), errors.Is(err, service.ErrSignatureNotFound):
 		h.sendError(c, http.StatusNotFound, "Not found")
 	case errors.Is(err, service.ErrFlightLocked):
-		h.sendError(c, http.StatusConflict, "This flight is locked by a completed signature. Void the signature to make changes.")
+		h.sendError(c, http.StatusConflict, flightLockedMessage)
 	case errors.Is(err, service.ErrSignaturePendingExists):
 		h.sendError(c, http.StatusConflict, "A pending signature request already exists for this flight")
 	case errors.Is(err, service.ErrSignatureNotPending):
@@ -109,9 +109,8 @@ func (h *APIHandler) sendSignatureServiceError(c *gin.Context, err error) {
 
 // ListFlightSignatures implements GET /flights/{flightId}/signatures
 func (h *APIHandler) ListFlightSignatures(c *gin.Context, flightId generated.FlightId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	sigs, err := h.flightSignatureService.List(c.Request.Context(), uuid.UUID(flightId), userID)
@@ -135,9 +134,8 @@ func (h *APIHandler) ListFlightSignatures(c *gin.Context, flightId generated.Fli
 
 // GetFlightSignature implements GET /flights/{flightId}/signatures/{signatureId}
 func (h *APIHandler) GetFlightSignature(c *gin.Context, flightId generated.FlightId, signatureId generated.SignatureId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	sig, err := h.flightSignatureService.Get(c.Request.Context(), uuid.UUID(flightId), userID, uuid.UUID(signatureId))
@@ -157,9 +155,8 @@ func (h *APIHandler) GetFlightSignature(c *gin.Context, flightId generated.Fligh
 
 // GetFlightSignatureImage implements GET /flights/{flightId}/signatures/{signatureId}/image
 func (h *APIHandler) GetFlightSignatureImage(c *gin.Context, flightId generated.FlightId, signatureId generated.SignatureId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	sig, err := h.flightSignatureService.Get(c.Request.Context(), uuid.UUID(flightId), userID, uuid.UUID(signatureId))
@@ -176,9 +173,8 @@ func (h *APIHandler) GetFlightSignatureImage(c *gin.Context, flightId generated.
 
 // SignFlightLive implements POST /flights/{flightId}/signatures/live
 func (h *APIHandler) SignFlightLive(c *gin.Context, flightId generated.FlightId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	var req generated.SignFlightLiveJSONRequestBody
@@ -197,9 +193,8 @@ func (h *APIHandler) SignFlightLive(c *gin.Context, flightId generated.FlightId)
 
 // CreateSignatureRequest implements POST /flights/{flightId}/signatures
 func (h *APIHandler) CreateSignatureRequest(c *gin.Context, flightId generated.FlightId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	var req generated.CreateSignatureRequestJSONRequestBody
@@ -230,9 +225,8 @@ func (h *APIHandler) CreateSignatureRequest(c *gin.Context, flightId generated.F
 
 // ResendSignatureRequest implements POST /flights/{flightId}/signatures/{signatureId}/resend
 func (h *APIHandler) ResendSignatureRequest(c *gin.Context, flightId generated.FlightId, signatureId generated.SignatureId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	var req generated.ResendSignatureRequestJSONRequestBody
@@ -260,9 +254,8 @@ func (h *APIHandler) ResendSignatureRequest(c *gin.Context, flightId generated.F
 
 // RevokeSignatureRequest implements POST /flights/{flightId}/signatures/{signatureId}/revoke
 func (h *APIHandler) RevokeSignatureRequest(c *gin.Context, flightId generated.FlightId, signatureId generated.SignatureId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	if err := h.flightSignatureService.Revoke(c.Request.Context(), uuid.UUID(flightId), userID, uuid.UUID(signatureId)); err != nil {
@@ -279,9 +272,8 @@ func (h *APIHandler) RevokeSignatureRequest(c *gin.Context, flightId generated.F
 
 // VoidFlightSignature implements POST /flights/{flightId}/signatures/{signatureId}/void
 func (h *APIHandler) VoidFlightSignature(c *gin.Context, flightId generated.FlightId, signatureId generated.SignatureId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	var req generated.VoidFlightSignatureJSONRequestBody

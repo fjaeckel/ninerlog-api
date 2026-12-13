@@ -84,9 +84,8 @@ func convertModeLicences(matches []logbookrules.Match) []generated.LogbookModeLi
 
 // GetLogbookMode implements GET /logbook/mode
 func (h *APIHandler) GetLogbookMode(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	if h.logbookUnavailable(c) {
@@ -102,9 +101,8 @@ func (h *APIHandler) GetLogbookMode(c *gin.Context) {
 
 // UpdateLogbookMode implements PUT /logbook/mode
 func (h *APIHandler) UpdateLogbookMode(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, authed := h.requireUserID(c)
+	if !authed {
 		return
 	}
 	if h.logbookUnavailable(c) {
@@ -139,9 +137,8 @@ func convertCertification(c models.LogbookCertification) generated.LogbookCertif
 
 // ListLogbookCertifications implements GET /logbook/certifications
 func (h *APIHandler) ListLogbookCertifications(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	if h.logbookUnavailable(c) {
@@ -161,9 +158,8 @@ func (h *APIHandler) ListLogbookCertifications(c *gin.Context) {
 
 // CreateLogbookCertification implements POST /logbook/certifications
 func (h *APIHandler) CreateLogbookCertification(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	if h.logbookUnavailable(c) {
@@ -191,9 +187,8 @@ func (h *APIHandler) CreateLogbookCertification(c *gin.Context) {
 
 // ListFlightRevisions implements GET /flights/{flightId}/revisions
 func (h *APIHandler) ListFlightRevisions(c *gin.Context, flightId generated.FlightId) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	if h.logbookUnavailable(c) {
@@ -233,9 +228,8 @@ func (h *APIHandler) ListFlightRevisions(c *gin.Context, flightId generated.Flig
 
 // ListVoidedFlights implements GET /flights/voided
 func (h *APIHandler) ListVoidedFlights(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	if h.logbookUnavailable(c) {

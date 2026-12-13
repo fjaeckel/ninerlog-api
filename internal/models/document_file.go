@@ -104,14 +104,3 @@ func (d *DocumentFile) SubjectID() uuid.UUID {
 		return uuid.Nil
 	}
 }
-
-// IsAllowedDocumentFileContentType reports whether ct is an accepted upload
-// format.
-func IsAllowedDocumentFileContentType(ct string) bool {
-	for _, allowed := range AllowedDocumentFileContentTypes {
-		if ct == allowed {
-			return true
-		}
-	}
-	return false
-}

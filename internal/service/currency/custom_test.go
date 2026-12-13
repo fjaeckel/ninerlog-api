@@ -313,12 +313,3 @@ func TestWindowEndAndThreshold(t *testing.T) {
 		t.Errorf("long window threshold should cap at 30")
 	}
 }
-
-func TestFormatAmount(t *testing.T) {
-	if formatAmount(5) != "5" {
-		t.Errorf("whole number should have no decimal")
-	}
-	if formatAmount(12.5) != "12.5" {
-		t.Errorf("fractional formatting wrong")
-	}
-}

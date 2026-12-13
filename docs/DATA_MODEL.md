@@ -532,7 +532,7 @@ Retention is bounded by `TOMBSTONE_RETENTION` (default 90 days) and swept hourly
 
 - Migrations are **ordered, paired** files (`NNNNNN_name.up.sql` / `.down.sql`) in
   `db/migrations/`, managed by [`golang-migrate`](https://github.com/golang-migrate/migrate).
-- They are applied **automatically at application startup** (`m.Up()` in `cmd/api/main.go`,
+- They are applied **automatically at application startup** (`m.Up()` in `cmd/api/database.go`,
   treating `ErrNoChange` as success). You can also run them manually via the Makefile
   targets (`make migrate-up`, `make migrate-down`, `make migrate-create`).
 - **Never edit an applied migration.** Add a new migration to evolve the schema. The

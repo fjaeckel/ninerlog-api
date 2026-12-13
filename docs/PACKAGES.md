@@ -8,7 +8,7 @@ fit together see [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 | Path | Purpose |
 | --- | --- |
-| `cmd/api/main.go` | Application entry point. Loads config, opens the DB and runs migrations, initialises the airport DB, constructs repositories/services/handlers, builds the Gin router and middleware chain, registers routes, starts background workers, and serves with graceful shutdown. |
+| `cmd/api` | Application entry point (`main.go`) and its wiring: `env.go`, `config.go`, `database.go`, `wiring.go`, `router.go`, `workers.go`, `server.go`. Loads config, opens the DB and runs migrations, initialises the airport DB, constructs repositories/services/handlers, builds the Gin router and middleware chain, registers routes, starts background workers, and serves with graceful shutdown. |
 
 ## `internal/`
 

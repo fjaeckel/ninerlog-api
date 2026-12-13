@@ -67,10 +67,10 @@ Why it stays put:
 Guard rails: all identifiers come from the fixed field table; every value is
 bound via the builder's `bind()`; `escapeLike` escapes LIKE metacharacters.
 
-### 2. `cmd/api/main.go` — composition root
+### 2. `cmd/api` — composition root
 
-`main.go` opens the `*sql.DB`, configures the pool, runs `golang-migrate`
-(`m.Up()`), and pings the database for `/health`. It contains no query text;
+`database.go` opens the `*sql.DB`, configures the pool and runs `golang-migrate`
+(`m.Up()`); `router.go` pings the database for `/health`. It contains no query text;
 it is the one place allowed to hold the raw handle, because it is where every
 repository is constructed. The `withStatementTimeout` DSN helper in
 `cmd/api/dsn.go` manipulates the connection string, not SQL.

@@ -41,11 +41,11 @@ A typical authenticated request (e.g. `POST /api/v1/flights`) flows like this:
 ```mermaid
 flowchart TD
     C[Client] -->|HTTP request| GR
-    GR["Gin router (cmd/api/main.go)<br/>global middleware chain:<br/>Metrics → Recovery(+metrics) → gin.Logger → CORS → SecurityHeaders"]
+    GR["Gin router (cmd/api/router.go)<br/>global middleware chain:<br/>Metrics → Recovery(+metrics) → gin.Logger → CORS → SecurityHeaders"]
     GR --> G
     G["/api/v1 group<br/>AuthMiddleware (validates JWT and session state, sets userID; allow-list for public paths)<br/>RecordActivity (throttled users.last_active_at stamp)<br/>Rate limiters: coarse per-user limit on every route,<br/>tighter budgets on /auth, /admin, exports, imports, flight search"]
     G --> D["Generated route dispatch<br/>(internal/api/generated, registered against APIHandler)"]
-    D --> HM["Handler method (internal/api/handlers/flight.go)<br/>getUserIDFromContext · bind & validate body · call service"]
+    D --> HM["Handler method (internal/api/handlers/flight.go)<br/>requireUserID · bind & validate body · call service"]
     HM --> SV["Service (internal/service/flight.go)<br/>ownership & business-rule validation<br/>auto-calculations (flightrules / flightcalc) · call repository"]
     SV --> RP["Repository (internal/repository/postgres/flight.go)<br/>parameterized SQL against PostgreSQL"]
     RP --> PG[(PostgreSQL)]
@@ -62,9 +62,8 @@ errors are never returned to clients.
 
 ```mermaid
 flowchart TD
-    MAIN["cmd/api/main.go<br/>constructs everything and wires it together"]
+    MAIN["cmd/api (main.go + sibling files)<br/>constructs everything and wires it together"]
     MAIN --> PKG["pkg/* (jwt, hash, email, cryptoutil, …)"]
-    MAIN --> CFG["internal/config (env → typed config)"]
     MAIN --> AIR["internal/airports (in-memory airport DB, OurAirports + mwgg,<br/>loaded at startup, refreshed daily)"]
     MAIN --> PG["internal/repository/postgres"]
     MAIN --> SVC["internal/service/* (depends on repository interfaces + pkg/*)"]
@@ -86,9 +85,12 @@ method on it. See [API.md](./API.md).
 
 ## Application startup and wiring
 
-All composition happens in `cmd/api/main.go`. The startup sequence is:
+All composition happens in `cmd/api/`: `main()` in `main.go` runs the steps below in order,
+with config in `config.go`, database and migrations in `database.go`, repositories and
+services in `wiring.go`, the router in `router.go`, workers in `workers.go` and the server
+lifecycle in `server.go`. The startup sequence is:
 
-1. **Load config** from environment (`internal/config`).
+1. **Load config** from environment (`loadConfig`).
 2. **Open the database** and run migrations automatically via `golang-migrate`
    (`m.Up()`, ignoring `ErrNoChange`). Migration SQL lives in `db/migrations/`.
 3. **Initialise the airport database** (`airports.Init()`) into memory: the OurAirports
@@ -170,7 +172,7 @@ All composition happens in `cmd/api/main.go`. The startup sequence is:
 - **Security headers** — `middleware.SecurityHeadersMiddleware` sets HSTS, X-Frame-Options,
   etc.
 - **Background jobs** — the notification checker and backup scheduler run as goroutines
-  started in `main.go`, reusing the same services as the HTTP layer.
+  started from `cmd/api` (`workers.go`), reusing the same services as the HTTP layer.
 
 ## Design principles
 

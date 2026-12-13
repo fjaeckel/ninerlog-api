@@ -14,9 +14,8 @@ import (
 
 // GetMyBaseline implements GET /users/me/baseline.
 func (h *APIHandler) GetMyBaseline(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -35,9 +34,8 @@ func (h *APIHandler) GetMyBaseline(c *gin.Context) {
 
 // PutMyBaseline implements PUT /users/me/baseline.
 func (h *APIHandler) PutMyBaseline(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -84,9 +82,8 @@ func (h *APIHandler) PutMyBaseline(c *gin.Context) {
 
 // DeleteMyBaseline implements DELETE /users/me/baseline.
 func (h *APIHandler) DeleteMyBaseline(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 

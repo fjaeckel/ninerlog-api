@@ -18,7 +18,7 @@ promised.
 | Refresh | 7 days | `REFRESH_SECRET` | `user_id`, `session_id` |
 | 2FA challenge | 5 minutes | `JWT_SECRET` | `user_id`, `sub: 2fa-challenge` |
 
-Lifetimes are fixed in `cmd/api/main.go`; they are not configurable per deployment.
+Lifetimes are fixed in `wireServices` (`cmd/api/wiring.go`); they are not configurable per deployment.
 
 ## 2. A session is not a token
 

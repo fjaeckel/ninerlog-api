@@ -11,9 +11,8 @@ import (
 
 // GetNotificationPreferences implements GET /users/me/notifications
 func (h *APIHandler) GetNotificationPreferences(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -28,9 +27,8 @@ func (h *APIHandler) GetNotificationPreferences(c *gin.Context) {
 
 // UpdateNotificationPreferences implements PATCH /users/me/notifications
 func (h *APIHandler) UpdateNotificationPreferences(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -50,9 +48,7 @@ func (h *APIHandler) UpdateNotificationPreferences(c *gin.Context) {
 	prefs.UserID = userID
 
 	// Apply updates
-	if req.EmailEnabled != nil {
-		prefs.EmailEnabled = *req.EmailEnabled
-	}
+	assignIfSet(&prefs.EmailEnabled, req.EmailEnabled)
 	if req.EnabledCategories != nil {
 		categories := make(pq.StringArray, len(*req.EnabledCategories))
 		for i, c := range *req.EnabledCategories {
@@ -85,9 +81,8 @@ func (h *APIHandler) UpdateNotificationPreferences(c *gin.Context) {
 
 // GetNotificationHistory implements GET /users/me/notifications/history
 func (h *APIHandler) GetNotificationHistory(c *gin.Context, params generated.GetNotificationHistoryParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 

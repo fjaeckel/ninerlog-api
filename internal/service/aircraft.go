@@ -129,15 +129,9 @@ func (s *AircraftService) ListAircraftPage(ctx context.Context, userID uuid.UUID
 func (s *AircraftService) UpdateAircraft(ctx context.Context, aircraft *models.Aircraft, userID uuid.UUID, renameFlights bool) (int, error) {
 	aircraft.Registration = registration.Canonical(aircraft.Registration)
 
-	existing, err := s.aircraftRepo.GetByID(ctx, aircraft.ID)
+	existing, err := s.GetAircraft(ctx, aircraft.ID, userID)
 	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return 0, ErrAircraftNotFound
-		}
 		return 0, err
-	}
-	if existing.UserID != userID {
-		return 0, ErrUnauthorizedAircraft
 	}
 	if err := aircraft.Validate(); err != nil {
 		return 0, err
@@ -170,15 +164,8 @@ func (s *AircraftService) UpdateAircraft(ctx context.Context, aircraft *models.A
 }
 
 func (s *AircraftService) DeleteAircraft(ctx context.Context, id, userID uuid.UUID) error {
-	aircraft, err := s.aircraftRepo.GetByID(ctx, id)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return ErrAircraftNotFound
-		}
+	if _, err := s.GetAircraft(ctx, id, userID); err != nil {
 		return err
-	}
-	if aircraft.UserID != userID {
-		return ErrUnauthorizedAircraft
 	}
 	return s.aircraftRepo.Delete(ctx, id)
 }

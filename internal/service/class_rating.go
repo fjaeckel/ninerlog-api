@@ -40,8 +40,15 @@ func (s *ClassRatingService) CreateClassRating(ctx context.Context, cr *models.C
 	if err := cr.NormalizeULKind(); err != nil {
 		return err
 	}
-	// Verify license ownership
-	license, err := s.licenseRepo.GetByID(ctx, cr.LicenseID)
+	if err := s.checkLicenseOwner(ctx, cr.LicenseID, userID); err != nil {
+		return err
+	}
+	return s.classRatingRepo.Create(ctx, cr)
+}
+
+// checkLicenseOwner returns ErrLicenseNotFound or ErrUnauthorizedAccess unless userID owns the licence.
+func (s *ClassRatingService) checkLicenseOwner(ctx context.Context, licenseID, userID uuid.UUID) error {
+	license, err := s.licenseRepo.GetByID(ctx, licenseID)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return ErrLicenseNotFound
@@ -51,19 +58,12 @@ func (s *ClassRatingService) CreateClassRating(ctx context.Context, cr *models.C
 	if license.UserID != userID {
 		return ErrUnauthorizedAccess
 	}
-	return s.classRatingRepo.Create(ctx, cr)
+	return nil
 }
 
 func (s *ClassRatingService) ListClassRatings(ctx context.Context, licenseID, userID uuid.UUID) ([]*models.ClassRating, error) {
-	license, err := s.licenseRepo.GetByID(ctx, licenseID)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return nil, ErrLicenseNotFound
-		}
+	if err := s.checkLicenseOwner(ctx, licenseID, userID); err != nil {
 		return nil, err
-	}
-	if license.UserID != userID {
-		return nil, ErrUnauthorizedAccess
 	}
 	return s.classRatingRepo.GetByLicenseID(ctx, licenseID)
 }
@@ -87,20 +87,9 @@ func (s *ClassRatingService) GetClassRating(ctx context.Context, ratingID, userI
 }
 
 func (s *ClassRatingService) UpdateClassRating(ctx context.Context, cr *models.ClassRating, userID uuid.UUID) error {
-	existing, err := s.classRatingRepo.GetByID(ctx, cr.ID)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return ErrClassRatingNotFound
-		}
-		return err
-	}
-	// Verify license ownership
-	license, err := s.licenseRepo.GetByID(ctx, existing.LicenseID)
+	existing, err := s.GetClassRating(ctx, cr.ID, userID)
 	if err != nil {
 		return err
-	}
-	if license.UserID != userID {
-		return ErrUnauthorizedClassRating
 	}
 	existing.IssueDate = cr.IssueDate
 	existing.ExpiryDate = cr.ExpiryDate
@@ -114,19 +103,8 @@ func (s *ClassRatingService) UpdateClassRating(ctx context.Context, cr *models.C
 }
 
 func (s *ClassRatingService) DeleteClassRating(ctx context.Context, ratingID, userID uuid.UUID) error {
-	existing, err := s.classRatingRepo.GetByID(ctx, ratingID)
-	if err != nil {
-		if errors.Is(err, repository.ErrNotFound) {
-			return ErrClassRatingNotFound
-		}
+	if _, err := s.GetClassRating(ctx, ratingID, userID); err != nil {
 		return err
-	}
-	license, err := s.licenseRepo.GetByID(ctx, existing.LicenseID)
-	if err != nil {
-		return err
-	}
-	if license.UserID != userID {
-		return ErrUnauthorizedClassRating
 	}
 	return s.classRatingRepo.Delete(ctx, ratingID)
 }

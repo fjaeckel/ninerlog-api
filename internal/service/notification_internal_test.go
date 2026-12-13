@@ -27,32 +27,6 @@ func TestFormatDateForUser(t *testing.T) {
 	}
 }
 
-func TestParseCheckInterval(t *testing.T) {
-	tests := []struct {
-		input string
-		want  time.Duration
-		err   bool
-	}{
-		{"1h", time.Hour, false},
-		{"30m", 30 * time.Minute, false},
-		{"60", 60 * time.Minute, false},
-		{"120", 120 * time.Minute, false},
-		{"invalid", 0, true},
-		{"", 0, true},
-	}
-
-	for _, tt := range tests {
-		got, err := parseCheckInterval(tt.input)
-		if (err != nil) != tt.err {
-			t.Errorf("parseCheckInterval(%q) error = %v, wantErr %v", tt.input, err, tt.err)
-			continue
-		}
-		if got != tt.want {
-			t.Errorf("parseCheckInterval(%q) = %v, want %v", tt.input, got, tt.want)
-		}
-	}
-}
-
 func TestUuidFromString(t *testing.T) {
 	id1 := uuidFromString("test-string")
 	id2 := uuidFromString("test-string")
@@ -68,12 +42,6 @@ func TestUuidFromString(t *testing.T) {
 	}
 }
 
-func TestStrPtr(t *testing.T) {
-	p := strPtr("hello")
-	if p == nil {
-		t.Fatal("strPtr returned nil")
-	}
-	if *p != "hello" {
-		t.Errorf("strPtr = %q, want hello", *p)
-	}
+func strPtr(s string) *string {
+	return &s
 }

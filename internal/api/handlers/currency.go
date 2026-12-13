@@ -8,9 +8,8 @@ import (
 
 // GetAllCurrencyStatus returns currency status for all class ratings across all licenses
 func (h *APIHandler) GetAllCurrencyStatus(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 

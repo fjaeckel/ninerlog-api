@@ -37,8 +37,8 @@ Fixes are pushed. Findings are not.
 Before reviewing, list the feature's actual surface — do not guess from the name:
 
 1. **Entry points** — which operations in `api-spec/openapi.yaml`, plus manually-registered
-   routes in `cmd/api/main.go` (reports and flight utilities are **not** in the spec).
-2. **Is it public?** Check the public-path allow-list in `cmd/api/main.go` against
+   routes in `cmd/api/router.go` (reports and flight utilities are **not** in the spec).
+2. **Is it public?** Check the public-path allow-list in `registerAPI` (`cmd/api/router.go`) against
    `internal/api/middleware/auth.go`. A public path gets far more scrutiny.
 3. **Layers touched** — handler → service → repository, plus any migration, background worker,
    or external provider.
@@ -49,7 +49,7 @@ Before reviewing, list the feature's actual surface — do not guess from the na
 
 ### Handler (`internal/api/handlers/`)
 
-- `userID` comes **only** from `getUserIDFromContext` — never from the body, query, or a path
+- `userID` comes **only** from `requireUserID` / `getUserIDFromContext` — never from the body, query, or a path
   param. A user-supplied ID that selects whose data is touched is an IDOR.
 - Admin operations go through `h.isAdminUser` / `requireAdmin` (which requires `EmailVerified`),
   not an ad-hoc email comparison or a raw read of `users.is_admin`.

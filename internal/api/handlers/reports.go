@@ -35,9 +35,8 @@ type TrendsResponse struct {
 
 // GetFlightTrends implements GET /reports/trends
 func (h *APIHandler) GetFlightTrends(c *gin.Context, params generated.GetFlightTrendsParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -65,9 +64,7 @@ func (h *APIHandler) GetFlightTrends(c *gin.Context, params generated.GetFlightT
 			LandingsNight: row.LandingsNight,
 		})
 	}
-	if monthly == nil {
-		monthly = []MonthlyTrend{}
-	}
+	monthly = nonNil(monthly)
 
 	aircraftRows, err := h.reportsRepo.AircraftTypeTrends(c.Request.Context(), userID, months)
 	if err != nil {
@@ -82,9 +79,7 @@ func (h *APIHandler) GetFlightTrends(c *gin.Context, params generated.GetFlightT
 			TotalMinutes: row.TotalMinutes,
 		})
 	}
-	if byAircraft == nil {
-		byAircraft = []AircraftBreakdown{}
-	}
+	byAircraft = nonNil(byAircraft)
 
 	c.JSON(http.StatusOK, TrendsResponse{
 		Monthly:        monthly,
@@ -94,9 +89,8 @@ func (h *APIHandler) GetFlightTrends(c *gin.Context, params generated.GetFlightT
 
 // GetStatsByClass implements GET /reports/stats-by-class
 func (h *APIHandler) GetStatsByClass(c *gin.Context, params generated.GetStatsByClassParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
@@ -130,9 +124,7 @@ func (h *APIHandler) GetStatsByClass(c *gin.Context, params generated.GetStatsBy
 			Landings:    row.Landings,
 		})
 	}
-	if byClass == nil {
-		byClass = []ClassStat{}
-	}
+	byClass = nonNil(byClass)
 
 	// Time by aircraft category (tailwheel, complex, high-performance)
 	categoryRows, err := h.reportsRepo.StatsByCategory(c.Request.Context(), userID, months)
@@ -156,9 +148,7 @@ func (h *APIHandler) GetStatsByClass(c *gin.Context, params generated.GetStatsBy
 			DualMinutes: row.DualMinutes,
 		})
 	}
-	if byCategory == nil {
-		byCategory = []CategoryStat{}
-	}
+	byCategory = nonNil(byCategory)
 
 	licenses, _ := h.licenseService.ListLicenses(c.Request.Context(), userID)
 	type AuthorityStat struct {
@@ -189,9 +179,7 @@ func (h *APIHandler) GetStatsByClass(c *gin.Context, params generated.GetStatsBy
 		stat.Minutes = overallMinutes
 		byAuthority = append(byAuthority, *stat)
 	}
-	if byAuthority == nil {
-		byAuthority = []AuthorityStat{}
-	}
+	byAuthority = nonNil(byAuthority)
 
 	c.JSON(http.StatusOK, gin.H{
 		"byClass":     byClass,

@@ -20,12 +20,12 @@ const HeaderCrewEntriesRenamed = "X-Crew-Entries-Renamed"
 
 // ListContacts handles GET /contacts
 func (h *APIHandler) ListContacts(c *gin.Context, params generated.ListContactsParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	var contacts []*models.Contact
+	var err error
 	if since := deltaWatermark(params.UpdatedSince); since != nil {
 		contacts, err = h.contactService.ListContactsUpdatedSince(c.Request.Context(), userID, *since)
 	} else {
@@ -35,17 +35,13 @@ func (h *APIHandler) ListContacts(c *gin.Context, params generated.ListContactsP
 		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve contacts")
 		return
 	}
-	if contacts == nil {
-		contacts = []*models.Contact{}
-	}
-	c.JSON(http.StatusOK, contacts)
+	c.JSON(http.StatusOK, nonNil(contacts))
 }
 
 // CreateContact handles POST /contacts
 func (h *APIHandler) CreateContact(c *gin.Context) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	var req struct {
@@ -74,18 +70,13 @@ func (h *APIHandler) CreateContact(c *gin.Context) {
 
 // GetContact handles GET /contacts/{contactId}
 func (h *APIHandler) GetContact(c *gin.Context, contactId openapi_types.UUID) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	contact, err := h.contactService.GetContact(c.Request.Context(), uuid.UUID(contactId), userID)
 	if err != nil {
-		if errors.Is(err, service.ErrContactNotFound) || errors.Is(err, service.ErrUnauthorizedContact) {
-			h.sendError(c, http.StatusNotFound, "Contact not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve contact")
+		h.sendContactError(c, err, "Failed to retrieve contact")
 		return
 	}
 	c.JSON(http.StatusOK, contact)
@@ -93,9 +84,8 @@ func (h *APIHandler) GetContact(c *gin.Context, contactId openapi_types.UUID) {
 
 // UpdateContact handles PUT /contacts/{contactId}
 func (h *APIHandler) UpdateContact(c *gin.Context, contactId openapi_types.UUID) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	var req struct {
@@ -134,17 +124,12 @@ func (h *APIHandler) UpdateContact(c *gin.Context, contactId openapi_types.UUID)
 
 // DeleteContact handles DELETE /contacts/{contactId}
 func (h *APIHandler) DeleteContact(c *gin.Context, contactId openapi_types.UUID) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	if err := h.contactService.DeleteContact(c.Request.Context(), uuid.UUID(contactId), userID); err != nil {
-		if errors.Is(err, service.ErrContactNotFound) || errors.Is(err, service.ErrUnauthorizedContact) {
-			h.sendError(c, http.StatusNotFound, "Contact not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to delete contact")
+		h.sendContactError(c, err, "Failed to delete contact")
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -152,9 +137,8 @@ func (h *APIHandler) DeleteContact(c *gin.Context, contactId openapi_types.UUID)
 
 // SearchContacts handles GET /contacts/search
 func (h *APIHandler) SearchContacts(c *gin.Context, params generated.SearchContactsParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 	if params.Q == "" {
@@ -166,8 +150,10 @@ func (h *APIHandler) SearchContacts(c *gin.Context, params generated.SearchConta
 		h.sendError(c, http.StatusInternalServerError, "Failed to search contacts")
 		return
 	}
-	if contacts == nil {
-		contacts = []*models.Contact{}
-	}
-	c.JSON(http.StatusOK, contacts)
+	c.JSON(http.StatusOK, nonNil(contacts))
+}
+
+// sendContactError sends 404 for a missing or foreign contact, else 500 with fallback.
+func (h *APIHandler) sendContactError(c *gin.Context, err error, fallback string) {
+	h.sendNotFoundOr500(c, err, "Contact not found", fallback, service.ErrContactNotFound, service.ErrUnauthorizedContact)
 }

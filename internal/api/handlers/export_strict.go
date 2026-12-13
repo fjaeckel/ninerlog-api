@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -362,12 +363,12 @@ func (d *pdfDoc) drawStrictAppendix(flights []*models.Flight) {
 		}
 		tail := []string{orDash(safeStr(rev.Reason)), yesNo(rev.IsCorrection), sourceLabel(rev.Source)}
 		if len(rev.Changes) == 0 {
-			changeRows = append(changeRows, append(append(append([]string{}, base...), "-", "-"), tail...))
+			changeRows = append(changeRows, slices.Concat(base, []string{"-", "-"}, tail))
 			continue
 		}
 		for _, c := range rev.Changes {
 			change := changeValue(c.Field, c.OldValue) + " -> " + changeValue(c.Field, c.NewValue)
-			changeRows = append(changeRows, append(append(append([]string{}, base...), fieldLabel(c.Field), change), tail...))
+			changeRows = append(changeRows, slices.Concat(base, []string{fieldLabel(c.Field), change}, tail))
 		}
 	}
 	d.drawTable("Change Log", []string{"Change log: every recorded update of a logbook entry. A dagger marks entries with a correction."},
@@ -438,7 +439,7 @@ func (d *pdfDoc) drawTable(title string, lead, header []string, baseW []float64,
 			for _, line := range lead {
 				pdf.CellFormat(g.usableWidth(), g.rowH, d.tr(line), "", 1, "L", false, 0, "")
 			}
-			setText(pdf, [3]int{0, 0, 0})
+			setText(pdf, colInk)
 			pdf.Ln(g.rowH / 2)
 		}
 		d.drawHeader(widths, groups, header)
@@ -456,7 +457,7 @@ func (d *pdfDoc) drawTable(title string, lead, header []string, baseW []float64,
 			pdf.SetFont("Helvetica", "I", g.fontBody)
 			setText(pdf, colMuted)
 			pdf.CellFormat(g.usableWidth(), g.rowH*1.5, d.tr(empty), "", 1, "L", false, 0, "")
-			setText(pdf, [3]int{0, 0, 0})
+			setText(pdf, colInk)
 		}
 		if next >= len(rows) {
 			return

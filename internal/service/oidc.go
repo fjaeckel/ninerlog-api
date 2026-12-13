@@ -362,7 +362,7 @@ func parseOIDCClaims(idToken *oidclib.IDToken, nameClaim string) (oidcClaims, er
 		return oidcClaims{}, ErrOIDCInvalidToken
 	}
 
-	out.Email = strings.ToLower(strings.TrimSpace(claimString(raw, "email")))
+	out.Email = normalizeEmail(claimString(raw, "email"))
 	if out.Email == "" {
 		return oidcClaims{}, ErrOIDCEmailMissing
 	}

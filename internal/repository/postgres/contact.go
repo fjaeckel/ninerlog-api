@@ -135,8 +135,8 @@ func (r *ContactRepository) GetByUserID(ctx context.Context, userID uuid.UUID, u
 
 	var contacts []*models.Contact
 	for rows.Next() {
-		c := &models.Contact{}
-		if err := rows.Scan(&c.ID, &c.UserID, &c.Name, &c.Email, &c.Phone, &c.Notes, &c.CreatedAt, &c.UpdatedAt); err != nil {
+		c, err := scanContact(rows)
+		if err != nil {
 			return nil, err
 		}
 		contacts = append(contacts, c)
@@ -173,8 +173,8 @@ func (r *ContactRepository) Search(ctx context.Context, userID uuid.UUID, query 
 
 	var contacts []*models.Contact
 	for rows.Next() {
-		c := &models.Contact{}
-		if err := rows.Scan(&c.ID, &c.UserID, &c.Name, &c.Email, &c.Phone, &c.Notes, &c.CreatedAt, &c.UpdatedAt); err != nil {
+		c, err := scanContact(rows)
+		if err != nil {
 			return nil, err
 		}
 		contacts = append(contacts, c)

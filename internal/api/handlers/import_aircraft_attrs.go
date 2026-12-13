@@ -67,12 +67,7 @@ func collectAircraftAttributesFromRows(rows []map[string]string, mappings map[st
 		if isSelected != nil && !isSelected(i+1) {
 			continue
 		}
-		reg := ""
-		for _, col := range regCols {
-			if reg = registration.Canonical(row[col]); reg != "" {
-				break
-			}
-		}
+		reg := firstColumnValue(row, regCols, registration.Canonical)
 		if reg == "" {
 			continue
 		}
