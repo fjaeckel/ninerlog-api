@@ -59,6 +59,25 @@ func analyticsCoversBaseline(months int, baselineDate, now time.Time) bool {
 	return !analyticsFrom(months, now).After(baselineDate)
 }
 
+// analyticsWindow returns the months and limit parameters with their defaults,
+// or a non-empty 400 message when one is out of range.
+func analyticsWindow(params generated.GetFlightAnalyticsParams) (months, limit int, msg string) {
+	months, limit = 12, defaultAnalyticsRowLimit
+	if params.Months != nil {
+		if *params.Months < 0 || *params.Months > maxAnalyticsMonths {
+			return 0, 0, "months must be between 0 and 600"
+		}
+		months = *params.Months
+	}
+	if params.Limit != nil {
+		if *params.Limit < 1 || *params.Limit > maxAnalyticsRowLimit {
+			return 0, 0, "limit must be between 1 and 200"
+		}
+		limit = *params.Limit
+	}
+	return months, limit, ""
+}
+
 // GetFlightAnalytics implements GET /reports/analytics
 func (h *APIHandler) GetFlightAnalytics(c *gin.Context, params generated.GetFlightAnalyticsParams) {
 	userID, ok := h.requireUserID(c)
@@ -66,22 +85,10 @@ func (h *APIHandler) GetFlightAnalytics(c *gin.Context, params generated.GetFlig
 		return
 	}
 
-	months := 12
-	if params.Months != nil {
-		if *params.Months < 0 || *params.Months > maxAnalyticsMonths {
-			h.sendError(c, http.StatusBadRequest, "months must be between 0 and 600")
-			return
-		}
-		months = *params.Months
-	}
-
-	limit := defaultAnalyticsRowLimit
-	if params.Limit != nil {
-		if *params.Limit < 1 || *params.Limit > maxAnalyticsRowLimit {
-			h.sendError(c, http.StatusBadRequest, "limit must be between 1 and 200")
-			return
-		}
-		limit = *params.Limit
+	months, limit, msg := analyticsWindow(params)
+	if msg != "" {
+		h.sendError(c, http.StatusBadRequest, msg)
+		return
 	}
 
 	ctx := c.Request.Context()
@@ -232,12 +239,8 @@ func (h *APIHandler) analyticsTotals(ctx context.Context, userID uuid.UUID, mont
 	t.DistanceNm = row.DistanceNM
 	t.DistinctRegistrations = row.DistinctRegistrations
 	t.DistinctTypes = row.DistinctTypes
-	if row.FirstFlightDate != nil {
-		t.FirstFlightDate = strPtr(row.FirstFlightDate.Format(isoDate))
-	}
-	if row.LastFlightDate != nil {
-		t.LastFlightDate = strPtr(row.LastFlightDate.Format(isoDate))
-	}
+	t.FirstFlightDate = isoDatePtr(row.FirstFlightDate)
+	t.LastFlightDate = isoDatePtr(row.LastFlightDate)
 	return t, nil
 }
 
@@ -356,12 +359,8 @@ func (h *APIHandler) analyticsByAircraft(ctx context.Context, userID uuid.UUID, 
 		if row.SubLabel != nil && *row.SubLabel != row.Label {
 			r.SubLabel = strPtr(*row.SubLabel)
 		}
-		if row.FirstFlightDate != nil {
-			r.FirstFlightDate = strPtr(row.FirstFlightDate.Format(isoDate))
-		}
-		if row.LastFlightDate != nil {
-			r.LastFlightDate = strPtr(row.LastFlightDate.Format(isoDate))
-		}
+		r.FirstFlightDate = isoDatePtr(row.FirstFlightDate)
+		r.LastFlightDate = isoDatePtr(row.LastFlightDate)
 		out = append(out, r)
 	}
 	return out, nil
@@ -508,9 +507,7 @@ func (h *APIHandler) analyticsPeople(ctx context.Context, userID uuid.UUID, mont
 				r.ContactId = &id
 			}
 		}
-		if row.LastFlightDate != nil {
-			r.LastFlightDate = strPtr(row.LastFlightDate.Format(isoDate))
-		}
+		r.LastFlightDate = isoDatePtr(row.LastFlightDate)
 		out = append(out, r)
 	}
 	return out, nil
@@ -633,7 +630,7 @@ func (h *APIHandler) analyticsRecords(ctx context.Context, userID uuid.UUID, mon
 		return r, err
 	}
 	if busiestDay != nil {
-		r.BusiestDay = strPtr(busiestDay.Format(isoDate))
+		r.BusiestDay = isoDatePtr(busiestDay)
 		r.BusiestDayFlights = busiestDayFlights
 	}
 
@@ -741,16 +738,11 @@ func monthStreaks(monthly []generated.AnalyticsMonthPoint, to *string) (longest,
 		return 0, 0
 	}
 
-	parse := func(s string) (time.Time, bool) {
-		t, err := time.Parse(isoMonth, s)
-		return t, err == nil
-	}
-
 	run := 0
 	var prev time.Time
 	for _, m := range monthly {
-		t, ok := parse(m.Month)
-		if !ok {
+		t, err := time.Parse(isoMonth, m.Month)
+		if err != nil {
 			continue
 		}
 		if run > 0 && prev.AddDate(0, 1, 0).Equal(t) {
@@ -785,3 +777,11 @@ func monthStreaks(monthly []generated.AnalyticsMonthPoint, to *string) (longest,
 func strPtr(s string) *string   { return &s }
 func intPtr(i int) *int         { return &i }
 func f64Ptr(f float64) *float64 { return &f }
+
+// isoDatePtr formats t as YYYY-MM-DD, or returns nil for a nil t.
+func isoDatePtr(t *time.Time) *string {
+	if t == nil {
+		return nil
+	}
+	return strPtr(t.Format(isoDate))
+}
