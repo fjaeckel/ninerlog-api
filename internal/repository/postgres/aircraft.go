@@ -65,16 +65,8 @@ func (r *aircraftRepository) GetByID(ctx context.Context, id uuid.UUID) (*models
 		       valid_from, valid_to, created_at, updated_at
 		FROM aircraft WHERE id = $1
 	`
-	a := &models.Aircraft{}
-	err := r.db.QueryRowContext(ctx, query, id).Scan(
-		&a.ID, &a.UserID, &a.Registration, &a.Type, &a.Make, &a.Model,
-		&a.IsComplex, &a.IsHighPerformance, &a.IsTailwheel, &a.IsMultiPilot,
-		&a.Notes, &a.IsActive, &a.AircraftClass, &a.ULKind, &a.MTOMKg,
-		&a.DefaultDepartureICAO, &a.DefaultArrivalICAO,
-		&a.ValidFrom, &a.ValidTo,
-		&a.CreatedAt, &a.UpdatedAt,
-	)
-	if err == sql.ErrNoRows {
+	a, err := scanAircraft(r.db.QueryRowContext(ctx, query, id))
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, repository.ErrNotFound
 	}
 	if err != nil {
@@ -141,18 +133,26 @@ func (r *aircraftRepository) GetPageByUserID(ctx context.Context, userID uuid.UU
 	return aircraft, total, nil
 }
 
+func scanAircraft(row rowScanner) (*models.Aircraft, error) {
+	a := &models.Aircraft{}
+	if err := row.Scan(
+		&a.ID, &a.UserID, &a.Registration, &a.Type, &a.Make, &a.Model,
+		&a.IsComplex, &a.IsHighPerformance, &a.IsTailwheel, &a.IsMultiPilot,
+		&a.Notes, &a.IsActive, &a.AircraftClass, &a.ULKind, &a.MTOMKg,
+		&a.DefaultDepartureICAO, &a.DefaultArrivalICAO,
+		&a.ValidFrom, &a.ValidTo,
+		&a.CreatedAt, &a.UpdatedAt,
+	); err != nil {
+		return nil, err
+	}
+	return a, nil
+}
+
 func scanAircraftRows(rows *sql.Rows) ([]*models.Aircraft, error) {
 	var aircraft []*models.Aircraft
 	for rows.Next() {
-		a := &models.Aircraft{}
-		if err := rows.Scan(
-			&a.ID, &a.UserID, &a.Registration, &a.Type, &a.Make, &a.Model,
-			&a.IsComplex, &a.IsHighPerformance, &a.IsTailwheel, &a.IsMultiPilot,
-			&a.Notes, &a.IsActive, &a.AircraftClass, &a.ULKind, &a.MTOMKg,
-			&a.DefaultDepartureICAO, &a.DefaultArrivalICAO,
-			&a.ValidFrom, &a.ValidTo,
-			&a.CreatedAt, &a.UpdatedAt,
-		); err != nil {
+		a, err := scanAircraft(rows)
+		if err != nil {
 			return nil, err
 		}
 		aircraft = append(aircraft, a)
