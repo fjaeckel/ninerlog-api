@@ -11,6 +11,7 @@ import (
 	"github.com/fjaeckel/ninerlog-api/internal/models"
 	"github.com/fjaeckel/ninerlog-api/internal/service/flightcalc"
 	"github.com/fjaeckel/ninerlog-api/internal/service/importtemplate"
+	"github.com/fjaeckel/ninerlog-api/pkg/duration"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
@@ -149,7 +150,8 @@ func TestManualCSVRoundTrip(t *testing.T) {
 		{name: "entered credits", manual: 90, pic: 42, dual: 48, entered: true, wantTotal: 90, wantPIC: 42, wantDual: 48},
 		{name: "entered zero credits", manual: 90, entered: true, wantTotal: 90},
 		{name: "derived credits", manual: 90, pic: 90, wantTotal: 90, wantPIC: 90},
-		{name: "decimal hours round to six minutes", manual: 83, pic: 83, wantTotal: 84, wantPIC: 84},
+		{name: "entered minutes off the six-minute grid", manual: 83, pic: 37, dual: 46, entered: true, wantTotal: 83, wantPIC: 37, wantDual: 46},
+		{name: "derived minutes off the six-minute grid", manual: 83, pic: 83, wantTotal: 83, wantPIC: 83},
 	}
 	for _, tt := range tests {
 		for _, separator := range []string{"dot", "comma"} {
@@ -168,11 +170,11 @@ func TestManualCSVRoundTrip(t *testing.T) {
 				for i, h := range rows[0] {
 					row[h] = rows[1][i]
 				}
-				require.Equal(t, prefs.formatDecimal(tt.manual), row["ManualTotalTime"])
-				require.Equal(t, row["TotalTime"], row["ManualTotalTime"])
+				require.Equal(t, prefs.formatDecimal(tt.manual), row["TotalTime"])
+				require.Equal(t, duration.FormatColonHM(tt.manual), row["ManualTotalTime"])
 				if tt.entered {
-					require.Equal(t, prefs.formatDecimal(tt.pic), row["PICEntered"])
-					require.Equal(t, prefs.formatDecimal(tt.dual), row["DualEntered"])
+					require.Equal(t, duration.FormatColonHM(tt.pic), row["PICEntered"])
+					require.Equal(t, duration.FormatColonHM(tt.dual), row["DualEntered"])
 				} else {
 					require.Empty(t, row["PICEntered"])
 					require.Empty(t, row["DualEntered"])
