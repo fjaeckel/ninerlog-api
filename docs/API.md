@@ -1045,6 +1045,11 @@ Row rules for the new fields:
 - `picTime` / `dualTime`: an empty cell is not set, and the credit is derived from the crew as
   usual. Any duration, including `0` or `0:00`, is an explicit credit stored with its override
   flag. A mapped `picTimeOverride` / `dualTimeOverride` cell of `false` drops the credit.
+  A credit above the row's total is a row error. When both credits are positive and together
+  exceed the total (a paper logbook with PIC 1.5 and dual 1.5 in 1.5 h), the row is declared
+  PIC-while-dual, as with a mapped `isPic` column; a PIC/dual split within the total stays
+  undeclared. Auto-calculation keeps an explicit PIC-while-dual declaration with an entered dual
+  credit even without an instructor in the crew.
 - Rows without a method, reading or entered total import as Block, independent of the user's
   default method.
 - A mapped total that conflicts with the calculated source uses the calculated total by
@@ -1064,7 +1069,7 @@ Echoed `picTime` and `dualTime` response fields do not change these credits.
 JSON null restores crew derivation, omission preserves the existing setting, and zero is an explicit
 zero. `picTimeOverride` / `dualTimeOverride` describe their state in responses/backups. Each credit
 must fit within the flight duration, and positive PIC and dual credits together must fit within it
-unless the flight is declared PIC while dual (`isPic` with a dual-received crew); otherwise `400`. Other function columns still
+unless the flight is declared PIC while dual (`isPic` with a dual-received crew or a positive `overrideDualTime`); otherwise `400`. Other function columns still
 share the remaining duration. Strict downward-only policies still apply. Crew-role booleans retain the existing PIC-while-dual declaration; minute overrides are independent.
 
 Standard CSV adds `ManualTotalTime`, `PICEntered` and `DualEntered` columns and the

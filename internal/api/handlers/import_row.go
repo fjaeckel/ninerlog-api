@@ -407,6 +407,28 @@ func resolveImportedFlightTime(flight *generated.FlightCreate, mappings map[stri
 	if extras.dualOverride != nil && !*extras.dualOverride {
 		flight.DualTime = nil
 	}
+	resolveImportedCredits(flight, errs)
+}
+
+// resolveImportedCredits rejects an entered PIC or dual credit above the row's
+// total, and declares the row PIC-while-dual when both credits are positive
+// and together exceed the total.
+func resolveImportedCredits(flight *generated.FlightCreate, errs *[]fieldError) {
+	total := getIntOrDefault(flight.TotalTime, 0)
+	if total <= 0 {
+		return
+	}
+	pic, dual := getIntOrDefault(flight.PicTime, 0), getIntOrDefault(flight.DualTime, 0)
+	if pic > total {
+		*errs = append(*errs, fieldError{"picTime", fmt.Sprintf("PIC time %s exceeds the flight time %s", fmtDecTotal(pic), fmtDecTotal(total))})
+	}
+	if dual > total {
+		*errs = append(*errs, fieldError{"dualTime", fmt.Sprintf("Dual received %s exceeds the flight time %s", fmtDecTotal(dual), fmtDecTotal(total))})
+	}
+	if pic > 0 && dual > 0 && pic+dual > total && flight.IsPic == nil {
+		declared := true
+		flight.IsPic = &declared
+	}
 }
 
 // checkImportedSessionSource rejects a time source other than block on an
