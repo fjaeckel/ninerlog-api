@@ -331,14 +331,6 @@ func buildCustomRequirement(r models.CurrencyRequirement, raw int64) Requirement
 	}
 }
 
-// formatAmount renders a float without a trailing ".0" for whole numbers.
-func formatAmount(v float64) string {
-	if v == float64(int64(v)) {
-		return fmt.Sprintf("%d", int64(v))
-	}
-	return fmt.Sprintf("%.1f", v)
-}
-
 // windowSince resolves a rolling window to its earliest included instant.
 func windowSince(now time.Time, w models.CurrencyWindow) time.Time {
 	switch w.Unit {
