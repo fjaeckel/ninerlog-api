@@ -428,7 +428,11 @@ duplicates flagged; lifetime totals that reconcile with the snapshot plus import
 - H5: Inactive aircraft from the import stay attached to their flights and fold out of pickers.
 - H6: If an older CSV supplies a total that differs from valid block clocks, the calculated
   block total wins by default. Heinz can opt into reviewing conflicts or keeping the supplied
-  total. A standard export and reimport preserve explicitly entered totals.
+  total. A standard export and reimport preserve Hobbs readings and explicitly entered
+  totals and credits. A ForeFlight or other third-party file imports exactly as before: Block,
+  the same totals, Hobbs columns ignored and credits calculated. Hobbs, entered-time and credit
+  columns are used only when he maps them by hand; a Hobbs difference or entered total above
+  24 h on one row is reported as a row error.
 
 ---
 
