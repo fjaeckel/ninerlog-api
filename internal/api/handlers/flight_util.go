@@ -38,16 +38,11 @@ func (h *APIHandler) RecalculateFlights(c *gin.Context) {
 	// for the whole pass.
 	fleet := h.aircraftService.AircraftFactsIndexFor(c.Request.Context(), userID)
 
+	h.attachCrewMembers(c.Request.Context(), flights)
+
 	updated := 0
 	failed := 0
 	for _, flight := range flights {
-		// Load crew members so PIC/Dual calculation is correct
-		if h.flightCrewRepo != nil {
-			crew, err := h.flightCrewRepo.GetByFlightID(c.Request.Context(), flight.ID)
-			if err == nil {
-				flight.CrewMembers = crew
-			}
-		}
 		flightcalc.ApplyAutoCalculations(flight, userName, fleet.For(flight.AircraftReg, flight.Date))
 		// UpdateFlight canonicalises AircraftReg; signed flights are rejected
 		// as locked and counted as errors.
