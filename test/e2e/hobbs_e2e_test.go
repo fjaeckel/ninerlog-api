@@ -176,3 +176,19 @@ func TestHobbsUpdateCompatibility(t *testing.T) {
 	requireStatus(t, c.PUT("/flights/"+clocksID, map[string]interface{}{"departureTime": nil, "hobbsEndTenths": 15249}), 400)
 	requireStatus(t, c.PUT("/flights/"+clocksID, map[string]interface{}{"departureTime": nil, "hobbsEndTenths": 15249, "clockTimePolicy": "recalculate"}), 200)
 }
+
+func TestZZEchoBlock(t *testing.T) {
+	c := NewE2EClient(t)
+	registerAndLogin(t, c, uniqueEmail("zzecho"), "SecurePass123!", "Echo Pilot")
+	r := c.POST("/flights", map[string]interface{}{"date": today(), "aircraftReg": "N12345", "aircraftType": "C172", "departureIcao": "EDDF", "arrivalIcao": "EDDM", "landings": 1, "offBlockTime": "08:00", "onBlockTime": "09:40"})
+	requireStatus(t, r, 201)
+	var f map[string]interface{}
+	r.MustJSON(t, &f)
+	id := f["id"].(string)
+	g := c.GET("/flights/" + id)
+	var echo map[string]interface{}
+	g.MustJSON(t, &echo)
+	delete(echo, "id")
+	p := c.PUT("/flights/"+id, echo)
+	t.Logf("ZZBLOCK status %d body %s", p.StatusCode, string(p.Body))
+}
