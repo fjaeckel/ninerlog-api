@@ -34,7 +34,7 @@ func RegisterAppMetrics(version string, startedAt time.Time) {
 	prometheus.MustRegister(HealthCheckStatus)
 	AppInfo.WithLabelValues(version, runtime.Version()).Set(1)
 
-	// Re-register uptime with the real start time.
+	// app_uptime_seconds from the real start time.
 	prometheus.MustRegister(prometheus.NewGaugeFunc(
 		prometheus.GaugeOpts{
 			Name: "app_uptime_seconds",

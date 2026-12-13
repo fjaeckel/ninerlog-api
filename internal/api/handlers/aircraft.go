@@ -101,9 +101,7 @@ func (h *APIHandler) CreateAircraft(c *gin.Context) {
 	assignIfSet(&aircraft.IsHighPerformance, req.IsHighPerformance)
 	assignIfSet(&aircraft.IsTailwheel, req.IsTailwheel)
 	assignIfSet(&aircraft.IsMultiPilot, req.IsMultiPilot)
-	if req.Notes != nil {
-		aircraft.Notes = req.Notes
-	}
+	aircraft.Notes = req.Notes
 	if req.AircraftClass != nil {
 		s := string(*req.AircraftClass)
 		aircraft.AircraftClass = &s

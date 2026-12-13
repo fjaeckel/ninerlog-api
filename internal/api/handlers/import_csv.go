@@ -63,7 +63,7 @@ func countNonEmpty(record []string) int {
 // parseSectionCSV parses one CSV section, detecting a semicolon, comma or tab
 // delimiter, into its header and data rows.
 func parseSectionCSV(csvData []byte) ([]string, []map[string]string, error) {
-	// headerOnly is the widest header-only parse.
+	// headerOnly is the last header-only parse.
 	var records, headerOnly [][]string
 	for _, delim := range []rune{';', ',', '\t'} {
 		reader := csv.NewReader(bytes.NewReader(csvData))

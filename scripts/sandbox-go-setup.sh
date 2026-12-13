@@ -52,7 +52,7 @@ cp "$REPO/go.sum" "$WORK/dev.sum"
   } | awk '{if ($1=="1") {pin[$2]=$3} else {v[$2]=$3}} END {for (m in v) print m, (m in pin ? pin[m] : v[m])}' | sort |
   while read -r mod ver; do
     m="$(mirror "$mod")"
-    [ -n "$m" ] && echo "	$mod => $m $ver"
+    if [ -n "$m" ]; then echo "	$mod => $m $ver"; fi
   done
   echo ")"
 } >> "$WORK/dev.mod"

@@ -86,7 +86,7 @@ func mapImportRow(row map[string]string, mappings map[string]generated.ImportCol
 	var picLogged bool
 	// landingsTotal is reconciled with the day/night split after the loop.
 	landingsTotal := -1
-	// timestampDate is the date half of the first timestamped time column.
+	// timestampDate is the date half of a timestamped time column.
 	var timestampDate time.Time
 
 	for col, mapping := range mappings {
