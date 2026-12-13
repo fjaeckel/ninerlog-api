@@ -97,18 +97,10 @@ func (h *APIHandler) CreateAircraft(c *gin.Context) {
 		Model:        req.Model,
 		IsActive:     true,
 	}
-	if req.IsComplex != nil {
-		aircraft.IsComplex = *req.IsComplex
-	}
-	if req.IsHighPerformance != nil {
-		aircraft.IsHighPerformance = *req.IsHighPerformance
-	}
-	if req.IsTailwheel != nil {
-		aircraft.IsTailwheel = *req.IsTailwheel
-	}
-	if req.IsMultiPilot != nil {
-		aircraft.IsMultiPilot = *req.IsMultiPilot
-	}
+	assignIfSet(&aircraft.IsComplex, req.IsComplex)
+	assignIfSet(&aircraft.IsHighPerformance, req.IsHighPerformance)
+	assignIfSet(&aircraft.IsTailwheel, req.IsTailwheel)
+	assignIfSet(&aircraft.IsMultiPilot, req.IsMultiPilot)
 	if req.Notes != nil {
 		aircraft.Notes = req.Notes
 	}
@@ -160,11 +152,7 @@ func (h *APIHandler) GetAircraft(c *gin.Context, aircraftId generated.AircraftId
 
 	aircraft, err := h.aircraftService.GetAircraft(c.Request.Context(), uuid.UUID(aircraftId), userID)
 	if err != nil {
-		if errors.Is(err, service.ErrAircraftNotFound) || errors.Is(err, service.ErrUnauthorizedAircraft) {
-			h.sendError(c, http.StatusNotFound, "Aircraft not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve aircraft")
+		h.sendAircraftError(c, err, "Failed to retrieve aircraft")
 		return
 	}
 
@@ -187,42 +175,20 @@ func (h *APIHandler) UpdateAircraft(c *gin.Context, aircraftId generated.Aircraf
 
 	aircraft, err := h.aircraftService.GetAircraft(c.Request.Context(), uuid.UUID(aircraftId), userID)
 	if err != nil {
-		if errors.Is(err, service.ErrAircraftNotFound) || errors.Is(err, service.ErrUnauthorizedAircraft) {
-			h.sendError(c, http.StatusNotFound, "Aircraft not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve aircraft")
+		h.sendAircraftError(c, err, "Failed to retrieve aircraft")
 		return
 	}
 
-	if req.Registration != nil {
-		aircraft.Registration = *req.Registration
-	}
-	if req.Type != nil {
-		aircraft.Type = *req.Type
-	}
-	if req.Make != nil {
-		aircraft.Make = *req.Make
-	}
-	if req.Model != nil {
-		aircraft.Model = *req.Model
-	}
-	if req.IsComplex != nil {
-		aircraft.IsComplex = *req.IsComplex
-	}
-	if req.IsHighPerformance != nil {
-		aircraft.IsHighPerformance = *req.IsHighPerformance
-	}
-	if req.IsTailwheel != nil {
-		aircraft.IsTailwheel = *req.IsTailwheel
-	}
-	if req.IsMultiPilot != nil {
-		aircraft.IsMultiPilot = *req.IsMultiPilot
-	}
+	assignIfSet(&aircraft.Registration, req.Registration)
+	assignIfSet(&aircraft.Type, req.Type)
+	assignIfSet(&aircraft.Make, req.Make)
+	assignIfSet(&aircraft.Model, req.Model)
+	assignIfSet(&aircraft.IsComplex, req.IsComplex)
+	assignIfSet(&aircraft.IsHighPerformance, req.IsHighPerformance)
+	assignIfSet(&aircraft.IsTailwheel, req.IsTailwheel)
+	assignIfSet(&aircraft.IsMultiPilot, req.IsMultiPilot)
 	applyNullable(&aircraft.Notes, req.Notes)
-	if req.IsActive != nil {
-		aircraft.IsActive = *req.IsActive
-	}
+	assignIfSet(&aircraft.IsActive, req.IsActive)
 	applyNullable(&aircraft.AircraftClass, req.AircraftClass)
 	applyNullableULKind(&aircraft.ULKind, req.UlKind)
 	applyNullable(&aircraft.MTOMKg, req.MaxTakeoffMassKg)
@@ -335,11 +301,7 @@ func (h *APIHandler) DeleteAircraft(c *gin.Context, aircraftId generated.Aircraf
 	}
 
 	if err := h.aircraftService.DeleteAircraft(c.Request.Context(), uuid.UUID(aircraftId), userID); err != nil {
-		if errors.Is(err, service.ErrAircraftNotFound) || errors.Is(err, service.ErrUnauthorizedAircraft) {
-			h.sendError(c, http.StatusNotFound, "Aircraft not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to delete aircraft")
+		h.sendAircraftError(c, err, "Failed to delete aircraft")
 		return
 	}
 
@@ -376,4 +338,9 @@ func convertToGeneratedAircraft(a *models.Aircraft) generated.Aircraft {
 	ac.ValidFrom = timeToDatePtr(a.ValidFrom)
 	ac.ValidTo = timeToDatePtr(a.ValidTo)
 	return ac
+}
+
+// sendAircraftError sends 404 for a missing or foreign aircraft, else 500 with fallback.
+func (h *APIHandler) sendAircraftError(c *gin.Context, err error, fallback string) {
+	h.sendNotFoundOr500(c, err, "Aircraft not found", fallback, service.ErrAircraftNotFound, service.ErrUnauthorizedAircraft)
 }

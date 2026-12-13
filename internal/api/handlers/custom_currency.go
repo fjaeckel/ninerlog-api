@@ -40,17 +40,6 @@ func (r customRuleRequest) toInput() currency.CustomRuleInput {
 	}
 }
 
-// customCurrencyUser reads the authenticated user set by AuthMiddleware.
-// Returns false and writes a 401 if it is missing.
-func (h *APIHandler) customCurrencyUser(c *gin.Context) (uuid.UUID, bool) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
-		return uuid.Nil, false
-	}
-	return userID, true
-}
-
 // respondCustomCurrencyError maps service errors to HTTP responses. Validation
 // errors surface their message; not-found is 404; everything else is a generic
 // 500.
@@ -68,7 +57,7 @@ func (h *APIHandler) respondCustomCurrencyError(c *gin.Context, err error) {
 
 // ListCustomCurrencyRules implements GET /custom-currency.
 func (h *APIHandler) ListCustomCurrencyRules(c *gin.Context) {
-	userID, ok := h.customCurrencyUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}
@@ -82,7 +71,7 @@ func (h *APIHandler) ListCustomCurrencyRules(c *gin.Context) {
 
 // GetCustomCurrencyRule implements GET /custom-currency/{ruleId}.
 func (h *APIHandler) GetCustomCurrencyRule(c *gin.Context, ruleID generated.CustomCurrencyRuleId) {
-	userID, ok := h.customCurrencyUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}
@@ -96,7 +85,7 @@ func (h *APIHandler) GetCustomCurrencyRule(c *gin.Context, ruleID generated.Cust
 
 // CreateCustomCurrencyRule implements POST /custom-currency.
 func (h *APIHandler) CreateCustomCurrencyRule(c *gin.Context) {
-	userID, ok := h.customCurrencyUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}
@@ -115,7 +104,7 @@ func (h *APIHandler) CreateCustomCurrencyRule(c *gin.Context) {
 
 // UpdateCustomCurrencyRule implements PUT /custom-currency/{ruleId}.
 func (h *APIHandler) UpdateCustomCurrencyRule(c *gin.Context, ruleID generated.CustomCurrencyRuleId) {
-	userID, ok := h.customCurrencyUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}
@@ -134,7 +123,7 @@ func (h *APIHandler) UpdateCustomCurrencyRule(c *gin.Context, ruleID generated.C
 
 // DeleteCustomCurrencyRule implements DELETE /custom-currency/{ruleId}.
 func (h *APIHandler) DeleteCustomCurrencyRule(c *gin.Context, ruleID generated.CustomCurrencyRuleId) {
-	userID, ok := h.customCurrencyUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}
@@ -147,7 +136,7 @@ func (h *APIHandler) DeleteCustomCurrencyRule(c *gin.Context, ruleID generated.C
 
 // PreviewCustomCurrencyRule implements POST /custom-currency/preview.
 func (h *APIHandler) PreviewCustomCurrencyRule(c *gin.Context) {
-	userID, ok := h.customCurrencyUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}
@@ -175,7 +164,7 @@ func (h *APIHandler) DisableCustomCurrencyRuleShare(c *gin.Context, ruleID gener
 }
 
 func (h *APIHandler) setCustomCurrencyShare(c *gin.Context, ruleID uuid.UUID, shared bool) {
-	userID, ok := h.customCurrencyUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}
@@ -190,7 +179,7 @@ func (h *APIHandler) setCustomCurrencyShare(c *gin.Context, ruleID uuid.UUID, sh
 // SetCustomCurrencyRuleEnabled implements PUT /custom-currency/{ruleId}/enabled
 // — pause or resume a rule.
 func (h *APIHandler) SetCustomCurrencyRuleEnabled(c *gin.Context, ruleID generated.CustomCurrencyRuleId) {
-	userID, ok := h.customCurrencyUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}
@@ -212,7 +201,7 @@ func (h *APIHandler) SetCustomCurrencyRuleEnabled(c *gin.Context, ruleID generat
 // SetCustomCurrencyRuleNotify implements PUT /custom-currency/{ruleId}/notify —
 // opt a rule in/out of expiry notifications.
 func (h *APIHandler) SetCustomCurrencyRuleNotify(c *gin.Context, ruleID generated.CustomCurrencyRuleId) {
-	userID, ok := h.customCurrencyUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}
@@ -234,7 +223,7 @@ func (h *APIHandler) SetCustomCurrencyRuleNotify(c *gin.Context, ruleID generate
 // GetSharedCustomCurrencyRule implements GET /custom-currency/shared/{shareToken}
 // — a read-only preview.
 func (h *APIHandler) GetSharedCustomCurrencyRule(c *gin.Context, shareToken generated.CustomCurrencyShareToken) {
-	if _, ok := h.customCurrencyUser(c); !ok {
+	if _, ok := h.requireUserID(c); !ok {
 		return
 	}
 	view, err := h.customCurrencyService.GetShared(c.Request.Context(), shareToken)
@@ -248,7 +237,7 @@ func (h *APIHandler) GetSharedCustomCurrencyRule(c *gin.Context, shareToken gene
 // ImportSharedCustomCurrencyRule implements
 // POST /custom-currency/shared/{shareToken}/import.
 func (h *APIHandler) ImportSharedCustomCurrencyRule(c *gin.Context, shareToken generated.CustomCurrencyShareToken) {
-	userID, ok := h.customCurrencyUser(c)
+	userID, ok := h.requireUserID(c)
 	if !ok {
 		return
 	}

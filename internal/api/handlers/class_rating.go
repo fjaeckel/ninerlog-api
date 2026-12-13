@@ -23,18 +23,11 @@ func (h *APIHandler) ListClassRatings(c *gin.Context, licenseId generated.Licens
 
 	ratings, err := h.classRatingService.ListClassRatings(c.Request.Context(), licenseID, userID)
 	if err != nil {
-		if errors.Is(err, service.ErrLicenseNotFound) || errors.Is(err, service.ErrUnauthorizedAccess) {
-			h.sendError(c, http.StatusNotFound, "License not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to list class ratings")
+		h.sendLicenseError(c, err, "Failed to list class ratings")
 		return
 	}
 
-	if ratings == nil {
-		ratings = []*models.ClassRating{}
-	}
-	c.JSON(http.StatusOK, ratings)
+	c.JSON(http.StatusOK, nonNil(ratings))
 }
 
 func (h *APIHandler) CreateClassRating(c *gin.Context, licenseId generated.LicenseId) {
@@ -92,11 +85,7 @@ func (h *APIHandler) CreateClassRating(c *gin.Context, licenseId generated.Licen
 			h.sendError(c, http.StatusBadRequest, "Invalid ultralight kind")
 			return
 		}
-		if errors.Is(err, service.ErrLicenseNotFound) || errors.Is(err, service.ErrUnauthorizedAccess) {
-			h.sendError(c, http.StatusNotFound, "License not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to create class rating")
+		h.sendLicenseError(c, err, "Failed to create class rating")
 		return
 	}
 
@@ -119,11 +108,7 @@ func (h *APIHandler) UpdateClassRating(c *gin.Context, licenseId generated.Licen
 
 	cr, err := h.classRatingService.GetClassRating(c.Request.Context(), ratingID, userID)
 	if err != nil {
-		if errors.Is(err, service.ErrClassRatingNotFound) || errors.Is(err, service.ErrUnauthorizedClassRating) {
-			h.sendError(c, http.StatusNotFound, "Class rating not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve class rating")
+		h.sendClassRatingError(c, err, "Failed to retrieve class rating")
 		return
 	}
 
@@ -172,13 +157,14 @@ func (h *APIHandler) DeleteClassRating(c *gin.Context, licenseId generated.Licen
 	ratingID := uuid.UUID(ratingId)
 
 	if err := h.classRatingService.DeleteClassRating(c.Request.Context(), ratingID, userID); err != nil {
-		if errors.Is(err, service.ErrClassRatingNotFound) || errors.Is(err, service.ErrUnauthorizedClassRating) {
-			h.sendError(c, http.StatusNotFound, "Class rating not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to delete class rating")
+		h.sendClassRatingError(c, err, "Failed to delete class rating")
 		return
 	}
 
 	c.Status(http.StatusNoContent)
+}
+
+// sendClassRatingError sends 404 for a missing or foreign class rating, else 500 with fallback.
+func (h *APIHandler) sendClassRatingError(c *gin.Context, err error, fallback string) {
+	h.sendNotFoundOr500(c, err, "Class rating not found", fallback, service.ErrClassRatingNotFound, service.ErrUnauthorizedClassRating)
 }

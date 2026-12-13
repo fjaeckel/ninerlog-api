@@ -174,9 +174,8 @@ func (h *APIHandler) deleteDocumentFile(c *gin.Context, subject models.DocumentS
 // documentFileCaller resolves the authenticated user and confirms the feature
 // is wired up at all, writing the error response itself when it is not.
 func (h *APIHandler) documentFileCaller(c *gin.Context) (uuid.UUID, bool) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return uuid.Nil, false
 	}
 	if h.documentFileService == nil {
@@ -248,8 +247,7 @@ func convertToGeneratedDocumentFile(img *models.DocumentFile) generated.Document
 // GetFeatures implements GET /features — the capability probe a client uses to
 // decide whether to render the image UI at all.
 func (h *APIHandler) GetFeatures(c *gin.Context) {
-	if _, err := h.getUserIDFromContext(c); err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	if _, ok := h.requireUserID(c); !ok {
 		return
 	}
 

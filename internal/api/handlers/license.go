@@ -17,13 +17,13 @@ import (
 // ListLicenses implements GET /licenses
 // (GET /licenses)
 func (h *APIHandler) ListLicenses(c *gin.Context, params generated.ListLicensesParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
 	var licenses []*models.License
+	var err error
 	if since := deltaWatermark(params.UpdatedSince); since != nil {
 		licenses, err = h.licenseService.ListLicensesUpdatedSince(c.Request.Context(), userID, *since)
 	} else {
@@ -71,9 +71,7 @@ func (h *APIHandler) CreateLicense(c *gin.Context) {
 		IssueDate:           issueDate,
 		IssuingAuthority:    req.IssuingAuthority,
 	}
-	if req.RequiresSeparateLogbook != nil {
-		license.RequiresSeparateLogbook = *req.RequiresSeparateLogbook
-	}
+	assignIfSet(&license.RequiresSeparateLogbook, req.RequiresSeparateLogbook)
 	license.IssuingCountry = req.IssuingCountry
 
 	if err := h.licenseService.CreateLicense(c.Request.Context(), &license); err != nil {
@@ -103,11 +101,7 @@ func (h *APIHandler) GetLicense(c *gin.Context, licenseId generated.LicenseId) {
 
 	license, err := h.licenseService.GetLicense(c.Request.Context(), uuid.UUID(licenseId), userID)
 	if err != nil {
-		if errors.Is(err, service.ErrLicenseNotFound) || errors.Is(err, service.ErrUnauthorizedAccess) {
-			h.sendError(c, http.StatusNotFound, "License not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve license")
+		h.sendLicenseError(c, err, "Failed to retrieve license")
 		return
 	}
 
@@ -131,30 +125,16 @@ func (h *APIHandler) UpdateLicense(c *gin.Context, licenseId generated.LicenseId
 	// Get existing license
 	license, err := h.licenseService.GetLicense(c.Request.Context(), uuid.UUID(licenseId), userID)
 	if err != nil {
-		if errors.Is(err, service.ErrLicenseNotFound) || errors.Is(err, service.ErrUnauthorizedAccess) {
-			h.sendError(c, http.StatusNotFound, "License not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve license")
+		h.sendLicenseError(c, err, "Failed to retrieve license")
 		return
 	}
 
 	// Apply updates
-	if req.RegulatoryAuthority != nil {
-		license.RegulatoryAuthority = *req.RegulatoryAuthority
-	}
-	if req.LicenseType != nil {
-		license.LicenseType = *req.LicenseType
-	}
-	if req.LicenseNumber != nil {
-		license.LicenseNumber = *req.LicenseNumber
-	}
-	if req.IssuingAuthority != nil {
-		license.IssuingAuthority = *req.IssuingAuthority
-	}
-	if req.RequiresSeparateLogbook != nil {
-		license.RequiresSeparateLogbook = *req.RequiresSeparateLogbook
-	}
+	assignIfSet(&license.RegulatoryAuthority, req.RegulatoryAuthority)
+	assignIfSet(&license.LicenseType, req.LicenseType)
+	assignIfSet(&license.LicenseNumber, req.LicenseNumber)
+	assignIfSet(&license.IssuingAuthority, req.IssuingAuthority)
+	assignIfSet(&license.RequiresSeparateLogbook, req.RequiresSeparateLogbook)
 	applyNullable(&license.IssuingCountry, req.IssuingCountry)
 
 	if err := h.licenseService.UpdateLicense(c.Request.Context(), license, userID); err != nil {
@@ -190,11 +170,7 @@ func (h *APIHandler) DeleteLicense(c *gin.Context, licenseId generated.LicenseId
 	}
 
 	if err := h.licenseService.DeleteLicense(c.Request.Context(), uuid.UUID(licenseId), userID); err != nil {
-		if errors.Is(err, service.ErrLicenseNotFound) || errors.Is(err, service.ErrUnauthorizedAccess) {
-			h.sendError(c, http.StatusNotFound, "License not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to delete license")
+		h.sendLicenseError(c, err, "Failed to delete license")
 		return
 	}
 
@@ -213,11 +189,7 @@ func (h *APIHandler) GetLicenseCurrency(c *gin.Context, licenseId generated.Lice
 	// Verify license ownership
 	license, err := h.licenseService.GetLicense(c.Request.Context(), uuid.UUID(licenseId), userID)
 	if err != nil {
-		if errors.Is(err, service.ErrLicenseNotFound) || errors.Is(err, service.ErrUnauthorizedAccess) {
-			h.sendError(c, http.StatusNotFound, "License not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve license")
+		h.sendLicenseError(c, err, "Failed to retrieve license")
 		return
 	}
 
@@ -262,20 +234,14 @@ func (h *APIHandler) GetLicenseCurrency(c *gin.Context, licenseId generated.Lice
 // GetLicenseStatistics implements GET /licenses/{licenseId}/statistics
 // (GET /licenses/{licenseId}/statistics)
 func (h *APIHandler) GetLicenseStatistics(c *gin.Context, licenseId generated.LicenseId, params generated.GetLicenseStatisticsParams) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return
 	}
 
 	// Verify license ownership
-	_, err = h.licenseService.GetLicense(c.Request.Context(), uuid.UUID(licenseId), userID)
-	if err != nil {
-		if errors.Is(err, service.ErrLicenseNotFound) || errors.Is(err, service.ErrUnauthorizedAccess) {
-			h.sendError(c, http.StatusNotFound, "License not found")
-			return
-		}
-		h.sendError(c, http.StatusInternalServerError, "Failed to retrieve license")
+	if _, err := h.licenseService.GetLicense(c.Request.Context(), uuid.UUID(licenseId), userID); err != nil {
+		h.sendLicenseError(c, err, "Failed to retrieve license")
 		return
 	}
 
@@ -340,4 +306,9 @@ func convertToGeneratedLicense(lic *models.License) generated.License {
 	}
 
 	return license
+}
+
+// sendLicenseError sends 404 for a missing or foreign licence, else 500 with fallback.
+func (h *APIHandler) sendLicenseError(c *gin.Context, err error, fallback string) {
+	h.sendNotFoundOr500(c, err, "License not found", fallback, service.ErrLicenseNotFound, service.ErrUnauthorizedAccess)
 }

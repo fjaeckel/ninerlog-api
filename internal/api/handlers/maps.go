@@ -109,9 +109,7 @@ func (h *APIHandler) GetFlightRoutes(c *gin.Context) {
 		})
 	}
 
-	if routes == nil {
-		routes = []generated.FlightRoute{}
-	}
+	routes = nonNil(routes)
 
 	uniqueAirports := make([]generated.Airport, 0, len(airportSet))
 	for _, a := range airportSet {
@@ -175,11 +173,7 @@ func (h *APIHandler) GetAirportStats(c *gin.Context) {
 			TotalFlights: c.departures + c.arrivals,
 		})
 	}
-	if result == nil {
-		result = []generated.AirportStats{}
-	}
-
-	c.JSON(http.StatusOK, result)
+	c.JSON(http.StatusOK, nonNil(result))
 }
 
 // SetAdminRepository stores the repository behind the admin console (stats,

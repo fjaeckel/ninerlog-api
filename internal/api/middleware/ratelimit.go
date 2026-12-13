@@ -109,19 +109,30 @@ func groupRelativePath(c *gin.Context) string {
 	return path
 }
 
-// RateLimitByPath applies a rate-limit middleware only to requests whose path
-// (relative to the router group) matches one of the given suffixes.
-func RateLimitByPath(rl gin.HandlerFunc, paths ...string) gin.HandlerFunc {
+// rateLimitWhen applies rl to requests for which match is true and passes the
+// rest through.
+func rateLimitWhen(rl gin.HandlerFunc, match func(c *gin.Context) bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		rel := groupRelativePath(c)
-		for _, p := range paths {
-			if strings.HasSuffix(rel, p) {
-				rl(c)
-				return
-			}
+		if match(c) {
+			rl(c)
+			return
 		}
 		c.Next()
 	}
+}
+
+// RateLimitByPath applies a rate-limit middleware only to requests whose path
+// (relative to the router group) matches one of the given suffixes.
+func RateLimitByPath(rl gin.HandlerFunc, paths ...string) gin.HandlerFunc {
+	return rateLimitWhen(rl, func(c *gin.Context) bool {
+		rel := groupRelativePath(c)
+		for _, p := range paths {
+			if strings.HasSuffix(rel, p) {
+				return true
+			}
+		}
+		return false
+	})
 }
 
 // RateLimitByPathPrefix applies a rate-limit middleware only to requests whose
@@ -130,31 +141,23 @@ func RateLimitByPathPrefix(rl gin.HandlerFunc, prefixes ...string) gin.HandlerFu
 	return RateLimitByPathPrefixExcept(rl, nil, prefixes...)
 }
 
-// RateLimitByPathPrefixExcept is RateLimitByPathPrefix with an exact-path
-// escape hatch, for the cheap read that happens to live under an expensive
-// prefix.
-//
-// "/imports" is budgeted for one-shot heavy work — parsing and inserting a
-// logbook. "/imports/templates" only serves a static catalogue, and the import
-// screen reads it on entry: sharing the expensive bucket would let opening that
-// screen a dozen times exhaust the budget for the import the pilot came to do.
+// RateLimitByPathPrefixExcept is RateLimitByPathPrefix with paths in exempt
+// (matched exactly, relative to the router group) passed through.
 func RateLimitByPathPrefixExcept(rl gin.HandlerFunc, exempt []string, prefixes ...string) gin.HandlerFunc {
-	return func(c *gin.Context) {
+	return rateLimitWhen(rl, func(c *gin.Context) bool {
 		rel := groupRelativePath(c)
 		for _, e := range exempt {
 			if rel == e {
-				c.Next()
-				return
+				return false
 			}
 		}
 		for _, p := range prefixes {
 			if strings.HasPrefix(rel, p) {
-				rl(c)
-				return
+				return true
 			}
 		}
-		c.Next()
-	}
+		return false
+	})
 }
 
 // RateLimitByPathSegment applies a rate-limit middleware to every request
@@ -174,32 +177,26 @@ func RateLimitByPathSegmentForMethods(rl gin.HandlerFunc, methods []string, segm
 }
 
 func rateLimitByPathSegment(rl gin.HandlerFunc, methods map[string]bool, segments []string) gin.HandlerFunc {
-	return func(c *gin.Context) {
+	return rateLimitWhen(rl, func(c *gin.Context) bool {
 		if methods != nil && !methods[c.Request.Method] {
-			c.Next()
-			return
+			return false
 		}
 		rel := groupRelativePath(c)
 		for _, s := range segments {
 			seg := "/" + strings.Trim(s, "/")
 			if strings.HasSuffix(rel, seg) || strings.Contains(rel, seg+"/") {
-				rl(c)
-				return
+				return true
 			}
 		}
-		c.Next()
-	}
+		return false
+	})
 }
 
 // RateLimitByPathWithQueryParam applies a rate-limit middleware only to
 // requests whose path (relative to the router group) ends with the given
 // suffix AND which carry a non-empty queryParam.
 func RateLimitByPathWithQueryParam(rl gin.HandlerFunc, path, queryParam string) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		if strings.HasSuffix(groupRelativePath(c), path) && c.Query(queryParam) != "" {
-			rl(c)
-			return
-		}
-		c.Next()
-	}
+	return rateLimitWhen(rl, func(c *gin.Context) bool {
+		return strings.HasSuffix(groupRelativePath(c), path) && c.Query(queryParam) != ""
+	})
 }

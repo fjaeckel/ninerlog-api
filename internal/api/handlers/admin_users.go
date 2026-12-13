@@ -18,9 +18,8 @@ import (
 
 // requireAdmin checks admin privileges and returns the admin user ID. Returns false if not admin.
 func (h *APIHandler) requireAdmin(c *gin.Context) (uuid.UUID, bool) {
-	userID, err := h.getUserIDFromContext(c)
-	if err != nil {
-		h.sendError(c, http.StatusUnauthorized, "Unauthorized")
+	userID, ok := h.requireUserID(c)
+	if !ok {
 		return uuid.Nil, false
 	}
 	user, err := h.authService.GetUserByID(c.Request.Context(), userID)
@@ -37,6 +36,16 @@ func (h *APIHandler) persistBootstrapAdmin(c *gin.Context, user *models.User) {
 	if err := h.adminRoles.PersistBootstrap(c.Request.Context(), user); err != nil {
 		slog.Error("admin bootstrap: persist flag failed", "user_id", user.ID, "error", err)
 	}
+}
+
+// adminTargetUser loads the user an admin action targets, or sends a 404.
+func (h *APIHandler) adminTargetUser(c *gin.Context, targetID uuid.UUID) (*models.User, bool) {
+	user, err := h.authService.GetUserByID(c.Request.Context(), targetID)
+	if err != nil {
+		h.sendError(c, http.StatusNotFound, "User not found")
+		return nil, false
+	}
+	return user, true
 }
 
 // sendAdminRoleError writes the response for an AdminRoleService error.
@@ -65,9 +74,8 @@ func (h *APIHandler) GrantUserAdmin(c *gin.Context, userId openapi_types.UUID) {
 	}
 
 	targetID := uuid.UUID(userId)
-	user, err := h.authService.GetUserByID(c.Request.Context(), targetID)
-	if err != nil {
-		h.sendError(c, http.StatusNotFound, "User not found")
+	user, ok := h.adminTargetUser(c, targetID)
+	if !ok {
 		return
 	}
 	granted, err := h.adminRoles.Grant(c.Request.Context(), targetID)
@@ -90,9 +98,8 @@ func (h *APIHandler) RevokeUserAdmin(c *gin.Context, userId openapi_types.UUID) 
 	}
 
 	targetID := uuid.UUID(userId)
-	user, err := h.authService.GetUserByID(c.Request.Context(), targetID)
-	if err != nil {
-		h.sendError(c, http.StatusNotFound, "User not found")
+	user, ok := h.adminTargetUser(c, targetID)
+	if !ok {
 		return
 	}
 	revoked, err := h.adminRoles.Revoke(c.Request.Context(), targetID)
@@ -109,20 +116,11 @@ func (h *APIHandler) RevokeUserAdmin(c *gin.Context, userId openapi_types.UUID) 
 
 // ListAdminUsers implements GET /admin/users
 func (h *APIHandler) ListAdminUsers(c *gin.Context, params generated.ListAdminUsersParams) {
-	adminUserID, ok := h.requireAdmin(c)
-	if !ok {
+	if _, ok := h.requireAdmin(c); !ok {
 		return
 	}
-	_ = adminUserID
 
-	page := 1
-	pageSize := 20
-	if params.Page != nil && *params.Page > 0 {
-		page = *params.Page
-	}
-	if params.PageSize != nil && *params.PageSize > 0 {
-		pageSize = *params.PageSize
-	}
+	page, pageSize := adminPage(params.Page, params.PageSize)
 
 	filter := repository.AdminUserFilter{IsAdmin: params.IsAdmin}
 	if params.Search != nil {
@@ -155,12 +153,8 @@ func (h *APIHandler) ListAdminUsers(c *gin.Context, params generated.ListAdminUs
 			FlightCount:      row.FlightCount,
 			AircraftCount:    row.AircraftCount,
 		}
-		if row.LastLoginAt != nil {
-			adminUser.LastLoginAt = row.LastLoginAt
-		}
-		if row.LastActiveAt != nil {
-			adminUser.LastActiveAt = row.LastActiveAt
-		}
+		adminUser.LastLoginAt = row.LastLoginAt
+		adminUser.LastActiveAt = row.LastActiveAt
 		// The reminder timestamp is what the retention clock counts from, so
 		// the deletion date is derived rather than stored. Both are reported
 		// only while the account is still unverified: on a verified account the
@@ -177,13 +171,10 @@ func (h *APIHandler) ListAdminUsers(c *gin.Context, params generated.ListAdminUs
 		}
 		users = append(users, adminUser)
 	}
-	if users == nil {
-		users = []generated.AdminUser{}
-	}
 
 	totalPages := (total + pageSize - 1) / pageSize
 	c.JSON(http.StatusOK, generated.PaginatedAdminUsers{
-		Data: users,
+		Data: nonNil(users),
 		Pagination: struct {
 			Page       int `json:"page"`
 			PageSize   int `json:"pageSize"`
@@ -206,9 +197,8 @@ func (h *APIHandler) DisableUser(c *gin.Context, userId openapi_types.UUID) {
 		return
 	}
 
-	user, err := h.authService.GetUserByID(c.Request.Context(), targetID)
-	if err != nil {
-		h.sendError(c, http.StatusNotFound, "User not found")
+	user, ok := h.adminTargetUser(c, targetID)
+	if !ok {
 		return
 	}
 	revoked, err := h.adminRoles.Disable(c.Request.Context(), targetID)
@@ -236,9 +226,8 @@ func (h *APIHandler) EnableUser(c *gin.Context, userId openapi_types.UUID) {
 	}
 
 	targetID := uuid.UUID(userId)
-	user, err := h.authService.GetUserByID(c.Request.Context(), targetID)
-	if err != nil {
-		h.sendError(c, http.StatusNotFound, "User not found")
+	user, ok := h.adminTargetUser(c, targetID)
+	if !ok {
 		return
 	}
 
@@ -262,9 +251,8 @@ func (h *APIHandler) UnlockUser(c *gin.Context, userId openapi_types.UUID) {
 	}
 
 	targetID := uuid.UUID(userId)
-	user, err := h.authService.GetUserByID(c.Request.Context(), targetID)
-	if err != nil {
-		h.sendError(c, http.StatusNotFound, "User not found")
+	user, ok := h.adminTargetUser(c, targetID)
+	if !ok {
 		return
 	}
 
@@ -292,9 +280,8 @@ func (h *APIHandler) ResetUser2fa(c *gin.Context, userId openapi_types.UUID) {
 	}
 
 	targetID := uuid.UUID(userId)
-	user, err := h.authService.GetUserByID(c.Request.Context(), targetID)
-	if err != nil {
-		h.sendError(c, http.StatusNotFound, "User not found")
+	user, ok := h.adminTargetUser(c, targetID)
+	if !ok {
 		return
 	}
 
@@ -348,9 +335,8 @@ func (h *APIHandler) DeleteUser(c *gin.Context, userId openapi_types.UUID) {
 		return
 	}
 
-	user, err := h.authService.GetUserByID(c.Request.Context(), targetID)
-	if err != nil {
-		h.sendError(c, http.StatusNotFound, "User not found")
+	user, ok := h.adminTargetUser(c, targetID)
+	if !ok {
 		return
 	}
 

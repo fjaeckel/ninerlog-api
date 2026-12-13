@@ -42,9 +42,6 @@ func (h *APIHandler) GetAnnouncements(c *gin.Context) {
 	} else {
 		slog.Error("announcements: listing failed", "error", err)
 	}
-	if announcements == nil {
-		announcements = []generated.Announcement{}
-	}
 
 	// 2. Generate automatic user hints
 	var hints []generated.Announcement
@@ -102,13 +99,10 @@ func (h *APIHandler) GetAnnouncements(c *gin.Context) {
 			})
 		}
 	}
-	if hints == nil {
-		hints = []generated.Announcement{}
-	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"announcements": announcements,
-		"hints":         hints,
+		"announcements": nonNil(announcements),
+		"hints":         nonNil(hints),
 	})
 }
 

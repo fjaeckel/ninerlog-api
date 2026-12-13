@@ -18,15 +18,6 @@ var (
 		[]string{"version", "go_version"},
 	)
 
-	// AppUptimeSeconds reports seconds since server start.
-	AppUptimeSeconds = prometheus.NewGaugeFunc(
-		prometheus.GaugeOpts{
-			Name: "app_uptime_seconds",
-			Help: "Seconds since server start.",
-		},
-		func() float64 { return 0 }, // overwritten by RegisterAppMetrics
-	)
-
 	// HealthCheckStatus is 1 when the service is healthy, 0 when unhealthy.
 	HealthCheckStatus = prometheus.NewGauge(
 		prometheus.GaugeOpts{
