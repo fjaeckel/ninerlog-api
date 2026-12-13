@@ -165,8 +165,24 @@ func TestUserProfile(t *testing.T) {
 			t.Errorf("Expected homeAirport 'KPAO', got %v", u["homeAirport"])
 		}
 
+		resp = c2.PATCH("/users/me", map[string]string{"homeAirport": "fra"})
+		requireStatus(t, resp, http.StatusOK)
+		u = map[string]interface{}{}
+		resp.MustJSON(t, &u)
+		if u["homeAirport"] != "EDDF" {
+			t.Errorf("Expected IATA FRA stored as 'EDDF', got %v", u["homeAirport"])
+		}
+
+		resp = c2.PATCH("/users/me", map[string]string{"homeAirport": "kpao"})
+		requireStatus(t, resp, http.StatusOK)
+
 		resp = c2.PATCH("/users/me", map[string]string{"homeAirport": "XQ9Z"})
 		requireStatus(t, resp, http.StatusBadRequest)
+		var e map[string]interface{}
+		resp.MustJSON(t, &e)
+		if e["code"] != "unknown_airport" {
+			t.Errorf("Expected code 'unknown_airport', got %v", e["code"])
+		}
 
 		resp = c2.GET("/users/me")
 		requireStatus(t, resp, http.StatusOK)

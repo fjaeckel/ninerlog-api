@@ -21,7 +21,7 @@ func homeTestAnalytics() generated.FlightAnalytics {
 		ByAirport: []generated.AnalyticsAirportRow{
 			analyticsAirport("EDNY", "Friedrichshafen", 47.6713, 9.5115, 40),
 			analyticsAirport("KPAO", "Palo Alto", 37.4611, -122.1150, 12),
-			analyticsAirport("KSQL", "San Carlos", 37.5119, -122.2495, 5),
+			analyticsAirport("LIRF", "Rome Fiumicino", 41.8003, 12.2389, 5),
 		},
 	}
 }
@@ -42,8 +42,8 @@ func TestApplyAirportRecords_MostVisitedWhenUnset(t *testing.T) {
 			if rec.HomeBaseName == nil || *rec.HomeBaseName != "Friedrichshafen" {
 				t.Errorf("homeBaseName = %v, want Friedrichshafen", rec.HomeBaseName)
 			}
-			if rec.FarthestAirport == nil || rec.FarthestAirport.Icao != "KSQL" {
-				t.Errorf("farthestAirport = %v, want KSQL", rec.FarthestAirport)
+			if rec.FarthestAirport == nil || rec.FarthestAirport.Icao != "KPAO" {
+				t.Errorf("farthestAirport = %v, want KPAO measured from EDNY", rec.FarthestAirport)
 			}
 		})
 	}
@@ -63,11 +63,11 @@ func TestApplyAirportRecords_SettingOverridesMostVisited(t *testing.T) {
 	if rec.HomeBaseName == nil || *rec.HomeBaseName != "Palo Alto" {
 		t.Errorf("homeBaseName = %v, want Palo Alto", rec.HomeBaseName)
 	}
-	if rec.FarthestAirport == nil || rec.FarthestAirport.Icao != "EDNY" {
-		t.Fatalf("farthestAirport = %v, want EDNY measured from KPAO", rec.FarthestAirport)
+	if rec.FarthestAirport == nil || rec.FarthestAirport.Icao != "LIRF" {
+		t.Fatalf("farthestAirport = %v, want LIRF measured from KPAO", rec.FarthestAirport)
 	}
-	if rec.FarthestAirportNm == nil || *rec.FarthestAirportNm < 4500 {
-		t.Errorf("farthestAirportNm = %v, want the KPAO–EDNY distance", rec.FarthestAirportNm)
+	if rec.FarthestAirportNm == nil || *rec.FarthestAirportNm < 5300 {
+		t.Errorf("farthestAirportNm = %v, want the KPAO–LIRF distance", rec.FarthestAirportNm)
 	}
 }
 
@@ -82,8 +82,8 @@ func TestApplyAirportRecords_SettingWithoutPosition(t *testing.T) {
 	if rec.HomeBaseSource == nil || string(*rec.HomeBaseSource) != "setting" {
 		t.Errorf("homeBaseSource = %v, want setting", rec.HomeBaseSource)
 	}
-	if rec.FarthestAirport != nil {
-		t.Errorf("farthestAirport = %v, want nil without a home position", rec.FarthestAirport.Icao)
+	if rec.FarthestAirport == nil || rec.FarthestAirport.Icao != "KPAO" {
+		t.Errorf("farthestAirport = %v, want KPAO measured from the most-visited airport", rec.FarthestAirport)
 	}
 }
 
@@ -105,20 +105,5 @@ func TestApplyAirportRecords_EmptyLogbookUnset(t *testing.T) {
 
 	if out.Records.HomeBase != nil || out.Records.HomeBaseSource != nil {
 		t.Errorf("homeBase = %v (%v), want nil", out.Records.HomeBase, out.Records.HomeBaseSource)
-	}
-}
-
-func TestNormalizeHomeAirport_Empty(t *testing.T) {
-	for _, in := range []string{"", "   "} {
-		got, err := normalizeHomeAirport(in)
-		if err != nil || got != nil {
-			t.Errorf("normalizeHomeAirport(%q) = %v, %v; want nil, nil", in, got, err)
-		}
-	}
-}
-
-func TestNormalizeHomeAirport_TooLong(t *testing.T) {
-	if _, err := normalizeHomeAirport("ABCDEFGHIJKLMNOPQ"); err == nil {
-		t.Error("expected an error for a 17-character code")
 	}
 }

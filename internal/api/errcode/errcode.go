@@ -83,6 +83,9 @@ const (
 	// calculated value under a licence that allows overrides only downward.
 	OverrideExceedsCalculated = "override_exceeds_calculated"
 
+	// UnknownAirport — an airport code is not in the airport database.
+	UnknownAirport = "unknown_airport"
+
 	// FlightChanged — a signature was completed against a hash of the signed
 	// fields that no longer matches the flight. Nothing was recorded.
 	FlightChanged = "flight_changed"

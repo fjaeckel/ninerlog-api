@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/fjaeckel/ninerlog-api/internal/airports"
 	"github.com/fjaeckel/ninerlog-api/internal/api/errcode"
 	"github.com/fjaeckel/ninerlog-api/internal/api/generated"
 	"github.com/fjaeckel/ninerlog-api/internal/models"
@@ -146,9 +145,9 @@ func (h *APIHandler) UpdateCurrentUser(c *gin.Context) {
 		}
 	}
 	if req.HomeAirport != nil {
-		home, err := normalizeHomeAirport(*req.HomeAirport)
+		home, err := service.NormalizeHomeAirport(*req.HomeAirport)
 		if err != nil {
-			h.sendError(c, http.StatusBadRequest, "Unknown home airport code")
+			h.sendCodedError(c, http.StatusBadRequest, errcode.UnknownAirport, "Unknown home airport code")
 			return
 		}
 		user.HomeAirport = home
@@ -235,32 +234,4 @@ func (h *APIHandler) GetMyStatistics(c *gin.Context, params generated.GetMyStati
 	}
 
 	c.JSON(http.StatusOK, statistics)
-}
-
-// errUnknownHomeAirport is returned for a home airport code missing from the
-// airport database.
-var errUnknownHomeAirport = errors.New("unknown home airport code")
-
-// maxHomeAirportLength is the home_airport column width.
-const maxHomeAirportLength = 16
-
-// normalizeHomeAirport returns the stored form of a requested home airport:
-// nil for an empty code, otherwise the airport database identifier. Without a
-// loaded airport database the code is kept as entered, upper-cased.
-func normalizeHomeAirport(code string) (*string, error) {
-	code = strings.ToUpper(strings.TrimSpace(code))
-	if code == "" {
-		return nil, nil
-	}
-	if len(code) > maxHomeAirportLength {
-		return nil, errUnknownHomeAirport
-	}
-	if a := airports.LookupCode(code); a != nil {
-		ident := a.ICAO
-		return &ident, nil
-	}
-	if airports.Count() > 0 {
-		return nil, errUnknownHomeAirport
-	}
-	return &code, nil
 }

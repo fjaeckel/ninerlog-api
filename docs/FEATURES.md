@@ -310,7 +310,8 @@ evaluator-registry engine in `internal/service/currency` (handlers in
   carries is not used. National codes containing a digit (FAA `5M6`, French ULM
   `LF0723`, Brazilian `MT1059`, Australian `A01`) are kept as each airport's `localCode`;
   letters-only national codes are not, as they collide with words ("SEE") and IATA
-  codes. IATA codes are never used for matching. Search matches identifier prefixes
+  codes. IATA codes are never used for matching, search or import; the one place they
+  are accepted is the home airport setting, where the user types a code on purpose. Search matches identifier prefixes
   first, then local-code prefixes, then words of the airport name. It is loaded at startup and refetched every
   `AIRPORT_REFRESH_INTERVAL` (default 24h); a failed refresh keeps the data already in
   memory. See [METRICS.md](./METRICS.md) for the fetch/load/lookup metrics it exposes.

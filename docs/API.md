@@ -345,9 +345,10 @@ them) and `DELETE /users/me` confirms with `confirmEmail` instead of `password`.
 `clockFormat`, `logbookTerms`, `decimalSeparator`, `preferredLocale`, the recency toggles, and `flightListColumnMode` /
 `flightListColumns` for the flights-list columns). An unrecognised value for any of these
 is ignored rather than rejected, and the response always echoes what was stored.
-`homeAirport` is the exception: it is checked against the airport database, stored as the
-database identifier (`kpao` → `KPAO`), and an unknown code is a 400. An empty string
-clears it.
+`homeAirport` is the exception: it accepts an ICAO, national or IATA code, is checked
+against the airport database and stored as the database identifier (`kpao` → `KPAO`,
+`fra` → `EDDF`); an unknown code is a 400 with `code: unknown_airport`. An empty string
+clears it; `null` is ignored like an absent field.
 
 ### Licenses
 CRUD on `/licenses`, per-license statistics and currency, and nested class ratings
@@ -631,7 +632,8 @@ computed from every visited airport, not just the returned `byAirport` rows.
 `records.homeBase` is the user's `homeAirport` when set (`homeBaseSource: "setting"`) —
 whether or not it was flown to in the timeframe — and otherwise the most-visited airport
 (`homeBaseSource: "mostVisited"`); `homeBaseName` carries its name, and
-`farthestAirport` is measured from it.
+`farthestAirport` is measured from it — or from the most-visited airport when the home base
+has no known position.
 `totals.crossCountryPicMinutes` sums, per flight, the smaller of PIC and cross-country
 time; the snapshot has no such split, so it covers logged flights only too.
 

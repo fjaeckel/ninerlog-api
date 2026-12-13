@@ -191,6 +191,11 @@ var (
 	codeAmbiguous   = LookupTotal.WithLabelValues("code", "ambiguous")
 	codeUnavailable = LookupTotal.WithLabelValues("code", "unavailable")
 
+	iataHit         = LookupTotal.WithLabelValues("iata", "hit")
+	iataMiss        = LookupTotal.WithLabelValues("iata", "miss")
+	iataAmbiguous   = LookupTotal.WithLabelValues("iata", "ambiguous")
+	iataUnavailable = LookupTotal.WithLabelValues("iata", "unavailable")
+
 	nameHit         = LookupTotal.WithLabelValues("name", "hit")
 	nameMiss        = LookupTotal.WithLabelValues("name", "miss")
 	nameAmbiguous   = LookupTotal.WithLabelValues("name", "ambiguous")
