@@ -36,11 +36,12 @@ func (h *APIHandler) ConfirmImport(c *gin.Context) {
 		return
 	}
 
-	session := lookupSession(req.UploadToken, userID)
+	session := claimSession(req.UploadToken, userID)
 	if session == nil {
 		h.sendError(c, http.StatusNotFound, "Upload session not found or expired")
 		return
 	}
+	defer releaseSession(req.UploadToken)
 	ctx := c.Request.Context()
 
 	selectedSet := make(map[int]bool)

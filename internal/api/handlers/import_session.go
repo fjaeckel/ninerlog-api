@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -23,6 +24,8 @@ type uploadSession struct {
 	aircraft  []map[string]string             // ForeFlight Aircraft Table rows
 	mappings  []generated.ImportColumnMapping // user-confirmed mappings from preview
 	createdAt time.Time
+	// confirming is set while a confirm request holds the session.
+	confirming bool
 }
 
 // Bounds on the in-memory upload-session store.
@@ -65,14 +68,46 @@ func storeSession(token string, sess *uploadSession) error {
 	return nil
 }
 
+// liveSession returns userID's unexpired, unclaimed session for token, or nil.
+// Callers must hold sessionMu.
+func liveSession(token string, userID uuid.UUID) *uploadSession {
+	s, ok := uploadSessions[token]
+	if !ok || s.userID != userID || s.confirming || time.Since(s.createdAt) > sessionTTL {
+		return nil
+	}
+	return s
+}
+
 // lookupSession returns userID's upload session for token, or nil.
 func lookupSession(token string, userID uuid.UUID) *uploadSession {
 	sessionMu.Lock()
 	defer sessionMu.Unlock()
-	if s, ok := uploadSessions[token]; ok && s.userID == userID {
-		return s
+	return liveSession(token, userID)
+}
+
+// claimSession marks userID's session for token as confirming and returns a
+// snapshot of it, or nil if it is missing, expired or already claimed.
+func claimSession(token string, userID uuid.UUID) *uploadSession {
+	sessionMu.Lock()
+	defer sessionMu.Unlock()
+	s := liveSession(token, userID)
+	if s == nil {
+		return nil
 	}
-	return nil
+	s.confirming = true
+	snapshot := *s
+	snapshot.mappings = slices.Clone(s.mappings)
+	return &snapshot
+}
+
+// releaseSession clears the confirming mark on the session for token, if it
+// still exists.
+func releaseSession(token string) {
+	sessionMu.Lock()
+	defer sessionMu.Unlock()
+	if s, ok := uploadSessions[token]; ok {
+		s.confirming = false
+	}
 }
 
 // deleteSession removes the upload session for token.
