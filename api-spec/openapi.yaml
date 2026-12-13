@@ -8230,7 +8230,7 @@ components:
         overridePicTime:
           type: integer
           minimum: 0
-          description: Explicit PIC credit in minutes. Omit for crew-based calculation. Bounded by totalTime.
+          description: Explicit PIC credit in minutes. Omit for crew-based calculation. Each credit is bounded by totalTime. Entered PIC and dual credits together must stay within totalTime unless the flight is declared PIC-while-dual (isPic and isDual, 14 CFR §61.51(e)(1)(i)); only then do their shared minutes count once.
         dualTime:
           type: integer
           minimum: 0
@@ -8239,7 +8239,7 @@ components:
         overrideDualTime:
           type: integer
           minimum: 0
-          description: Explicit dual received credit in minutes. Omit for crew-based calculation. Bounded by totalTime.
+          description: Explicit dual received credit in minutes. Omit for crew-based calculation. Each credit is bounded by totalTime. Entered PIC and dual credits together must stay within totalTime unless the flight is declared PIC-while-dual (isPic and isDual, 14 CFR §61.51(e)(1)(i)); only then do their shared minutes count once.
         ifrTime:
           type: integer
           minimum: 0
@@ -8405,7 +8405,7 @@ components:
         overridePicTime:
           type: [integer, 'null']
           minimum: 0
-          description: Independent pic credit in minutes; null restores crew-based calculation. Each credit is bounded by totalTime and may overlap the other explicitly entered credit.
+          description: Independent pic credit in minutes; null restores crew-based calculation. Each credit is bounded by totalTime. Entered PIC and dual credits together must stay within totalTime unless the flight is declared PIC-while-dual (isPic and isDual, 14 CFR §61.51(e)(1)(i)); only then do their shared minutes count once.
           x-go-type: nullable.Nullable[int]
           x-go-type-import:
             path: github.com/oapi-codegen/nullable
@@ -8413,7 +8413,7 @@ components:
         overrideDualTime:
           type: [integer, 'null']
           minimum: 0
-          description: Independent dual credit in minutes; null restores crew-based calculation. Each credit is bounded by totalTime and may overlap the other explicitly entered credit.
+          description: Independent dual credit in minutes; null restores crew-based calculation. Each credit is bounded by totalTime. Entered PIC and dual credits together must stay within totalTime unless the flight is declared PIC-while-dual (isPic and isDual, 14 CFR §61.51(e)(1)(i)); only then do their shared minutes count once.
           x-go-type: nullable.Nullable[int]
           x-go-type-import:
             path: github.com/oapi-codegen/nullable

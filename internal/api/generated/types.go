@@ -6606,10 +6606,10 @@ type FlightCreate struct {
 	// Example: 16:55:00
 	OnBlockTime *string `json:"onBlockTime,omitempty"`
 
-	// OverrideDualTime Explicit dual received credit in minutes. Omit for crew-based calculation. Bounded by totalTime.
+	// OverrideDualTime Explicit dual received credit in minutes. Omit for crew-based calculation. Each credit is bounded by totalTime. Entered PIC and dual credits together must stay within totalTime unless the flight is declared PIC-while-dual (isPic and isDual, 14 CFR §61.51(e)(1)(i)); only then do their shared minutes count once.
 	OverrideDualTime *int `json:"overrideDualTime,omitempty"`
 
-	// OverridePicTime Explicit PIC credit in minutes. Omit for crew-based calculation. Bounded by totalTime.
+	// OverridePicTime Explicit PIC credit in minutes. Omit for crew-based calculation. Each credit is bounded by totalTime. Entered PIC and dual credits together must stay within totalTime unless the flight is declared PIC-while-dual (isPic and isDual, 14 CFR §61.51(e)(1)(i)); only then do their shared minutes count once.
 	OverridePicTime *int `json:"overridePicTime,omitempty"`
 
 	// PicName Name of the PIC. Auto-set to "Self" when isPic=true, or to instructorName when isDual=true.
@@ -7073,10 +7073,10 @@ type FlightUpdate struct {
 	// OnBlockTime On-block time (chocks on / engine shutdown) in UTC. Recomputes totalTime under the same rule as offBlockTime.
 	OnBlockTime nullable.Nullable[string] `json:"onBlockTime,omitempty"`
 
-	// OverrideDualTime Independent dual credit in minutes; null restores crew-based calculation. Each credit is bounded by totalTime and may overlap the other explicitly entered credit.
+	// OverrideDualTime Independent dual credit in minutes; null restores crew-based calculation. Each credit is bounded by totalTime. Entered PIC and dual credits together must stay within totalTime unless the flight is declared PIC-while-dual (isPic and isDual, 14 CFR §61.51(e)(1)(i)); only then do their shared minutes count once.
 	OverrideDualTime nullable.Nullable[int] `json:"overrideDualTime,omitempty"`
 
-	// OverridePicTime Independent pic credit in minutes; null restores crew-based calculation. Each credit is bounded by totalTime and may overlap the other explicitly entered credit.
+	// OverridePicTime Independent pic credit in minutes; null restores crew-based calculation. Each credit is bounded by totalTime. Entered PIC and dual credits together must stay within totalTime unless the flight is declared PIC-while-dual (isPic and isDual, 14 CFR §61.51(e)(1)(i)); only then do their shared minutes count once.
 	OverridePicTime nullable.Nullable[int] `json:"overridePicTime,omitempty"`
 
 	// PicName Name of the PIC
