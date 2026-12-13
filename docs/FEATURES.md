@@ -28,7 +28,9 @@ token/2FA/WebAuthn deep-dive.
   whether logbook terms (flight-time columns, pilot functions, crew roles) stay in English
   under a non-English interface (`logbookTerms`), the
   informational recency toggles, and which optional columns the flights list shows
-  (`flightListColumnMode` `auto`/`custom` plus `flightListColumns`). The API stores and
+  (`flightListColumnMode` `auto`/`custom` plus `flightListColumns`), and an optional
+  home airport (`homeAirport`) that replaces the most-visited airport as the Reports
+  home base. The API stores and
   validates the choice; rendering it — including hiding columns again when the list is
   too narrow — is the client's job. See [DATA_MODEL.md](./DATA_MODEL.md#core-entities).
 - **Code**: `internal/service/auth.go`, handlers in `internal/api/handlers/auth.go`,
@@ -308,7 +310,8 @@ evaluator-registry engine in `internal/service/currency` (handlers in
   carries is not used. National codes containing a digit (FAA `5M6`, French ULM
   `LF0723`, Brazilian `MT1059`, Australian `A01`) are kept as each airport's `localCode`;
   letters-only national codes are not, as they collide with words ("SEE") and IATA
-  codes. IATA codes are never used for matching. Search matches identifier prefixes
+  codes. IATA codes are never used for matching, search or import; the one place they
+  are accepted is the home airport setting, where the user types a code on purpose. Search matches identifier prefixes
   first, then local-code prefixes, then words of the airport name. It is loaded at startup and refetched every
   `AIRPORT_REFRESH_INTERVAL` (default 24h); a failed refresh keeps the data already in
   memory. See [METRICS.md](./METRICS.md) for the fetch/load/lookup metrics it exposes.

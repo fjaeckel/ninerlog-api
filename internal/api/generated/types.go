@@ -117,6 +117,24 @@ func (e AircraftCreateUlKind) Valid() bool {
 	}
 }
 
+// Defines values for AnalyticsRecordsHomeBaseSource.
+const (
+	HomeBaseSourceMostVisited AnalyticsRecordsHomeBaseSource = "mostVisited"
+	HomeBaseSourceSetting     AnalyticsRecordsHomeBaseSource = "setting"
+)
+
+// Valid indicates whether the value is a known member of the AnalyticsRecordsHomeBaseSource enum.
+func (e AnalyticsRecordsHomeBaseSource) Valid() bool {
+	switch e {
+	case HomeBaseSourceMostVisited:
+		return true
+	case HomeBaseSourceSetting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AnnouncementSeverity.
 const (
 	AnnouncementSeverityCritical AnnouncementSeverity = "critical"
@@ -3822,19 +3840,34 @@ type AnalyticsRecords struct {
 	DaysSinceLastFlight *int                 `json:"daysSinceLastFlight,omitempty"`
 	FarthestAirport     *AnalyticsAirportRow `json:"farthestAirport,omitempty"`
 
-	// FarthestAirportNm Great-circle distance from the home base to the farthest visited airport.
+	// FarthestAirportNm Great-circle distance from homeBase to the farthest visited airport, or from the most-visited airport when homeBase has no known position.
 	FarthestAirportNm *float64 `json:"farthestAirportNm,omitempty"`
 
-	// HomeBase Most-visited airport, used as the reference point for farthestAirport.
+	// HomeBase The user's homeAirport when set, otherwise the most-visited airport in the timeframe. Reference point for farthestAirport.
 	//
 	// Example: EDNY
-	HomeBase              *string             `json:"homeBase,omitempty"`
-	LongestDistanceFlight *AnalyticsFlightRef `json:"longestDistanceFlight,omitempty"`
-	LongestFlight         *AnalyticsFlightRef `json:"longestFlight,omitempty"`
+	HomeBase *string `json:"homeBase,omitempty"`
+
+	// HomeBaseName Name of homeBase. Null when the code does not resolve against the airport database.
+	//
+	// Example: Friedrichshafen Airport
+	HomeBaseName *string `json:"homeBaseName,omitempty"`
+
+	// HomeBaseSource Where homeBase comes from — "setting" for the user's homeAirport, "mostVisited" for the most-visited airport. Null when homeBase is null.
+	//
+	// Example: mostVisited
+	HomeBaseSource        *AnalyticsRecordsHomeBaseSource `json:"homeBaseSource,omitempty"`
+	LongestDistanceFlight *AnalyticsFlightRef             `json:"longestDistanceFlight,omitempty"`
+	LongestFlight         *AnalyticsFlightRef             `json:"longestFlight,omitempty"`
 
 	// LongestStreakMonths Longest run of consecutive calendar months with at least one flight, within the timeframe.
 	LongestStreakMonths int `json:"longestStreakMonths"`
 }
+
+// AnalyticsRecordsHomeBaseSource Where homeBase comes from — "setting" for the user's homeAirport, "mostVisited" for the most-visited airport. Null when homeBase is null.
+//
+// Example: mostVisited
+type AnalyticsRecordsHomeBaseSource string
 
 // AnalyticsRouteRow defines model for AnalyticsRouteRow.
 type AnalyticsRouteRow struct {
@@ -5920,6 +5953,9 @@ type Error struct {
 	// - `replace_would_drop_attachments` (409) — `mode=replace` found document
 	//   files or signed flights
 	// - `backup_version_unsupported` (422) — the backup is from a newer major version
+	//
+	// `PATCH /users/me` adds `unknown_airport` (400) — `homeAirport` is not in the
+	// airport database.
 	//
 	//
 	// Example: email_not_verified
@@ -8691,6 +8727,11 @@ type User struct {
 	// Example: ["picTime","nightTime","landings"]
 	FlightListColumns *[]FlightListColumn `json:"flightListColumns,omitempty"`
 
+	// HomeAirport Home airport the user set. Null when unset, in which case the most-visited airport in the logbook stands in for it.
+	//
+	// Example: KPAO
+	HomeAirport *string `json:"homeAirport,omitempty"`
+
 	// Id Example: 550e8400-e29b-41d4-a716-446655440000
 	Id openapi_types.UUID `json:"id"`
 
@@ -9508,6 +9549,11 @@ type UpdateCurrentUserJSONBody struct {
 
 	// FlightListColumns The optional flights-list columns to show in "custom" mode. Replaces the stored list; an empty array is valid and means no optional columns. Unknown values are ignored.
 	FlightListColumns *[]FlightListColumn `json:"flightListColumns,omitempty"`
+
+	// HomeAirport Home airport, as an airport code: ICAO, national (such as FAA "5M6") or IATA. Stored as the airport database's identifier. An empty string clears it, so the most-visited airport is used again; null is ignored like an absent field. Returns 400 with `code: unknown_airport` when the code is not in the airport database.
+	//
+	// Example: KPAO
+	HomeAirport *string `json:"homeAirport,omitempty"`
 
 	// LogbookTerms Language of logbook terms (flight-time columns, pilot functions, crew roles)
 	LogbookTerms *UpdateCurrentUserJSONBodyLogbookTerms `json:"logbookTerms,omitempty"`

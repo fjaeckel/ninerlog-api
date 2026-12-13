@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strings"
@@ -159,7 +160,7 @@ func (h *APIHandler) GetFlightAnalytics(c *gin.Context, params generated.GetFlig
 	// byCountry and the airport-derived records need the resolved airport
 	// rows, so they are folded in once byAirport is populated.
 	out.ByCountry = countriesFromAirports(out.ByAirport)
-	applyAirportRecords(&out)
+	applyAirportRecords(&out, h.userHomeAirport(ctx, userID))
 
 	// The initial-hours snapshot is pre-existing experience that was never
 	// entered as flights. It is carried into the totals whenever the timeframe
@@ -676,10 +677,29 @@ func analyticsFlightRef(row *repository.AnalyticsFlightRef) *generated.Analytics
 	return ref
 }
 
+// userHomeAirport returns the user's home airport setting, or nil when unset
+// or unavailable.
+func (h *APIHandler) userHomeAirport(ctx context.Context, userID uuid.UUID) *string {
+	if h.authService == nil {
+		return nil
+	}
+	user, err := h.authService.GetUserByID(ctx, userID)
+	if err != nil {
+		slog.WarnContext(ctx, "analytics: home airport setting unavailable, using most-visited airport", "error", err)
+		return nil
+	}
+	if user == nil || user.HomeAirport == nil || *user.HomeAirport == "" {
+		return nil
+	}
+	return user.HomeAirport
+}
+
 // applyAirportRecords derives the streak, busiest-period and home-base records
-// from sections already loaded, so they stay consistent with what the page
-// renders rather than being recomputed from a separate query.
-func applyAirportRecords(out *generated.FlightAnalytics) {
+// from sections already loaded. homeAirport, when set, is the home base;
+// otherwise the most-visited airport is. farthestAirport is measured from the
+// home base, or from the most-visited airport when the home base has no known
+// position.
+func applyAirportRecords(out *generated.FlightAnalytics, homeAirport *string) {
 	rec := &out.Records
 
 	// Busiest month / year, taken from the series the charts use.
@@ -700,14 +720,11 @@ func applyAirportRecords(out *generated.FlightAnalytics) {
 	rec.ActiveMonths = len(out.Monthly)
 	rec.LongestStreakMonths, rec.CurrentStreakMonths = monthStreaks(out.Monthly, out.Range.To)
 
-	// Home base is the most-visited airport; byAirport is already sorted by
-	// flight count, so the farthest airport is measured from there.
-	if len(out.ByAirport) == 0 {
-		return
+	lat, lon, ok := applyHomeBase(rec, out.ByAirport, homeAirport)
+	if !ok {
+		lat, lon, ok = mostVisitedPosition(out.ByAirport)
 	}
-	home := out.ByAirport[0]
-	rec.HomeBase = strPtr(home.Icao)
-	if home.Latitude == nil || home.Longitude == nil {
+	if !ok {
 		return
 	}
 	var best *generated.AnalyticsAirportRow
@@ -717,7 +734,7 @@ func applyAirportRecords(out *generated.FlightAnalytics) {
 		if a.Latitude == nil || a.Longitude == nil {
 			continue
 		}
-		d := airports.DistanceNM(*home.Latitude, *home.Longitude, *a.Latitude, *a.Longitude)
+		d := airports.DistanceNM(lat, lon, *a.Latitude, *a.Longitude)
 		if d > bestNM {
 			bestNM = d
 			best = &out.ByAirport[i]
@@ -727,6 +744,54 @@ func applyAirportRecords(out *generated.FlightAnalytics) {
 		rec.FarthestAirport = best
 		rec.FarthestAirportNm = f64Ptr(bestNM)
 	}
+}
+
+// applyHomeBase sets homeBase, its name and source on rec, and returns the
+// home base coordinates; ok is false when there is no home base or its
+// position is unknown. byAirport is sorted by flight count.
+func applyHomeBase(rec *generated.AnalyticsRecords, byAirport []generated.AnalyticsAirportRow, homeAirport *string) (lat, lon float64, ok bool) {
+	if homeAirport != nil && *homeAirport != "" {
+		code := strings.ToUpper(*homeAirport)
+		rec.HomeBase = strPtr(code)
+		source := generated.HomeBaseSourceSetting
+		rec.HomeBaseSource = &source
+		for _, a := range byAirport {
+			if strings.EqualFold(a.Icao, code) && a.Latitude != nil && a.Longitude != nil {
+				rec.HomeBaseName = a.Name
+				return *a.Latitude, *a.Longitude, true
+			}
+		}
+		info := airports.Lookup(code)
+		if info == nil {
+			return 0, 0, false
+		}
+		if info.Name != "" {
+			rec.HomeBaseName = strPtr(info.Name)
+		}
+		return info.Latitude, info.Longitude, true
+	}
+
+	if len(byAirport) == 0 {
+		return 0, 0, false
+	}
+	home := byAirport[0]
+	rec.HomeBase = strPtr(home.Icao)
+	rec.HomeBaseName = home.Name
+	source := generated.HomeBaseSourceMostVisited
+	rec.HomeBaseSource = &source
+	if home.Latitude == nil || home.Longitude == nil {
+		return 0, 0, false
+	}
+	return *home.Latitude, *home.Longitude, true
+}
+
+// mostVisitedPosition returns the position of the most-visited airport; ok is
+// false when it is unknown.
+func mostVisitedPosition(byAirport []generated.AnalyticsAirportRow) (lat, lon float64, ok bool) {
+	if len(byAirport) == 0 || byAirport[0].Latitude == nil || byAirport[0].Longitude == nil {
+		return 0, 0, false
+	}
+	return *byAirport[0].Latitude, *byAirport[0].Longitude, true
 }
 
 // monthStreaks returns the longest run of consecutive months containing at

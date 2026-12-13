@@ -26,6 +26,9 @@ type snapshot struct {
 	byLocal map[string]int32
 	// locals lists the unambiguous local codes in code order.
 	locals []localEntry
+	// byIATA maps each IATA code to the index of the airport carrying it, or
+	// ambiguousName when several do.
+	byIATA map[string]int32
 	// grid buckets airports into 1°×1° cells for nearest.
 	grid map[gridCell][]int32
 
@@ -77,6 +80,7 @@ func newSnapshot(records map[string]AirportInfo, loadedAt time.Time) *snapshot {
 		byICAO:   make(map[string]int32, len(records)),
 		byName:   make(map[string]int32, len(records)),
 		byLocal:  make(map[string]int32),
+		byIATA:   make(map[string]int32),
 		folded:   make([]string, 0, len(records)),
 		grid:     make(map[gridCell][]int32, len(records)/8+1),
 		loadedAt: loadedAt,
@@ -100,6 +104,14 @@ func newSnapshot(records map[string]AirportInfo, loadedAt time.Time) *snapshot {
 				s.byLocal[a.LocalCode] = ambiguousName
 			} else {
 				s.byLocal[a.LocalCode] = int32(i)
+			}
+		}
+		if a.IATA != "" {
+			code := strings.ToUpper(a.IATA)
+			if _, ok := s.byIATA[code]; ok {
+				s.byIATA[code] = ambiguousName
+			} else {
+				s.byIATA[code] = int32(i)
 			}
 		}
 		c := cellOf(a.Latitude, a.Longitude)
@@ -139,6 +151,20 @@ func (s *snapshot) lookupCode(code string) (a *AirportInfo, ambiguous bool) {
 		return ap, false
 	}
 	i, ok := s.byLocal[code]
+	if !ok {
+		return nil, false
+	}
+	if i == ambiguousName {
+		return nil, true
+	}
+	ap := s.list[i]
+	return &ap, false
+}
+
+// lookupIATA returns the single airport with the given upper-case IATA code;
+// ambiguous reports that several airports carry it.
+func (s *snapshot) lookupIATA(code string) (a *AirportInfo, ambiguous bool) {
+	i, ok := s.byIATA[code]
 	if !ok {
 		return nil, false
 	}

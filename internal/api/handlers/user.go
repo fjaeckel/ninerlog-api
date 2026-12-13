@@ -144,6 +144,14 @@ func (h *APIHandler) UpdateCurrentUser(c *gin.Context) {
 			user.PreferredLocale = locale
 		}
 	}
+	if req.HomeAirport != nil {
+		home, err := service.NormalizeHomeAirport(*req.HomeAirport)
+		if err != nil {
+			h.sendCodedError(c, http.StatusBadRequest, errcode.UnknownAirport, "Unknown home airport code")
+			return
+		}
+		user.HomeAirport = home
+	}
 	assignIfSet(&user.RecencyPerModel, req.RecencyPerModel)
 	assignIfSet(&user.RecencyPerRegistration, req.RecencyPerRegistration)
 	if req.FlightListColumnMode != nil {

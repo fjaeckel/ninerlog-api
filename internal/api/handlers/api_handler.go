@@ -284,6 +284,7 @@ func (h *APIHandler) buildUserResponse(user *models.User) generated.User {
 		RecencyPerRegistration:  &recencyPerRegistration,
 		FlightListColumnMode:    &columnMode,
 		FlightListColumns:       &columns,
+		HomeAirport:             user.HomeAirport,
 		CreatedAt:               user.CreatedAt,
 		UpdatedAt:               user.UpdatedAt,
 	}

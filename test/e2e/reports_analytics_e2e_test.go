@@ -97,15 +97,20 @@ type analyticsResponse struct {
 			Date         string `json:"date"`
 			TotalMinutes int    `json:"totalMinutes"`
 		} `json:"longestFlight"`
-		BusiestDay          *string  `json:"busiestDay"`
-		BusiestDayFlights   int      `json:"busiestDayFlights"`
-		BusiestMonth        *string  `json:"busiestMonth"`
-		ActiveMonths        int      `json:"activeMonths"`
-		LongestStreakMonths int      `json:"longestStreakMonths"`
-		CurrentStreakMonths int      `json:"currentStreakMonths"`
-		DaysSinceLastFlight *int     `json:"daysSinceLastFlight"`
-		HomeBase            *string  `json:"homeBase"`
-		FarthestAirportNm   *float64 `json:"farthestAirportNm"`
+		BusiestDay          *string `json:"busiestDay"`
+		BusiestDayFlights   int     `json:"busiestDayFlights"`
+		BusiestMonth        *string `json:"busiestMonth"`
+		ActiveMonths        int     `json:"activeMonths"`
+		LongestStreakMonths int     `json:"longestStreakMonths"`
+		CurrentStreakMonths int     `json:"currentStreakMonths"`
+		DaysSinceLastFlight *int    `json:"daysSinceLastFlight"`
+		HomeBase            *string `json:"homeBase"`
+		HomeBaseName        *string `json:"homeBaseName"`
+		HomeBaseSource      *string `json:"homeBaseSource"`
+		FarthestAirport     *struct {
+			Icao string `json:"icao"`
+		} `json:"farthestAirport"`
+		FarthestAirportNm *float64 `json:"farthestAirportNm"`
 	} `json:"records"`
 }
 
@@ -367,6 +372,9 @@ func TestReportsAnalyticsTotalsAndBreakdowns(t *testing.T) {
 	}
 	if a.Records.HomeBase == nil || *a.Records.HomeBase != "EDNY" {
 		t.Errorf("Expected home base EDNY, got %v", a.Records.HomeBase)
+	}
+	if a.Records.HomeBaseSource == nil || *a.Records.HomeBaseSource != "mostVisited" {
+		t.Errorf("Expected homeBaseSource mostVisited, got %v", a.Records.HomeBaseSource)
 	}
 	if a.Records.FarthestAirportNm == nil || *a.Records.FarthestAirportNm <= 0 {
 		t.Error("Expected a positive distance to the farthest airport")
@@ -705,4 +713,49 @@ func TestReportsAnalyticsValidationAndAuth(t *testing.T) {
 		c.ClearToken()
 		assertStatus(t, c.GET("/reports/analytics"), http.StatusUnauthorized)
 	})
+}
+
+func TestReportsAnalyticsHomeAirportSetting(t *testing.T) {
+	c := NewE2EClient(t)
+	registerAndLogin(t, c, uniqueEmail("analytics-home"), "SecurePass123!", "Analytics Home")
+	seedAnalyticsLogbook(t, c)
+
+	resp := c.PATCH("/users/me", map[string]string{"homeAirport": "lszh"})
+	requireStatus(t, resp, http.StatusOK)
+
+	a := getAnalytics(t, c, "")
+	if a.Records.HomeBase == nil || *a.Records.HomeBase != "LSZH" {
+		t.Fatalf("Expected home base LSZH from the setting, got %v", a.Records.HomeBase)
+	}
+	if a.Records.HomeBaseSource == nil || *a.Records.HomeBaseSource != "setting" {
+		t.Errorf("Expected homeBaseSource setting, got %v", a.Records.HomeBaseSource)
+	}
+	if a.Records.HomeBaseName == nil || *a.Records.HomeBaseName == "" {
+		t.Error("Expected LSZH to resolve to an airport name")
+	}
+	if a.Records.FarthestAirport == nil || a.Records.FarthestAirport.Icao == "LSZH" {
+		t.Errorf("Expected the farthest airport measured from LSZH, got %+v", a.Records.FarthestAirport)
+	}
+
+	// A home airport never flown to still becomes the home base.
+	resp = c.PATCH("/users/me", map[string]string{"homeAirport": "EDDM"})
+	requireStatus(t, resp, http.StatusOK)
+	a = getAnalytics(t, c, "")
+	if a.Records.HomeBase == nil || *a.Records.HomeBase != "EDDM" {
+		t.Errorf("Expected home base EDDM, got %v", a.Records.HomeBase)
+	}
+	if a.Records.FarthestAirportNm == nil || *a.Records.FarthestAirportNm <= 0 {
+		t.Error("Expected a positive distance from EDDM to the farthest airport")
+	}
+
+	// Clearing the setting falls back to the most-visited airport.
+	resp = c.PATCH("/users/me", map[string]string{"homeAirport": ""})
+	requireStatus(t, resp, http.StatusOK)
+	a = getAnalytics(t, c, "")
+	if a.Records.HomeBase == nil || *a.Records.HomeBase != "EDNY" {
+		t.Errorf("Expected home base EDNY after clearing, got %v", a.Records.HomeBase)
+	}
+	if a.Records.HomeBaseSource == nil || *a.Records.HomeBaseSource != "mostVisited" {
+		t.Errorf("Expected homeBaseSource mostVisited after clearing, got %v", a.Records.HomeBaseSource)
+	}
 }

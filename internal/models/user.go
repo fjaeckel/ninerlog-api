@@ -29,6 +29,7 @@ type User struct {
 	LogbookTerms            string         `json:"logbookTerms"`
 	DecimalSeparator        string         `json:"decimalSeparator"`
 	PreferredLocale         string         `json:"preferredLocale"`
+	HomeAirport             *string        `json:"homeAirport,omitempty"`
 	// Informational 90-day recency indicator preferences (FCL.060(b)-style)
 	RecencyPerModel        bool `json:"recencyPerModel"`
 	RecencyPerRegistration bool `json:"recencyPerRegistration"`

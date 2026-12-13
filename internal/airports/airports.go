@@ -311,6 +311,26 @@ func LookupCode(code string) *AirportInfo {
 	return a
 }
 
+// LookupIATA returns the airport whose IATA code equals code
+// (case-insensitive), or nil when none or several do.
+func LookupIATA(code string) *AirportInfo {
+	s := current.Load()
+	if s == nil {
+		iataUnavailable.Inc()
+		return nil
+	}
+	a, ambiguous := s.lookupIATA(strings.ToUpper(strings.TrimSpace(code)))
+	switch {
+	case a != nil:
+		iataHit.Inc()
+	case ambiguous:
+		iataAmbiguous.Inc()
+	default:
+		iataMiss.Inc()
+	}
+	return a
+}
+
 // LookupByName returns the airport whose name matches name, folded for case,
 // diacritics and punctuation, either in full or without trailing generic
 // words such as "Airfield" or "Glider Field"; both forms need at least two
