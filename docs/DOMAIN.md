@@ -606,7 +606,8 @@ For a `user_edit` update of a flight owned by a strict-mode user, the edit is a
 3. the flight's date (existing or new, whichever is earlier) is on or before the latest
    `certified_through`;
 4. a `*Override` flag goes from false to true, or an overridden value changes, and now is
-   after the end of the flight day.
+   after the end of the flight day. An entered total (`manualTotalTime`) counts as an
+   override: setting one, or changing its value, after the flight day is a correction.
 
 A correction needs a non-blank `correctionReason`; the void reason of a voided signature never
 stands in for it. Without one, `PUT /flights/{id}` answers `422`
@@ -638,7 +639,9 @@ auto-calculated value (FOCA: calculated times "may only reduce"). The service co
 calculated value on a copy of the flight with the override flags and values cleared and
 `flightcalc.ApplyAutoCalculations` run. A violation is `422` `override_exceeds_calculated`
 with one `details[].field` per offending field. Overrides already stored and left unchanged
-are not rechecked.
+are not rechecked. A new or changed `manualTotalTime` must not exceed the minutes of the
+flight's own source (block times or Hobbs readings); an Entered flight without a source is
+checked against its previous total, and an Entered flight created without one is not checked.
 
 ### Certification
 
@@ -752,7 +755,18 @@ remain integer minutes. The Hobbs difference multiplied by six is exact and does
 on binary floating-point arithmetic or the duration display preference.
 
 Only a flight's saved source controls its calculation. Block timestamp edits cannot replace a
-Hobbs total; default-preference changes never touch flights. Historical block/import/manual
+Hobbs or entered total; default-preference changes never touch flights. A resolved Hobbs or
+entered duration over 24 hours (1440 minutes) is rejected (`models.ErrFlightTimeTooLong`);
+legacy block totals are not bounded.
+
+An update's `totalTime` on a Hobbs, Entered or entered-total flight, or one whose method the
+request changes, is the pilot setting the total when it differs from the stored total, the
+stored source minutes and the minutes the updated source resolves to: it is stored as
+`manualTotalTime` and the method and readings are kept. A block flight without an entered
+total keeps the legacy rule: new block times recompute the total and win over `totalTime`,
+otherwise `totalTime` is stored as sent. Clearing a time of day without `clockTimePolicy`
+runs the regular auto-calculation, as before Hobbs existed; the policy is required only
+when the request also sends `flightTimeMethod`, `manualTotalTime` or a Hobbs reading. Historical block/import/manual
 totals remain unchanged unless the pilot changes their timing fields. Recalculation retains
 nonzero block totals and derives Hobbs totals from their original readings. Both paths feed
 the existing reporting, summaries and currency pipeline. Simulator time stays separate from

@@ -2,14 +2,20 @@ package flightcalc
 
 import (
 	"errors"
-	"fmt"
 	"math"
+	"regexp"
 	"time"
 
 	"github.com/fjaeckel/ninerlog-api/internal/models"
 )
 
-var ErrBlockTimesMissing = errors.New("both block timestamps are required")
+var (
+	ErrBlockTimesMissing       = errors.New("both block timestamps are required")
+	ErrInvalidClockTime        = errors.New("invalid block time format")
+	ErrIdenticalBlockTimes     = errors.New("off-block and on-block times cannot be identical")
+	ErrClockTimePolicyRequired = errors.New("clockTimePolicy is required when clock times are removed together with a flight time source change: choose preserve or recalculate")
+	ErrInvalidClockTimePolicy  = errors.New("clockTimePolicy must be preserve or recalculate")
+)
 
 // ResolveFlightMinutes derives the total from an explicit duration or the saved source.
 func ResolveFlightMinutes(f *models.Flight) (int, error) {
@@ -37,39 +43,61 @@ func ResolveFlightMinutes(f *models.Flight) (int, error) {
 	}
 }
 
-// CalculateBlockTime computes total block time in minutes from off-block and on-block time strings (HH:MM:SS).
-// Handles overnight flights (on-block before off-block crosses midnight).
+// CalculateBlockTime computes total block time in minutes from off-block and
+// on-block times accepted by NormalizeClockTime. On-block before off-block
+// crosses midnight. Returns ErrInvalidClockTime or ErrIdenticalBlockTimes.
 func CalculateBlockTime(offBlock, onBlock string) (int, error) {
-	offT, err := time.Parse("15:04:05", offBlock)
+	offT, err := ParseClockTime(offBlock)
 	if err != nil {
-		// Try HH:MM format as well
-		offT, err = time.Parse("15:04", offBlock)
-		if err != nil {
-			return 0, fmt.Errorf("invalid off-block time format: %s", offBlock)
-		}
+		return 0, err
 	}
-	onT, err := time.Parse("15:04:05", onBlock)
+	onT, err := ParseClockTime(onBlock)
 	if err != nil {
-		onT, err = time.Parse("15:04", onBlock)
-		if err != nil {
-			return 0, fmt.Errorf("invalid on-block time format: %s", onBlock)
-		}
+		return 0, err
 	}
 
 	duration := onT.Sub(offT)
 	if duration < 0 {
-		// Overnight: add 24 hours
 		duration += 24 * time.Hour
 	}
 	if duration == 0 {
-		return 0, fmt.Errorf("off-block and on-block times cannot be identical")
+		return 0, ErrIdenticalBlockTimes
 	}
 
-	minutes := int(math.Round(duration.Minutes()))
-	return minutes, nil
+	return int(math.Round(duration.Minutes())), nil
+}
+
+var clockTimePattern = regexp.MustCompile(`^([0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)(\.[0-9]+)?(Z|[+-][0-9]{2}(?::?[0-9]{2})?)?$`)
+
+// NormalizeClockTime drops fractional seconds and a zone suffix from an
+// HH:MM or HH:MM:SS time of day. Other values are returned unchanged.
+func NormalizeClockTime(value string) string {
+	m := clockTimePattern.FindStringSubmatch(value)
+	if m == nil || (m[2] == "" && m[3] == "") {
+		return value
+	}
+	if m[2] != "" && len(m[1]) <= 5 {
+		return value
+	}
+	return m[1]
+}
+
+// ParseClockTime parses an HH:MM or HH:MM:SS time of day after
+// NormalizeClockTime. Returns ErrInvalidClockTime.
+func ParseClockTime(value string) (time.Time, error) {
+	value = NormalizeClockTime(value)
+	if t, err := time.Parse("15:04:05", value); err == nil {
+		return t, nil
+	}
+	if t, err := time.Parse("15:04", value); err == nil {
+		return t, nil
+	}
+	return time.Time{}, ErrInvalidClockTime
 }
 
 // ApplyClockRemovalPolicy preserves recorded values or permits recalculation.
+// Returns ErrClockTimePolicyRequired for an empty policy and
+// ErrInvalidClockTimePolicy for an unknown one.
 func ApplyClockRemovalPolicy(f *models.Flight, policy string) error {
 	switch policy {
 	case "preserve":
@@ -81,9 +109,9 @@ func ApplyClockRemovalPolicy(f *models.Flight, policy string) error {
 			f.NightTime = 0
 		}
 	case "":
-		return errors.New("review clock-derived values before removing timestamps: choose preserve or recalculate")
+		return ErrClockTimePolicyRequired
 	default:
-		return errors.New("invalid clock time policy")
+		return ErrInvalidClockTimePolicy
 	}
 	return nil
 }

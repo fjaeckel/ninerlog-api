@@ -25,7 +25,7 @@ func TestHobbsFlightUpdate(t *testing.T) {
 		method     string
 		invalid    bool
 	}{
-		{"timestamps never override Hobbs", `{"offBlockTime":"08:00","onBlockTime":"12:00","totalTime":999}`, 78, "hobbs", false},
+		{"timestamps never override Hobbs", `{"offBlockTime":"08:00","onBlockTime":"12:00","totalTime":78}`, 78, "hobbs", false},
 		{"remarks preserve saved total", `{"remarks":"updated"}`, 78, "hobbs", false},
 		{"updated meter reading", `{"hobbsEndTenths":15249}`, 90, "hobbs", false},
 		{"missing reading rejected", `{"hobbsEndTenths":null}`, 0, "hobbs", true},
@@ -117,7 +117,7 @@ func TestManualFlightSourceAndIndependentCredits(t *testing.T) {
 	require.NoError(t, f.ValidateTimeDistribution())
 	require.NoError(t, f.ValidateFlightTimeSource())
 	var req generated.UpdateFlightJSONRequestBody
-	require.NoError(t, json.Unmarshal([]byte(`{"offBlockTime":"08:00","onBlockTime":"12:00","totalTime":240}`), &req))
+	require.NoError(t, json.Unmarshal([]byte(`{"offBlockTime":"08:00","onBlockTime":"12:00","totalTime":90}`), &req))
 	applyNullable(&f.OffBlockTime, req.OffBlockTime)
 	applyNullable(&f.OnBlockTime, req.OnBlockTime)
 	require.NoError(t, applyFlightTimeUpdate(&f, &req))

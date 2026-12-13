@@ -68,3 +68,14 @@ func TestFlightTimeSource_LegacyAndHobbs(t *testing.T) {
 }
 
 func ptrHobbs(v int) *int { return &v }
+
+func TestFlightTimeSource_DurationBound(t *testing.T) {
+	hobbs := Flight{FlightTimeMethod: FlightTimeHobbs, HobbsStartTenths: ptrHobbs(0), HobbsEndTenths: ptrHobbs(240), TotalTime: 1440}
+	require.NoError(t, hobbs.ValidateFlightTimeSource())
+	hobbs.HobbsEndTenths, hobbs.TotalTime = ptrHobbs(241), 1446
+	require.ErrorIs(t, hobbs.ValidateFlightTimeSource(), ErrFlightTimeTooLong)
+	entered := Flight{FlightTimeMethod: FlightTimeManual, ManualTotalTime: ptrHobbs(1441), TotalTime: 1441}
+	require.ErrorIs(t, entered.ValidateFlightTimeSource(), ErrFlightTimeTooLong)
+	legacy := Flight{TotalTime: 3000}
+	require.NoError(t, legacy.ValidateFlightTimeSource())
+}

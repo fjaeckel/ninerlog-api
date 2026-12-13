@@ -13,16 +13,20 @@ const (
 	FlightTimeHobbs  = "hobbs"
 	FlightTimeManual = "manual"
 	MaxHobbsTenths   = 99999999
+	// MaxFlightMinutes bounds one flight's resolved Hobbs or entered duration.
+	MaxFlightMinutes = 1440
 )
 
 var (
-	ErrFlightTimeMethod = errors.New("flightTimeMethod must be block, hobbs or manual")
-	ErrHobbsReadings    = errors.New("the Hobbs start and end must be whole tenths between 0 and 9999999.9 hours")
-	ErrHobbsOrder       = errors.New("the Hobbs end must be greater than Hobbs start")
-	ErrHobbsMethod      = errors.New("the Hobbs meter readings require the Hobbs flight time method and cannot be used for simulator sessions")
-	ErrManualTime       = errors.New("manual flight time must be a positive duration in integer minutes")
-	ErrManualMethod     = errors.New("simulator sessions cannot contain an entered flight duration")
-	ErrHobbsTotal       = errors.New("totalTime must match the Hobbs meter difference")
+	ErrFlightTimeMethod  = errors.New("flightTimeMethod must be block, hobbs or manual")
+	ErrHobbsReadings     = errors.New("the Hobbs start and end must be whole tenths between 0 and 9999999.9 hours")
+	ErrHobbsOrder        = errors.New("the Hobbs end must be greater than Hobbs start")
+	ErrHobbsMethod       = errors.New("the Hobbs meter readings require the Hobbs flight time method and cannot be used for simulator sessions")
+	ErrManualTime        = errors.New("manual flight time must be a positive duration in integer minutes")
+	ErrManualMethod      = errors.New("simulator sessions cannot contain an entered flight duration")
+	ErrHobbsTotal        = errors.New("totalTime must match the Hobbs meter difference")
+	ErrFlightTimeTooLong = errors.New("a single flight's Hobbs or entered duration cannot exceed 24 hours (1440 minutes)")
+	ErrSessionTimeSource = errors.New("an FSTD session cannot keep a Hobbs or entered flight time: to convert this flight, send isSimulator true with flightTimeMethod \"block\", hobbsStartTenths null, hobbsEndTenths null and manualTotalTime null")
 )
 
 // EffectiveFlightTimeMethod treats legacy records as block flights.
@@ -63,7 +67,13 @@ func (f *Flight) ValidateFlightTimeSource() error {
 		return err
 	}
 	if f.ManualTotalTime != nil {
-		if *f.ManualTotalTime <= 0 || *f.ManualTotalTime > 2147483647 || (!f.IsPassenger && f.TotalTime != *f.ManualTotalTime) {
+		if *f.ManualTotalTime <= 0 || *f.ManualTotalTime > 2147483647 {
+			return ErrManualTime
+		}
+		if err := CheckSourceDuration(*f.ManualTotalTime); err != nil {
+			return err
+		}
+		if !f.IsPassenger && f.TotalTime != *f.ManualTotalTime {
 			return ErrManualTime
 		}
 		return nil
@@ -78,8 +88,20 @@ func (f *Flight) ValidateFlightTimeSource() error {
 	if err != nil {
 		return err
 	}
+	if err := CheckSourceDuration(minutes); err != nil {
+		return err
+	}
 	if !f.IsPassenger && f.TotalTime != minutes {
 		return ErrHobbsTotal
+	}
+	return nil
+}
+
+// CheckSourceDuration returns ErrFlightTimeTooLong when a resolved Hobbs or
+// entered duration exceeds MaxFlightMinutes.
+func CheckSourceDuration(minutes int) error {
+	if minutes > MaxFlightMinutes {
+		return ErrFlightTimeTooLong
 	}
 	return nil
 }

@@ -4341,7 +4341,7 @@ type BackupFlight struct {
 	// Example: 0
 	DualGivenTime int `json:"dualGivenTime"`
 
-	// DualTime Dual instruction block time in minutes (computed from isDual and totalTime)
+	// DualTime Dual instruction received in minutes. Derived from the crew roles and totalTime unless dualTimeOverride is true, in which case it is the independently entered credit.
 	//
 	// Example: 0
 	DualTime int `json:"dualTime"`
@@ -4359,7 +4359,7 @@ type BackupFlight struct {
 	// Example: 0
 	ExaminerTime int `json:"examinerTime"`
 
-	// FlightTimeMethod Selected duration source: block uses off/on-block timestamps, Hobbs uses meter readings, and Entered (manual) uses manualTotalTime. An explicit manualTotalTime is authoritative without removing saved observations. An omitted create method uses block when block times are supplied, otherwise it uses the user's default. An omitted update method keeps the saved method. Legacy records without a method are block flights. Preference changes never recalculate existing flights. FSTD sessions use block and reject Hobbs or manual flight time sources.
+	// FlightTimeMethod Selected duration source: block uses off/on-block timestamps, Hobbs uses meter readings, and Entered (enum value `manual`) uses manualTotalTime. An explicit manualTotalTime is authoritative without removing saved observations. An omitted create method uses block when block times are supplied, otherwise it uses the user's default. An omitted update method keeps the saved method. Legacy records without a method are block flights. Preference changes never recalculate existing flights. FSTD sessions use block and reject Hobbs or manual flight time sources.
 	FlightTimeMethod *FlightTimeMethod `json:"flightTimeMethod,omitempty"`
 
 	// FstdType FSTD type designation (e.g., "FNPT II", "FFS A320", "FTD Level 5", "BATD", "AATD"). Required by EASA AMC1 FCL.050 Col 22 and FAA §61.51(b)(1)(iv).
@@ -4514,7 +4514,7 @@ type BackupFlight struct {
 	// Example: Self
 	PicName *string `json:"picName,omitempty"`
 
-	// PicTime Pilot-in-command block time in minutes (computed from isPic and totalTime)
+	// PicTime Pilot-in-command time in minutes. Derived from the crew roles and totalTime unless picTimeOverride is true, in which case it is the independently entered credit.
 	//
 	// Example: 150
 	PicTime int `json:"picTime"`
@@ -4595,7 +4595,7 @@ type BackupFlight struct {
 	// Example: false
 	TakeoffsNightOverride *bool `json:"takeoffsNightOverride,omitempty"`
 
-	// TotalTime Total block time in minutes (off-block to on-block)
+	// TotalTime Total flight time in minutes, resolved from flightTimeMethod: block flights use off-block to on-block time, Hobbs flights (end - start) x 6, and Entered (`manual`) flights manualTotalTime. A manualTotalTime on a block or Hobbs flight is an entered total that overrides the calculation. 0 for an FSTD session and for a passenger flight.
 	//
 	// Example: 150
 	TotalTime int `json:"totalTime"`
@@ -6056,7 +6056,7 @@ type Flight struct {
 	// Example: 0
 	DualGivenTime *int `json:"dualGivenTime,omitempty"`
 
-	// DualTime Dual instruction block time in minutes (computed from isDual and totalTime)
+	// DualTime Dual instruction received in minutes. Derived from the crew roles and totalTime unless dualTimeOverride is true, in which case it is the independently entered credit.
 	//
 	// Example: 0
 	DualTime int `json:"dualTime"`
@@ -6074,7 +6074,7 @@ type Flight struct {
 	// Example: 0
 	ExaminerTime *int `json:"examinerTime,omitempty"`
 
-	// FlightTimeMethod Selected duration source: block uses off/on-block timestamps, Hobbs uses meter readings, and Entered (manual) uses manualTotalTime. An explicit manualTotalTime is authoritative without removing saved observations. An omitted create method uses block when block times are supplied, otherwise it uses the user's default. An omitted update method keeps the saved method. Legacy records without a method are block flights. Preference changes never recalculate existing flights. FSTD sessions use block and reject Hobbs or manual flight time sources.
+	// FlightTimeMethod Selected duration source: block uses off/on-block timestamps, Hobbs uses meter readings, and Entered (enum value `manual`) uses manualTotalTime. An explicit manualTotalTime is authoritative without removing saved observations. An omitted create method uses block when block times are supplied, otherwise it uses the user's default. An omitted update method keeps the saved method. Legacy records without a method are block flights. Preference changes never recalculate existing flights. FSTD sessions use block and reject Hobbs or manual flight time sources.
 	FlightTimeMethod *FlightTimeMethod `json:"flightTimeMethod,omitempty"`
 
 	// FstdType FSTD type designation (e.g., "FNPT II", "FFS A320", "FTD Level 5", "BATD", "AATD"). Required by EASA AMC1 FCL.050 Col 22 and FAA §61.51(b)(1)(iv).
@@ -6229,7 +6229,7 @@ type Flight struct {
 	// Example: Self
 	PicName *string `json:"picName,omitempty"`
 
-	// PicTime Pilot-in-command block time in minutes (computed from isPic and totalTime)
+	// PicTime Pilot-in-command time in minutes. Derived from the crew roles and totalTime unless picTimeOverride is true, in which case it is the independently entered credit.
 	//
 	// Example: 150
 	PicTime int `json:"picTime"`
@@ -6313,7 +6313,7 @@ type Flight struct {
 	// Example: false
 	TakeoffsNightOverride bool `json:"takeoffsNightOverride"`
 
-	// TotalTime Total block time in minutes (off-block to on-block)
+	// TotalTime Total flight time in minutes, resolved from flightTimeMethod: block flights use off-block to on-block time, Hobbs flights (end - start) x 6, and Entered (`manual`) flights manualTotalTime. A manualTotalTime on a block or Hobbs flight is an entered total that overrides the calculation. 0 for an FSTD session and for a passenger flight.
 	//
 	// Example: 150
 	TotalTime int `json:"totalTime"`
@@ -6476,7 +6476,11 @@ type FlightBaselineInput struct {
 // `offBlockTime` and `onBlockTime`; Hobbs flights require `hobbsStartTenths`
 // and `hobbsEndTenths` instead. An explicit `manualTotalTime` makes source observations
 // optional. Entered (`manual`) flights always require `manualTotalTime`.
-// Missing required fields or invalid readings return 400.
+// Missing required fields or invalid readings return 400, as does a Hobbs or entered
+// duration over 24 hours (1440 minutes).
+//
+// Times of day accept `HH:MM` or `HH:MM:SS`; fractional seconds and a zone suffix
+// (`Z`, `+02`, `+02:00`) are dropped.
 //
 // For an FSTD session (`isSimulator: true`) they must be omitted — a training
 // device is not flown between places and has no block times. The session
@@ -6545,7 +6549,7 @@ type FlightCreate struct {
 	// ExaminerTime Time conducting a check as examiner, in minutes. Overlays function time; bounded by totalTime.
 	ExaminerTime *int `json:"examinerTime,omitempty"`
 
-	// FlightTimeMethod Selected duration source: block uses off/on-block timestamps, Hobbs uses meter readings, and Entered (manual) uses manualTotalTime. An explicit manualTotalTime is authoritative without removing saved observations. An omitted create method uses block when block times are supplied, otherwise it uses the user's default. An omitted update method keeps the saved method. Legacy records without a method are block flights. Preference changes never recalculate existing flights. FSTD sessions use block and reject Hobbs or manual flight time sources.
+	// FlightTimeMethod Selected duration source: block uses off/on-block timestamps, Hobbs uses meter readings, and Entered (enum value `manual`) uses manualTotalTime. An explicit manualTotalTime is authoritative without removing saved observations. An omitted create method uses block when block times are supplied, otherwise it uses the user's default. An omitted update method keeps the saved method. Legacy records without a method are block flights. Preference changes never recalculate existing flights. FSTD sessions use block and reject Hobbs or manual flight time sources.
 	FlightTimeMethod *FlightTimeMethod `json:"flightTimeMethod,omitempty"`
 
 	// FstdType FSTD type designation (e.g., "FNPT II", "FFS A320"). Required when isSimulator is true.
@@ -6583,7 +6587,7 @@ type FlightCreate struct {
 	Landings     *int                      `json:"landings,omitempty"`
 	LaunchMethod *FlightCreateLaunchMethod `json:"launchMethod,omitempty"`
 
-	// ManualTotalTime Explicit recorded duration in integer minutes. Required for the Entered (`manual`) source; when present on block or Hobbs entries, overrides calculation until explicitly cleared. Original source observations are retained.
+	// ManualTotalTime Entered total in integer minutes. Required for the Entered (`manual`) source; when present on block or Hobbs entries, overrides calculation until explicitly cleared. Original source observations are retained. Over 1440 (24 hours) returns 400.
 	ManualTotalTime *int `json:"manualTotalTime,omitempty"`
 
 	// MultiPilotTime Multi-pilot time in minutes (EASA AMC1 FCL.050 Col 10)
@@ -6904,7 +6908,7 @@ type FlightSignatureMethod string
 // FlightSignatureStatus defines model for FlightSignature.Status.
 type FlightSignatureStatus string
 
-// FlightTimeMethod Selected duration source: block uses off/on-block timestamps, Hobbs uses meter readings, and Entered (manual) uses manualTotalTime. An explicit manualTotalTime is authoritative without removing saved observations. An omitted create method uses block when block times are supplied, otherwise it uses the user's default. An omitted update method keeps the saved method. Legacy records without a method are block flights. Preference changes never recalculate existing flights. FSTD sessions use block and reject Hobbs or manual flight time sources.
+// FlightTimeMethod Selected duration source: block uses off/on-block timestamps, Hobbs uses meter readings, and Entered (enum value `manual`) uses manualTotalTime. An explicit manualTotalTime is authoritative without removing saved observations. An omitted create method uses block when block times are supplied, otherwise it uses the user's default. An omitted update method keeps the saved method. Legacy records without a method are block flights. Preference changes never recalculate existing flights. FSTD sessions use block and reject Hobbs or manual flight time sources.
 type FlightTimeMethod string
 
 // FlightTotals Column sums over every flight matching the request's filters, not just the returned page. updatedSince is a filter too, so a delta request sums only the changed flights. Times are in minutes.
@@ -7000,7 +7004,7 @@ type FlightUpdate struct {
 	// ArrivalTime Landing time in UTC
 	ArrivalTime nullable.Nullable[string] `json:"arrivalTime,omitempty"`
 
-	// ClockTimePolicy Required when removing clock evidence from a non-block entry. Preserve explicitly retains recorded night and event splits; recalculate resets only automatic values.
+	// ClockTimePolicy Applies when the update clears offBlockTime, onBlockTime, departureTime or arrivalTime on a Hobbs, Entered or entered-total flight. Preserve freezes the recorded night time and take-off/landing splits as overrides; recalculate resets the automatic night time. Required (400 otherwise) only when the same request also sends flightTimeMethod, manualTotalTime, hobbsStartTenths or hobbsEndTenths; omitted otherwise, the clocks are cleared and the regular auto-calculation runs.
 	ClockTimePolicy *FlightUpdateClockTimePolicy `json:"clockTimePolicy,omitempty"`
 
 	// CorrectionReason Why the entry is corrected. Required when a strict-mode edit is a correction; ignored otherwise.
@@ -7024,7 +7028,7 @@ type FlightUpdate struct {
 	// ExaminerTime Time conducting a check as examiner, in minutes. Overlays function time; bounded by totalTime.
 	ExaminerTime *int `json:"examinerTime,omitempty"`
 
-	// FlightTimeMethod Selected duration source: block uses off/on-block timestamps, Hobbs uses meter readings, and Entered (manual) uses manualTotalTime. An explicit manualTotalTime is authoritative without removing saved observations. An omitted create method uses block when block times are supplied, otherwise it uses the user's default. An omitted update method keeps the saved method. Legacy records without a method are block flights. Preference changes never recalculate existing flights. FSTD sessions use block and reject Hobbs or manual flight time sources.
+	// FlightTimeMethod Selected duration source: block uses off/on-block timestamps, Hobbs uses meter readings, and Entered (enum value `manual`) uses manualTotalTime. An explicit manualTotalTime is authoritative without removing saved observations. An omitted create method uses block when block times are supplied, otherwise it uses the user's default. An omitted update method keeps the saved method. Legacy records without a method are block flights. Preference changes never recalculate existing flights. FSTD sessions use block and reject Hobbs or manual flight time sources.
 	FlightTimeMethod *FlightTimeMethod `json:"flightTimeMethod,omitempty"`
 
 	// FstdType FSTD type designation
@@ -7047,14 +7051,14 @@ type FlightUpdate struct {
 	IsPic              *bool `json:"isPic,omitempty"`
 	IsProficiencyCheck *bool `json:"isProficiencyCheck,omitempty"`
 
-	// IsSimulator Switches the entry between flight and FSTD session. Changing it clears the columns that do not apply to the new kind.
+	// IsSimulator Switches the entry between flight and FSTD session. Changing it clears the columns that do not apply to the new kind. A Hobbs or Entered flight, or one with an entered total, converts only when the same request sends flightTimeMethod `block` and null hobbsStartTenths, hobbsEndTenths and manualTotalTime; otherwise 400 names those fields.
 	IsSimulator *bool `json:"isSimulator,omitempty"`
 
 	// Landings Total number of landings
 	Landings     *int                      `json:"landings,omitempty"`
 	LaunchMethod nullable.Nullable[string] `json:"launchMethod,omitempty"`
 
-	// ManualTotalTime Explicit recorded duration in integer minutes. Null restores calculation from the saved source. A conflicting totalTime cannot be supplied with a new non-null manualTotalTime.
+	// ManualTotalTime Entered total in integer minutes; null restores calculation from the saved source. When the request changes manualTotalTime, a totalTime that is neither the stored total, the stored source minutes nor the minutes the updated source resolves to is a conflict (400); an echo of the stored totalTime is accepted. Over 1440 (24 hours) returns 400.
 	ManualTotalTime nullable.Nullable[int] `json:"manualTotalTime,omitempty"`
 
 	// MultiPilotTime Multi-pilot time in minutes. A number declares the time; null returns the field to derivation from the crew list and aircraft.
@@ -7063,10 +7067,10 @@ type FlightUpdate struct {
 	// NightTime Night time in minutes. A number overrides auto-calculation; null returns the field to auto-calculation. Cannot exceed total time.
 	NightTime nullable.Nullable[int] `json:"nightTime,omitempty"`
 
-	// OffBlockTime Off-block time (chocks off / engine start) in UTC
+	// OffBlockTime Off-block time (chocks off / engine start) in UTC. Always stored. On a block flight without an entered total, a complete pair of block times recomputes totalTime and takes precedence over a totalTime in the same request. On a Hobbs or Entered flight, or one with an entered total, block times never change totalTime.
 	OffBlockTime nullable.Nullable[string] `json:"offBlockTime,omitempty"`
 
-	// OnBlockTime On-block time (chocks on / engine shutdown) in UTC
+	// OnBlockTime On-block time (chocks on / engine shutdown) in UTC. Recomputes totalTime under the same rule as offBlockTime.
 	OnBlockTime nullable.Nullable[string] `json:"onBlockTime,omitempty"`
 
 	// OverrideDualTime Independent dual credit in minutes; null restores crew-based calculation. Each credit is bounded by totalTime and may overlap the other explicitly entered credit.
@@ -7101,10 +7105,12 @@ type FlightUpdate struct {
 
 	// TakeoffsNight Number of night takeoffs. A number overrides auto-calculation; null returns the field to auto-calculation.
 	TakeoffsNight nullable.Nullable[int] `json:"takeoffsNight,omitempty"`
-	TotalTime     *int                   `json:"totalTime,omitempty"`
+
+	// TotalTime On a block flight without an entered total (the legacy case) totalTime is stored as sent, unless block times in the same request recompute it. On any other flight a totalTime equal to the stored totalTime, to the stored source minutes or to the minutes the updated source resolves to changes nothing; any other value sets the entered total: it is stored as manualTotalTime, stays authoritative over later block or Hobbs edits, and keeps flightTimeMethod and the Hobbs readings. Over 1440 (24 hours) on such a flight returns 400.
+	TotalTime *int `json:"totalTime,omitempty"`
 }
 
-// FlightUpdateClockTimePolicy Required when removing clock evidence from a non-block entry. Preserve explicitly retains recorded night and event splits; recalculate resets only automatic values.
+// FlightUpdateClockTimePolicy Applies when the update clears offBlockTime, onBlockTime, departureTime or arrivalTime on a Hobbs, Entered or entered-total flight. Preserve freezes the recorded night time and take-off/landing splits as overrides; recalculate resets the automatic night time. Required (400 otherwise) only when the same request also sends flightTimeMethod, manualTotalTime, hobbsStartTenths or hobbsEndTenths; omitted otherwise, the clocks are cleared and the regular auto-calculation runs.
 type FlightUpdateClockTimePolicy string
 
 // HobbsReadingTenths Original Hobbs meter reading in integer tenths of an hour (15234 means 1523.4 hours). Hobbs calculation requires both readings and end greater than start. Total minutes equal (end minus start) times 6 unless an explicit manualTotalTime override is present. Observations survive method changes. Optional block timestamps never override a Hobbs total.
@@ -7424,7 +7430,11 @@ type ImportPreviewFlight struct {
 	// `offBlockTime` and `onBlockTime`; Hobbs flights require `hobbsStartTenths`
 	// and `hobbsEndTenths` instead. An explicit `manualTotalTime` makes source observations
 	// optional. Entered (`manual`) flights always require `manualTotalTime`.
-	// Missing required fields or invalid readings return 400.
+	// Missing required fields or invalid readings return 400, as does a Hobbs or entered
+	// duration over 24 hours (1440 minutes).
+	//
+	// Times of day accept `HH:MM` or `HH:MM:SS`; fractional seconds and a zone suffix
+	// (`Z`, `+02`, `+02:00`) are dropped.
 	//
 	// For an FSTD session (`isSimulator: true`) they must be omitted — a training
 	// device is not flown between places and has no block times. The session
@@ -8660,7 +8670,7 @@ type User struct {
 	// Example: comma
 	DecimalSeparator *UserDecimalSeparator `json:"decimalSeparator,omitempty"`
 
-	// DefaultFlightTimeMethod Selected duration source: block uses off/on-block timestamps, Hobbs uses meter readings, and Entered (manual) uses manualTotalTime. An explicit manualTotalTime is authoritative without removing saved observations. An omitted create method uses block when block times are supplied, otherwise it uses the user's default. An omitted update method keeps the saved method. Legacy records without a method are block flights. Preference changes never recalculate existing flights. FSTD sessions use block and reject Hobbs or manual flight time sources.
+	// DefaultFlightTimeMethod Selected duration source: block uses off/on-block timestamps, Hobbs uses meter readings, and Entered (enum value `manual`) uses manualTotalTime. An explicit manualTotalTime is authoritative without removing saved observations. An omitted create method uses block when block times are supplied, otherwise it uses the user's default. An omitted update method keeps the saved method. Legacy records without a method are block flights. Preference changes never recalculate existing flights. FSTD sessions use block and reject Hobbs or manual flight time sources.
 	DefaultFlightTimeMethod *FlightTimeMethod `json:"defaultFlightTimeMethod,omitempty"`
 
 	// Email Example: pilot@example.com
@@ -9489,7 +9499,7 @@ type UpdateCurrentUserJSONBody struct {
 	// DecimalSeparator Preferred decimal separator for number display
 	DecimalSeparator *UpdateCurrentUserJSONBodyDecimalSeparator `json:"decimalSeparator,omitempty"`
 
-	// DefaultFlightTimeMethod Selected duration source: block uses off/on-block timestamps, Hobbs uses meter readings, and Entered (manual) uses manualTotalTime. An explicit manualTotalTime is authoritative without removing saved observations. An omitted create method uses block when block times are supplied, otherwise it uses the user's default. An omitted update method keeps the saved method. Legacy records without a method are block flights. Preference changes never recalculate existing flights. FSTD sessions use block and reject Hobbs or manual flight time sources.
+	// DefaultFlightTimeMethod Selected duration source: block uses off/on-block timestamps, Hobbs uses meter readings, and Entered (enum value `manual`) uses manualTotalTime. An explicit manualTotalTime is authoritative without removing saved observations. An omitted create method uses block when block times are supplied, otherwise it uses the user's default. An omitted update method keeps the saved method. Legacy records without a method are block flights. Preference changes never recalculate existing flights. FSTD sessions use block and reject Hobbs or manual flight time sources.
 	DefaultFlightTimeMethod *FlightTimeMethod    `json:"defaultFlightTimeMethod,omitempty"`
 	Email                   *openapi_types.Email `json:"email,omitempty"`
 
