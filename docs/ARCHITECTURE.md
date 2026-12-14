@@ -137,6 +137,7 @@ lifecycle in `server.go`. The startup sequence is:
 | pprof profiling | `PPROF_ENABLED=true` | Debug profiling server on `PPROF_HOST:PPROF_PORT` (default `127.0.0.1:6060`) |
 | Airport DB refresh | `AIRPORT_REFRESH_INTERVAL` ≠ `off`/`0` | Refetches and re-merges both airport datasets on a timer |
 | Release update check | `UPDATE_CHECK_ENABLED` not `false` | Reads the newest published GitHub release per component on a timer and serves `GET /admin/update`; the only outbound call the API makes on its own behalf besides the airport datasets |
+| Self-service registration | `REGISTRATION_ENABLED` not `false` and OIDC off | Off makes `POST /auth/register` answer 403 `registration_disabled`; `GET /auth/providers` and `GET /admin/config` report `registrationEnabled`. Existing accounts are untouched |
 | Licence/credential files | `DOCUMENT_FILES_ENABLED` not `false` (legacy `DOCUMENT_IMAGES_ENABLED` still honoured) | Reference photos, scans and PDFs on licences and credentials. Off closes every `/files` endpoint (reads included) with 403 and is reported by `GET /features`; stored rows are untouched |
 
 ## Cross-cutting concerns

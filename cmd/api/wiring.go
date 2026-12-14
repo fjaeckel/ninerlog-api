@@ -116,6 +116,13 @@ func wireServices(cfg config, db *sql.DB) *app {
 	apiHandler := handlers.NewAPIHandler(authService, licenseService, flightService, credentialService, aircraftService, notificationService, twoFactorService, contactService, classRatingService, currencyService, webauthnService, jwtManager, flightCrewRepo, adminRoleService)
 	apiHandler.SetLogbookService(logbookService)
 	apiHandler.SetOIDCService(oidcService)
+	// REGISTRATION_ENABLED=false closes self-service sign-up; existing accounts
+	// are unaffected.
+	registrationEnabled := envBool("REGISTRATION_ENABLED", true)
+	apiHandler.SetRegistrationEnabled(registrationEnabled)
+	if !registrationEnabled && oidcService == nil {
+		slog.Info("Self-service registration disabled (REGISTRATION_ENABLED=false)")
+	}
 	apiHandler.SetCustomCurrencyService(customCurrencyService)
 	apiHandler.SetLicencePrivilegeService(licencePrivilegeService)
 	apiHandler.SetCustomReportService(customreport.NewService(

@@ -92,6 +92,9 @@ func TestAdminEndpoints(t *testing.T) {
 		if _, ok := cfg["updateCheckEnabled"]; !ok {
 			t.Error("Expected updateCheckEnabled field")
 		}
+		if open, ok := cfg["registrationEnabled"].(bool); !ok || !open {
+			t.Errorf("Expected registrationEnabled=true on the e2e stack, got %v", cfg["registrationEnabled"])
+		}
 	})
 
 	t.Run("admin update status", func(t *testing.T) {

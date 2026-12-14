@@ -216,6 +216,7 @@ func (h *APIHandler) GetAdminConfig(c *gin.Context) {
 	}
 
 	documentFilesEnabled := h.documentFileService != nil && h.documentFileService.Enabled()
+	registrationEnabled := h.registrationOpen()
 
 	var airportsUpdatedAt *time.Time
 	if t := airports.LoadedAt(); !t.IsZero() {
@@ -247,6 +248,7 @@ func (h *APIHandler) GetAdminConfig(c *gin.Context) {
 		CloudBackupsConfigured:       cloudBackupsConfigured,
 		CloudBackupProviders:         cloudBackupProviders,
 		DocumentFilesEnabled:         &documentFilesEnabled,
+		RegistrationEnabled:          &registrationEnabled,
 	}
 
 	// The unverified-account lifecycle timing is reported only when running;

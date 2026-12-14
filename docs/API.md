@@ -322,6 +322,10 @@ Registration, email verification (+ resend), login, token refresh, session manag
 change/reset password, TOTP 2FA (setup/verify/disable/login), and WebAuthn (register/login
 options + verify, list and delete credentials).
 
+`POST /auth/register` answers `403` with `code: registration_disabled` when the operator
+sets `REGISTRATION_ENABLED=false`; `GET /auth/providers` reports the same state as
+`registrationEnabled`.
+
 Sessions are first-class: `GET /auth/sessions` lists the user's signed-in devices,
 `DELETE /auth/sessions/{sessionId}` ends one, and `DELETE /auth/sessions` ends all but the
 caller's. A user holds up to `MAX_SESSIONS_PER_USER` (default 5) concurrent sessions, and

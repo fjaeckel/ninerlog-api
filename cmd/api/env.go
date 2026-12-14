@@ -61,6 +61,15 @@ func envBoolWithLegacy(key, legacyKey string, def bool) bool {
 	return def
 }
 
+// envBool reads a boolean feature switch. Only the exact string "false"
+// disables; unset or empty keeps def.
+func envBool(key string, def bool) bool {
+	if v := os.Getenv(key); v != "" {
+		return v != "false"
+	}
+	return def
+}
+
 // envDuration reads a Go duration (e.g. "24h", "60s") from the environment,
 // keeping the default when the variable is unset, unparseable, or non-positive.
 func envDuration(key string, def time.Duration) time.Duration {

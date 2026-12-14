@@ -40,9 +40,12 @@ type APIHandler struct {
 	// oidcService is nil unless OIDC_ISSUER is configured. Non-nil means the
 	// server runs in OIDC mode, which also switches every local credential
 	// path off — see requireLocalAuth.
-	oidcService    *service.OIDCService
-	jwtManager     *jwt.Manager
-	flightCrewRepo repository.FlightCrewRepository
+	oidcService *service.OIDCService
+	// registrationDisabled is set by SetRegistrationEnabled(false); the zero
+	// value accepts registrations.
+	registrationDisabled bool
+	jwtManager           *jwt.Manager
+	flightCrewRepo       repository.FlightCrewRepository
 	// Repositories used directly by the admin console, reports/analytics,
 	// import history, announcements and bulk wipes.
 	adminRepo        repository.AdminRepository

@@ -91,6 +91,14 @@ service is authoritative.
 POST /api/v1/auth/register
 ```
 
+Self-service registration is open by default. `REGISTRATION_ENABLED=false` closes
+it: the endpoint answers **403** with `code: registration_disabled` before reading the
+body, and `GET /api/v1/auth/providers` reports `registrationEnabled: false` so clients
+hide the sign-up form. Existing accounts, login, password reset and every other flow are
+unaffected, and the admin console reports the state as `registrationEnabled` under
+`GET /admin/config`. In OIDC mode registration is already off and the endpoint keeps
+answering 503.
+
 **Request:**
 ```json
 {
