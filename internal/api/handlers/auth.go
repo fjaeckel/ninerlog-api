@@ -24,6 +24,11 @@ func (h *APIHandler) RegisterUser(c *gin.Context) {
 	if !h.requireLocalAuth(c) {
 		return
 	}
+	if !h.registrationOpen() {
+		h.sendCodedError(c, http.StatusForbidden, errcode.RegistrationDisabled,
+			"Registration is disabled on this server")
+		return
+	}
 
 	var req generated.RegisterUserJSONRequestBody
 

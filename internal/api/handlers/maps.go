@@ -237,6 +237,17 @@ func (h *APIHandler) SetOIDCService(s *service.OIDCService) {
 	h.oidcService = s
 }
 
+// SetRegistrationEnabled switches self-service registration on or off
+// (REGISTRATION_ENABLED). Off makes POST /auth/register answer 403.
+func (h *APIHandler) SetRegistrationEnabled(enabled bool) {
+	h.registrationDisabled = !enabled
+}
+
+// registrationOpen reports whether POST /auth/register accepts new accounts.
+func (h *APIHandler) registrationOpen() bool {
+	return h.oidcService == nil && !h.registrationDisabled
+}
+
 // SetFlightSessionService stores the tap-to-log flight session service
 func (h *APIHandler) SetFlightSessionService(s *service.FlightSessionService) {
 	h.flightSessionService = s

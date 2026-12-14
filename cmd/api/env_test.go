@@ -41,3 +41,33 @@ func TestEnvIntNarrow(t *testing.T) {
 		})
 	}
 }
+
+func TestEnvBool(t *testing.T) {
+	const key = "NINERLOG_TEST_ENV_BOOL"
+
+	cases := []struct {
+		name string
+		set  bool
+		val  string
+		def  bool
+		want bool
+	}{
+		{name: "unset keeps default true", def: true, want: true},
+		{name: "unset keeps default false", def: false, want: false},
+		{name: "empty keeps default", set: true, val: "", def: true, want: true},
+		{name: "false disables", set: true, val: "false", def: true, want: false},
+		{name: "true enables", set: true, val: "true", def: false, want: true},
+		{name: "other values enable", set: true, val: "0", def: true, want: true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.set {
+				t.Setenv(key, tc.val)
+			}
+			if got := envBool(key, tc.def); got != tc.want {
+				t.Errorf("envBool(%q=%q, %v) = %v, want %v", key, tc.val, tc.def, got, tc.want)
+			}
+		})
+	}
+}

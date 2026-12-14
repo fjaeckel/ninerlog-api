@@ -12,7 +12,10 @@ token/2FA/WebAuthn deep-dive.
 
 - **Registration & email verification** — `POST /auth/register` creates a user (bcrypt
   password hash via `pkg/hash`) and issues a single-use email-verification token (24h);
-  `POST /auth/verify-email` confirms it, `…/resend` re-sends.
+  `POST /auth/verify-email` confirms it, `…/resend` re-sends. Operators can close
+  sign-up with `REGISTRATION_ENABLED=false`: registration answers `403`
+  `registration_disabled`, `GET /auth/providers` reports `registrationEnabled: false`,
+  and existing accounts keep working.
 - **Login & tokens** — `POST /auth/login` returns a JWT **access** token plus a **refresh**
   token; `POST /auth/refresh` exchanges a valid refresh token for new tokens. JWTs are
   minted/validated by `pkg/jwt`.
@@ -673,6 +676,8 @@ Admin-only endpoints (caller must be an admin — the `users.is_admin` flag or t
   and `registrationPrefixesReviewed` — the size of the vendored nationality-mark table
   and when it was last checked against upstream, since the table is vendored rather than
   fetched (see [AIRCRAFT_REGISTRATIONS.md](./AIRCRAFT_REGISTRATIONS.md)).
+  `registrationEnabled` reports whether self-service sign-up is open
+  (`REGISTRATION_ENABLED`, and off in OIDC mode).
 - **Maintenance** — cleanup expired tokens, SMTP test, manually trigger the notification
   check.
 - **Update availability** — `GET /admin/update` reports what each component is running

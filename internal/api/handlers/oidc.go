@@ -47,7 +47,7 @@ func (h *APIHandler) GetAuthProviders(c *gin.Context) {
 	resp := generated.AuthProviders{
 		Mode:                 generated.AuthProvidersModeLocal,
 		PasswordLoginEnabled: true,
-		RegistrationEnabled:  true,
+		RegistrationEnabled:  h.registrationOpen(),
 		TwoFactorEnabled:     true,
 		WebauthnEnabled:      h.webauthnService != nil,
 	}

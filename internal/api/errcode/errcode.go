@@ -90,3 +90,9 @@ const (
 	// fields that no longer matches the flight. Nothing was recorded.
 	FlightChanged = "flight_changed"
 )
+
+const (
+	// RegistrationDisabled — self-service registration is switched off
+	// (REGISTRATION_ENABLED=false).
+	RegistrationDisabled = "registration_disabled"
+)

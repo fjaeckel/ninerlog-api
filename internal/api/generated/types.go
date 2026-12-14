@@ -2953,6 +2953,9 @@ type AdminConfig struct {
 	// Example: 30s
 	RefreshReuseGrace *string `json:"refreshReuseGrace,omitempty"`
 
+	// RegistrationEnabled Whether self-service registration is accepted: REGISTRATION_ENABLED is not "false" and the server is not in OIDC mode.
+	RegistrationEnabled *bool `json:"registrationEnabled,omitempty"`
+
 	// RegistrationPrefixCount Number of ICAO aircraft nationality marks in the vendored registration table
 	//
 	// Example: 210
@@ -4080,7 +4083,7 @@ type AuthProviders struct {
 	// PasswordLoginEnabled Whether email/password sign-in is accepted
 	PasswordLoginEnabled bool `json:"passwordLoginEnabled"`
 
-	// RegistrationEnabled Whether self-service registration is accepted
+	// RegistrationEnabled Whether self-service registration is accepted. False in OIDC mode and when the operator sets REGISTRATION_ENABLED=false.
 	RegistrationEnabled bool `json:"registrationEnabled"`
 
 	// TwoFactorEnabled Whether users can set up TOTP two-factor authentication
@@ -5956,6 +5959,9 @@ type Error struct {
 	//
 	// `PATCH /users/me` adds `unknown_airport` (400) — `homeAirport` is not in the
 	// airport database.
+	//
+	// `POST /auth/register` adds `registration_disabled` (403) — the operator
+	// switched self-service registration off.
 	//
 	//
 	// Example: email_not_verified
