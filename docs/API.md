@@ -638,6 +638,10 @@ whether or not it was flown to in the timeframe — and otherwise the most-visit
 (`homeBaseSource: "mostVisited"`); `homeBaseName` carries its name, and
 `farthestAirport` is measured from it — or from the most-visited airport when the home base
 has no known position.
+`byInstructor` covers the flight's instructor name plus every `Instructor` or `Examiner`
+crew entry that is not the logbook owner, one row per person (folded like `byCrew`), each
+flight counted once per instructor. `byCrew` leaves out entries naming the owner, matched
+as `flightrules.MatchesUser` matches the profile name.
 `totals.crossCountryPicMinutes` sums, per flight, the smaller of PIC and cross-country
 time; the snapshot has no such split, so it covers logged flights only too.
 
