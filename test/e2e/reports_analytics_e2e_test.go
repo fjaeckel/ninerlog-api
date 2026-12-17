@@ -4,6 +4,7 @@ package e2e_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
@@ -505,6 +506,56 @@ func TestReportsAnalyticsCrossCountryPIC(t *testing.T) {
 	}
 	if a.Totals.CrossCountryPicMin != 90 {
 		t.Errorf("Expected 90 cross-country PIC minutes, got %d", a.Totals.CrossCountryPicMin)
+	}
+}
+
+func TestReportsAnalyticsPeopleFromCrew(t *testing.T) {
+	c := NewE2EClient(t)
+	registerAndLogin(t, c, uniqueEmail("analytics-people"), "SecurePass123!", "Imported Pilot")
+
+	flights := []map[string]interface{}{
+		{
+			// Imported style: instructor only on the crew, owner listed as Student.
+			"date": pastDate(3), "aircraftReg": "D-EAAA", "aircraftType": "C172",
+			"departureIcao": "EDNY", "arrivalIcao": "EDNY",
+			"offBlockTime": "08:00", "onBlockTime": "09:00",
+			"totalTime": 60, "dualTime": 60, "landings": 3,
+			"crewMembers": []map[string]string{
+				{"name": "H. Vogt", "role": "Instructor"},
+				{"name": "Pilot, Imported", "role": "Student"},
+			},
+		},
+		{
+			// Same instructor named both ways.
+			"date": pastDate(4), "aircraftReg": "D-EAAA", "aircraftType": "C172",
+			"departureIcao": "EDNY", "arrivalIcao": "EDNY",
+			"offBlockTime": "10:00", "onBlockTime": "10:45",
+			"totalTime": 45, "dualTime": 45, "landings": 3,
+			"instructorName": "H. Vogt",
+			"crewMembers": []map[string]string{
+				{"name": "h. vogt", "role": "Instructor"},
+			},
+		},
+	}
+	for i, f := range flights {
+		resp := c.POST("/flights", f)
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("Failed to create flight %d: status %d, body %s",
+				i, resp.StatusCode, string(resp.Body))
+		}
+	}
+
+	a := getAnalytics(t, c, "?months=0")
+	if len(a.ByInstructor) != 1 || a.ByInstructor[0].Flights != 2 || a.ByInstructor[0].TotalMinutes != 105 {
+		t.Errorf("Expected one instructor with 2 flights / 105 min, got %+v", a.ByInstructor)
+	}
+	for _, cm := range a.ByCrew {
+		if strings.Contains(strings.ToLower(cm.Name), "imported") {
+			t.Errorf("Expected the owner left out of byCrew, got %+v", cm)
+		}
+	}
+	if len(a.ByCrew) != 1 {
+		t.Errorf("Expected 1 crew member, got %d: %+v", len(a.ByCrew), a.ByCrew)
 	}
 }
 

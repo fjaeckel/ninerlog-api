@@ -6394,9 +6394,13 @@ type FlightAnalytics struct {
 	// ByCrew Time flown alongside each logged crew member — one row per person,
 	// not per role. Crew entries linked to the same contact are one
 	// person; unlinked entries fold by trimmed, case-insensitive name.
+	// Entries naming the logbook owner are excluded.
 	ByCrew []AnalyticsPersonRow `json:"byCrew"`
 
-	// ByInstructor Dual received, grouped by the instructor named on the flight.
+	// ByInstructor Dual received, grouped by instructor — one row per person. Covers
+	// the flight's instructor name and every Instructor or Examiner crew
+	// entry other than the logbook owner. People fold as in byCrew, and a
+	// flight naming the same instructor both ways counts once.
 	ByInstructor   []AnalyticsPersonRow   `json:"byInstructor"`
 	ByRegistration []AnalyticsAircraftRow `json:"byRegistration"`
 	ByRoute        []AnalyticsRouteRow    `json:"byRoute"`

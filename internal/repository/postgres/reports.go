@@ -595,15 +595,85 @@ func (r *reportsRepository) ByRoute(ctx context.Context, userID uuid.UUID, month
 
 // ── Analytics: people ────────────────────────────────────────────────────
 
+// sqlPersonNameWS matches every rune unicode.IsSpace reports as whitespace.
+const sqlPersonNameWS = `'[[:space:]\u0085   -     　]+'`
+
+// sqlNormalizedName is the SQL form of flightrules.NormalizeName applied to expr.
+func sqlNormalizedName(expr string) string {
+	return "LOWER(BTRIM(REGEXP_REPLACE(COALESCE(" + expr + ", ''), " + sqlPersonNameWS + ", ' ', 'g')))"
+}
+
+// sqlReversedCommaName is the SQL form of flightrules' "last, first" →
+// "first last" reversal applied to a normalized name; NULL when it does not apply.
+func sqlReversedCommaName(norm string) string {
+	return "(CASE WHEN LENGTH(" + norm + ") - LENGTH(REPLACE(" + norm + ", ',', '')) = 1" +
+		" AND BTRIM(SPLIT_PART(" + norm + ", ',', 1)) <> ''" +
+		" AND BTRIM(SPLIT_PART(" + norm + ", ',', 2)) <> ''" +
+		" THEN BTRIM(SPLIT_PART(" + norm + ", ',', 2)) || ' ' || BTRIM(SPLIT_PART(" + norm + ", ',', 1)) END)"
+}
+
+// sqlOwnerCTE selects the logbook owner's normalized name as owner.n.
+var sqlOwnerCTE = `owner AS (
+			SELECT ` + sqlNormalizedName("u.name") + ` AS n FROM users u WHERE u.id = $1
+		)`
+
+// sqlNotOwner is the SQL form of !flightrules.MatchesUser(nameExpr, owner name).
+func sqlNotOwner(nameExpr string) string {
+	c := sqlNormalizedName(nameExpr)
+	return `NOT EXISTS (
+				SELECT 1 FROM owner o
+				WHERE o.n <> '' AND ` + c + ` <> ''
+				  AND (` + c + ` = o.n
+				    OR ` + sqlReversedCommaName(c) + ` = o.n
+				    OR ` + sqlReversedCommaName("o.n") + ` = ` + c + `)
+			)`
+}
+
 func (r *reportsRepository) ByInstructor(ctx context.Context, userID uuid.UUID, months, limit int) ([]*repository.AnalyticsPersonRow, error) {
 	s := newReportScope(userID, months)
 	args, limitPh := s.withLimit(limit)
+	// Sources: flights.instructor_name and Instructor/Examiner crew entries
+	// other than the owner. People fold as in ByCrew; each flight counts once
+	// per person.
 	return queryList(ctx, r.db, `
-		SELECT TRIM(f.instructor_name), COUNT(*),
-			COALESCE(SUM(f.dual_time), 0), MAX(f.date)
-		FROM flights f
-		WHERE f.user_id = $1 AND TRIM(COALESCE(f.instructor_name, '')) <> ''`+s.filter+`
-		GROUP BY TRIM(f.instructor_name)
+		WITH `+sqlOwnerCTE+`,
+		named AS (
+			SELECT
+				COALESCE(c.id::text, 'name:' || LOWER(TRIM(f.instructor_name))) AS person_key,
+				f.id AS flight_id, TRIM(f.instructor_name) AS name,
+				f.date, f.dual_time, 0 AS source
+			FROM flights f
+			LEFT JOIN contacts c
+				ON c.user_id = f.user_id
+				AND LOWER(TRIM(c.name)) = LOWER(TRIM(f.instructor_name))
+			WHERE f.user_id = $1 AND TRIM(COALESCE(f.instructor_name, '')) <> ''`+s.filter+`
+			UNION ALL
+			SELECT
+				COALESCE(cm.contact_id::text, c.id::text, 'name:' || LOWER(TRIM(cm.name))),
+				f.id, TRIM(cm.name),
+				f.date, f.dual_time, 1
+			FROM flight_crew_members cm
+			JOIN flights f ON f.id = cm.flight_id
+			LEFT JOIN contacts c
+				ON c.user_id = f.user_id
+				AND LOWER(TRIM(c.name)) = LOWER(TRIM(cm.name))
+			WHERE f.user_id = $1 AND TRIM(COALESCE(cm.name, '')) <> ''
+			  AND cm.role IN ('Instructor', 'Examiner')
+			  AND `+sqlNotOwner("cm.name")+s.filter+`
+		),
+		per_flight AS (
+			SELECT DISTINCT ON (person_key, flight_id)
+				person_key, flight_id, name, date, dual_time
+			FROM named
+			ORDER BY person_key, flight_id, source
+		)
+		SELECT
+			(ARRAY_AGG(name ORDER BY date DESC))[1],
+			COUNT(*),
+			COALESCE(SUM(dual_time), 0),
+			MAX(date)
+		FROM per_flight
+		GROUP BY person_key
 		ORDER BY 3 DESC, 2 DESC
 		LIMIT `+limitPh,
 		args, scanAnalyticsPersonRow)
@@ -620,9 +690,11 @@ func (r *reportsRepository) ByCrew(ctx context.Context, userID uuid.UUID, months
 	// can order each person's roles by time together and surface the
 	// most-flown one as Role. The display name and the sort both prefer the
 	// most recent spelling and the busiest role, so a renamed or re-cased
-	// crew entry settles on what the pilot wrote last.
+	// crew entry settles on what the pilot wrote last. Entries naming the
+	// owner are excluded.
 	return queryList(ctx, r.db, `
-		WITH per_role AS (
+		WITH `+sqlOwnerCTE+`,
+		per_role AS (
 			SELECT
 				COALESCE(cm.contact_id::text, c.id::text, 'name:' || LOWER(TRIM(cm.name))) AS person_key,
 				MAX(COALESCE(cm.contact_id::text, c.id::text)) AS contact_id,
@@ -636,7 +708,8 @@ func (r *reportsRepository) ByCrew(ctx context.Context, userID uuid.UUID, months
 			LEFT JOIN contacts c
 				ON c.user_id = f.user_id
 				AND LOWER(TRIM(c.name)) = LOWER(TRIM(cm.name))
-			WHERE f.user_id = $1 AND TRIM(COALESCE(cm.name, '')) <> ''`+s.filter+`
+			WHERE f.user_id = $1 AND TRIM(COALESCE(cm.name, '')) <> ''
+			  AND `+sqlNotOwner("cm.name")+s.filter+`
 			GROUP BY 1, cm.role
 		)
 		SELECT
