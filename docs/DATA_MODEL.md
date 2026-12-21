@@ -53,8 +53,8 @@ The account holder. Notable fields:
 - Verification & security: `EmailVerified`, `TwoFactorEnabled`, `TwoFactorSecret`,
   `RecoveryCodes`, `FailedLoginAttempts`, `LockedUntil`, `Disabled`, `LastLoginAt`.
   `LastLoginAt` is written by every path that issues a session — password login,
-  the 2FA second factor, passkeys, OIDC, and the sign-up verification link — but
-  not by a token refresh. See
+  the 2FA second factor, passkeys and OIDC — but not by a token refresh or the
+  verification link, which starts no session. See
   [AUTHENTICATION.md](AUTHENTICATION.md#login).
 - Admin: `IsAdmin` (`users.is_admin`, migration 78; never serialized) — the per-account
   admin flag, partial index `idx_users_is_admin`. Written only by the admin-role

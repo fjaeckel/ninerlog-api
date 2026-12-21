@@ -141,15 +141,11 @@ func (m *mockUserRepo) Delete(ctx context.Context, id uuid.UUID) error {
 	return repository.ErrNotFound
 }
 
-func (m *mockUserRepo) IncrementFailedLoginAttempts(ctx context.Context, id uuid.UUID) error {
-	return nil
+func (*mockUserRepo) ClaimLoginAttempt(context.Context, uuid.UUID, time.Time, int, time.Time) (bool, error) {
+	return true, nil
 }
 
 func (m *mockUserRepo) ResetFailedLoginAttempts(ctx context.Context, id uuid.UUID) error {
-	return nil
-}
-
-func (m *mockUserRepo) LockAccount(ctx context.Context, id uuid.UUID, until time.Time) error {
 	return nil
 }
 
@@ -1334,15 +1330,20 @@ func TestChangePassword_WeakPassword(t *testing.T) {
 	}
 }
 
-// Verifying the email counts as a login and stamps LastLoginAt.
-func TestVerifyEmailRecordsLastLogin(t *testing.T) {
-	authService := setupAuthService()
+// Verifying the email marks the address verified and starts no session.
+func TestVerifyEmailStartsNoSession(t *testing.T) {
+	userRepo := newMockUserRepo()
+	refreshTokenRepo := newMockRefreshTokenRepo()
+	jwtManager := jwt.NewManager("test-secret", "test-refresh-secret", 15*time.Minute, 7*24*time.Hour)
+	authService := service.NewAuthService(userRepo, refreshTokenRepo, newMockPasswordResetRepo(),
+		newMockEmailVerificationRepo(), jwtManager, service.NewTwoFactorService(userRepo, jwtManager, nil),
+		service.SessionPolicy{})
 	ctx := context.Background()
 
 	user, verificationToken, err := authService.Register(ctx, service.RegisterInput{
-		Email:    "verify-login@example.com",
+		Email:    "verify-nosession@example.com",
 		Password: "Password1234!",
-		Name:     "Verify Login",
+		Name:     "Verify No Session",
 	})
 	if err != nil {
 		t.Fatalf("Registration failed: %v", err)
@@ -1350,23 +1351,18 @@ func TestVerifyEmailRecordsLastLogin(t *testing.T) {
 	user.EmailVerified = false
 	user.LastLoginAt = nil
 
-	verified, tokens, err := authService.VerifyEmail(ctx, verificationToken)
+	verified, err := authService.VerifyEmail(ctx, verificationToken)
 	if err != nil {
 		t.Fatalf("VerifyEmail failed: %v", err)
 	}
-	if tokens.AccessToken == "" {
-		t.Fatal("VerifyEmail did not issue a session")
+	if !verified.EmailVerified {
+		t.Error("VerifyEmail did not mark the address verified")
 	}
-	if verified.LastLoginAt == nil {
-		t.Error("VerifyEmail did not record a last login on the returned user")
+	if verified.LastLoginAt != nil {
+		t.Error("VerifyEmail recorded a login")
 	}
-
-	stored, err := authService.GetUserByID(ctx, user.ID)
-	if err != nil {
-		t.Fatalf("GetUserByID failed: %v", err)
-	}
-	if stored.LastLoginAt == nil {
-		t.Error("VerifyEmail did not persist the last login")
+	if n := len(refreshTokenRepo.tokens); n != 0 {
+		t.Errorf("VerifyEmail created %d refresh tokens, want 0", n)
 	}
 }
 

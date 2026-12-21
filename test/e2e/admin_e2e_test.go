@@ -22,13 +22,12 @@ func getAdminClient(t *testing.T) *E2EClient {
 		ac.SetToken(auth.AccessToken)
 	} else {
 		requireStatus(t, resp, http.StatusCreated)
-		// Email verification is required before login: pull token from mailpit
-		// and exchange it for an auth response.
+		// Email verification is required before login: confirm the address
+		// with the token from mailpit, then sign in.
 		token := extractVerificationToken(t, adminEmail)
 		verifyResp := ac.POST("/auth/verify-email", map[string]string{"token": token})
 		requireStatus(t, verifyResp, http.StatusOK)
-		var auth AuthResponseBody
-		verifyResp.MustJSON(t, &auth)
+		auth := loginUser(t, ac, adminEmail, adminPw)
 		ac.SetToken(auth.AccessToken)
 	}
 	return ac
@@ -204,9 +203,8 @@ func TestAdminEndpoints(t *testing.T) {
 		}
 	})
 
-	// Following the verification link signs the new account in; the admin list
-	// shows a last-login date for it.
-	t.Run("sign-up verification shows as last login", func(t *testing.T) {
+	// Following the verification link is not a login; signing in afterwards is.
+	t.Run("sign-up verification is not a login", func(t *testing.T) {
 		vc := NewE2EClient(t)
 		ve := uniqueEmail("admin-verify-login")
 		requireStatus(t, vc.POST("/auth/register", map[string]string{
@@ -216,32 +214,39 @@ func TestAdminEndpoints(t *testing.T) {
 		token := extractVerificationToken(t, ve)
 		requireStatus(t, vc.POST("/auth/verify-email", map[string]string{"token": token}), http.StatusOK)
 
-		listResp := ac.GET(fmt.Sprintf("/admin/users?search=%s", ve))
-		requireStatus(t, listResp, http.StatusOK)
-		var list struct {
-			Data []struct {
-				Email        string  `json:"email"`
-				LastLoginAt  *string `json:"lastLoginAt"`
-				LastActiveAt *string `json:"lastActiveAt"`
-			} `json:"data"`
+		type listedUser struct {
+			Email        string  `json:"email"`
+			LastLoginAt  *string `json:"lastLoginAt"`
+			LastActiveAt *string `json:"lastActiveAt"`
 		}
-		listResp.MustJSON(t, &list)
-
-		found := false
-		for _, u := range list.Data {
-			if u.Email != ve {
-				continue
+		lookup := func() listedUser {
+			t.Helper()
+			listResp := ac.GET(fmt.Sprintf("/admin/users?search=%s", ve))
+			requireStatus(t, listResp, http.StatusOK)
+			var list struct {
+				Data []listedUser `json:"data"`
 			}
-			found = true
-			if u.LastLoginAt == nil || *u.LastLoginAt == "" {
-				t.Error("Expected lastLoginAt to be set after sign-up verification")
+			listResp.MustJSON(t, &list)
+			for _, u := range list.Data {
+				if u.Email == ve {
+					return u
+				}
 			}
-			if u.LastActiveAt == nil || *u.LastActiveAt == "" {
-				t.Error("Expected lastActiveAt to be set after sign-up verification")
-			}
-		}
-		if !found {
 			t.Fatalf("User %s not found in admin list", ve)
+			return listedUser{}
+		}
+
+		if u := lookup(); u.LastLoginAt != nil && *u.LastLoginAt != "" {
+			t.Errorf("Expected no lastLoginAt after verification alone, got %s", *u.LastLoginAt)
+		}
+
+		loginUser(t, vc, ve, "UserPass123!")
+		u := lookup()
+		if u.LastLoginAt == nil || *u.LastLoginAt == "" {
+			t.Error("Expected lastLoginAt to be set after signing in")
+		}
+		if u.LastActiveAt == nil || *u.LastActiveAt == "" {
+			t.Error("Expected lastActiveAt to be set after signing in")
 		}
 	})
 

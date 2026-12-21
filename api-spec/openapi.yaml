@@ -371,9 +371,10 @@ paths:
         - Authentication
       summary: Verify email address
       description: |
-        Consume an email-verification token (delivered via the registration email)
-        and mark the user's address as verified. On success, returns a full
-        `AuthResponse` so the frontend can log the user in immediately.
+        Consume an email-verification token (delivered via the registration or
+        email-change email) and mark the user's address as verified. No session
+        is issued: the user signs in afterwards with their password and, if
+        enabled, their second factor.
       operationId: verifyEmail
       security: []
       requestBody:
@@ -390,11 +391,11 @@ paths:
                   description: Verification token from the email link
       responses:
         '200':
-          description: Email verified — user is now logged in
+          description: Email verified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthResponse'
+                $ref: '#/components/schemas/EmailVerificationResponse'
         '400':
           description: Invalid, expired, or already-used token
           content:
@@ -7084,6 +7085,21 @@ components:
           type: boolean
           example: true
           description: True when SMTP is configured and the user must verify via email; false when the backend auto-verifies because SMTP is not configured.
+
+    EmailVerificationResponse:
+      type: object
+      required:
+        - email
+        - message
+      properties:
+        email:
+          type: string
+          format: email
+          example: pilot@example.com
+          description: The address that is now verified
+        message:
+          type: string
+          example: Email verified. You can now sign in.
 
     License:
       type: object

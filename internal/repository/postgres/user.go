@@ -251,14 +251,29 @@ func (r *UserRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (r *UserRepository) IncrementFailedLoginAttempts(ctx context.Context, id uuid.UUID) error {
+// ClaimLoginAttempt counts one attempt and sets the lock in a single
+// conditional UPDATE.
+func (r *UserRepository) ClaimLoginAttempt(ctx context.Context, id uuid.UUID, now time.Time, maxAttempts int, lockUntil time.Time) (bool, error) {
 	query := `
 		UPDATE users
-		SET failed_login_attempts = failed_login_attempts + 1, updated_at = $1
-		WHERE id = $2
+		SET failed_login_attempts = CASE WHEN locked_until IS NOT NULL THEN 1 ELSE failed_login_attempts + 1 END,
+		    locked_until = CASE
+		        WHEN (CASE WHEN locked_until IS NOT NULL THEN 1 ELSE failed_login_attempts + 1 END) >= $3
+		        THEN $4::timestamptz
+		        ELSE NULL
+		    END,
+		    updated_at = $1
+		WHERE id = $2 AND (locked_until IS NULL OR locked_until <= $1)
 	`
-	_, err := r.db.ExecContext(ctx, query, time.Now(), id)
-	return err
+	res, err := r.db.ExecContext(ctx, query, now, id, maxAttempts, lockUntil)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return n == 1, nil
 }
 
 func (r *UserRepository) ResetFailedLoginAttempts(ctx context.Context, id uuid.UUID) error {
@@ -292,16 +307,6 @@ func (r *UserRepository) TouchLastActive(ctx context.Context, id uuid.UUID, at t
 		WHERE id = $2 AND (last_active_at IS NULL OR last_active_at < $3)
 	`
 	_, err := r.db.ExecContext(ctx, query, at, id, at.Add(-granularity))
-	return err
-}
-
-func (r *UserRepository) LockAccount(ctx context.Context, id uuid.UUID, until time.Time) error {
-	query := `
-		UPDATE users
-		SET locked_until = $1, updated_at = $2
-		WHERE id = $3
-	`
-	_, err := r.db.ExecContext(ctx, query, until, time.Now(), id)
 	return err
 }
 

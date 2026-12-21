@@ -94,11 +94,12 @@ func (f *fakeUserRepoWA) GetByEmail(_ context.Context, email string) (*models.Us
 	}
 	return nil, repository.ErrNotFound
 }
-func (f *fakeUserRepoWA) Update(context.Context, *models.User) error                    { return nil }
-func (f *fakeUserRepoWA) Delete(context.Context, uuid.UUID) error                       { return nil }
-func (f *fakeUserRepoWA) IncrementFailedLoginAttempts(context.Context, uuid.UUID) error { return nil }
-func (f *fakeUserRepoWA) ResetFailedLoginAttempts(context.Context, uuid.UUID) error     { return nil }
-func (f *fakeUserRepoWA) LockAccount(context.Context, uuid.UUID, time.Time) error       { return nil }
+func (f *fakeUserRepoWA) Update(context.Context, *models.User) error { return nil }
+func (f *fakeUserRepoWA) Delete(context.Context, uuid.UUID) error    { return nil }
+func (*fakeUserRepoWA) ClaimLoginAttempt(context.Context, uuid.UUID, time.Time, int, time.Time) (bool, error) {
+	return true, nil
+}
+func (f *fakeUserRepoWA) ResetFailedLoginAttempts(context.Context, uuid.UUID) error { return nil }
 func (f *fakeUserRepoWA) ConsumeRecoveryCode(context.Context, uuid.UUID, string) (bool, error) {
 	return false, nil
 }

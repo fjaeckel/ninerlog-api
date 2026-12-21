@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -195,7 +196,7 @@ func (s *TwoFactorService) Disable(ctx context.Context, userID uuid.UUID, passwo
 
 // ValidateTOTP validates a TOTP code or recovery code for a user. It shares
 // the per-account lockout with password login: a locked account is rejected
-// with ErrAccountLocked, each failed code counts toward the lockout, and a
+// with ErrAccountLocked, every attempt counts toward the lockout, and a
 // successful validation resets the counter.
 func (s *TwoFactorService) ValidateTOTP(ctx context.Context, userID uuid.UUID, code string) (bool, error) {
 	user, err := s.userRepo.GetByID(ctx, userID)
@@ -212,8 +213,14 @@ func (s *TwoFactorService) ValidateTOTP(ctx context.Context, userID uuid.UUID, c
 	if err != nil {
 		return false, err
 	}
-	// Reject further attempts while the account is locked.
-	if user.LockedUntil != nil && user.LockedUntil.After(time.Now()) {
+	// Each code attempt is counted before it is checked; a locked account
+	// gets no attempt.
+	now := time.Now()
+	claimed, err := s.userRepo.ClaimLoginAttempt(ctx, userID, now, maxFailedLoginAttempts, now.Add(accountLockDuration))
+	if err != nil {
+		return false, err
+	}
+	if !claimed {
 		return false, ErrAccountLocked
 	}
 
@@ -241,26 +248,14 @@ func (s *TwoFactorService) ValidateTOTP(ctx context.Context, userID uuid.UUID, c
 		return true, nil
 	}
 
-	// No match; count the failure toward the account lockout.
-	s.recordFailedAttempt(ctx, userID)
 	return false, nil
 }
 
-// recordFailedAttempt increments the shared failed-attempt counter and locks
-// the account once it reaches the threshold, re-reading the authoritative
-// count after incrementing.
-func (s *TwoFactorService) recordFailedAttempt(ctx context.Context, userID uuid.UUID) {
-	_ = s.userRepo.IncrementFailedLoginAttempts(ctx, userID)
-	if u, err := s.userRepo.GetByID(ctx, userID); err == nil && u.FailedLoginAttempts >= maxFailedLoginAttempts {
-		_ = s.userRepo.LockAccount(ctx, userID, time.Now().Add(accountLockDuration))
-	}
-}
-
 // resetFailedAttempts clears the failed-attempt counter after a successful 2FA
-// validation.
+// validation, including the attempt that validation itself counted.
 func (s *TwoFactorService) resetFailedAttempts(ctx context.Context, user *models.User) {
-	if user.FailedLoginAttempts > 0 {
-		_ = s.userRepo.ResetFailedLoginAttempts(ctx, user.ID)
+	if err := s.userRepo.ResetFailedLoginAttempts(ctx, user.ID); err != nil {
+		slog.Warn("failed to reset login attempts", "user_id", user.ID, "error", err)
 	}
 }
 

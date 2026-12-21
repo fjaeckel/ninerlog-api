@@ -5924,6 +5924,17 @@ type EmailSuppression struct {
 	SmtpCode *int   `json:"smtpCode,omitempty"`
 }
 
+// EmailVerificationResponse defines model for EmailVerificationResponse.
+type EmailVerificationResponse struct {
+	// Email The address that is now verified
+	//
+	// Example: pilot@example.com
+	Email openapi_types.Email `json:"email"`
+
+	// Message Example: Email verified. You can now sign in.
+	Message string `json:"message"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	// Code Optional machine-readable error code, used by clients to distinguish

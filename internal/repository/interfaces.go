@@ -27,14 +27,14 @@ type UserRepository interface {
 	// Delete deletes a user
 	Delete(ctx context.Context, id uuid.UUID) error
 
-	// IncrementFailedLoginAttempts increments the failed login counter
-	IncrementFailedLoginAttempts(ctx context.Context, id uuid.UUID) error
+	// ClaimLoginAttempt atomically counts one login attempt against an account
+	// that is not locked at now, locking it until lockUntil when the count
+	// reaches maxAttempts. A count left by an expired lock restarts at 1. It
+	// returns false, counting nothing, while the account is locked.
+	ClaimLoginAttempt(ctx context.Context, id uuid.UUID, now time.Time, maxAttempts int, lockUntil time.Time) (bool, error)
 
 	// ResetFailedLoginAttempts resets the failed login counter to 0
 	ResetFailedLoginAttempts(ctx context.Context, id uuid.UUID) error
-
-	// LockAccount locks the account until the given time
-	LockAccount(ctx context.Context, id uuid.UUID, until time.Time) error
 
 	// UpdateLastLogin stamps the last successful login.
 	UpdateLastLogin(ctx context.Context, id uuid.UUID, at time.Time) error

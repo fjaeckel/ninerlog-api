@@ -12,7 +12,7 @@ token/2FA/WebAuthn deep-dive.
 
 - **Registration & email verification** — `POST /auth/register` creates a user (bcrypt
   password hash via `pkg/hash`) and issues a single-use email-verification token (24h);
-  `POST /auth/verify-email` confirms it, `…/resend` re-sends. Operators can close
+  `POST /auth/verify-email` confirms it without starting a session, `…/resend` re-sends. Operators can close
   sign-up with `REGISTRATION_ENABLED=false`: registration answers `403`
   `registration_disabled`, `GET /auth/providers` reports `registrationEnabled: false`,
   and existing accounts keep working.

@@ -104,7 +104,7 @@ func (h *APIHandler) VerifyEmail(c *gin.Context) {
 		return
 	}
 
-	user, tokens, err := h.authService.VerifyEmail(c.Request.Context(), req.Token)
+	user, err := h.authService.VerifyEmail(c.Request.Context(), req.Token)
 	if err != nil {
 		if isOneTimeTokenError(err) {
 			h.sendError(c, http.StatusBadRequest, err.Error())
@@ -114,7 +114,10 @@ func (h *APIHandler) VerifyEmail(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, h.convertAuthResponse(user, tokens))
+	c.JSON(http.StatusOK, generated.EmailVerificationResponse{
+		Email:   openapi_types.Email(user.Email),
+		Message: "Email verified. You can now sign in.",
+	})
 }
 
 // ResendVerificationEmail implements POST /auth/verify-email/resend

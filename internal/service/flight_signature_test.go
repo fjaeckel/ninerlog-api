@@ -165,13 +165,10 @@ func (m *mockUserRepoForSignature) Delete(ctx context.Context, id uuid.UUID) err
 	delete(m.users, id)
 	return nil
 }
-func (m *mockUserRepoForSignature) IncrementFailedLoginAttempts(ctx context.Context, id uuid.UUID) error {
-	return nil
+func (*mockUserRepoForSignature) ClaimLoginAttempt(context.Context, uuid.UUID, time.Time, int, time.Time) (bool, error) {
+	return true, nil
 }
 func (m *mockUserRepoForSignature) ResetFailedLoginAttempts(ctx context.Context, id uuid.UUID) error {
-	return nil
-}
-func (m *mockUserRepoForSignature) LockAccount(ctx context.Context, id uuid.UUID, until time.Time) error {
 	return nil
 }
 func (m *mockUserRepoForSignature) MarkEmailVerified(ctx context.Context, id uuid.UUID) error {
