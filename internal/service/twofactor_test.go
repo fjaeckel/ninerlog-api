@@ -37,7 +37,9 @@ func (m *mock2FAUserRepo) GetByID(ctx context.Context, id uuid.UUID) (*models.Us
 	if !ok {
 		return nil, repository.ErrNotFound
 	}
-	return u, nil
+	// A copy, like a database read: later writes do not show through it.
+	cp := *u
+	return &cp, nil
 }
 
 func (m *mock2FAUserRepo) GetByEmail(ctx context.Context, email string) (*models.User, error) {
@@ -62,25 +64,28 @@ func (m *mock2FAUserRepo) Delete(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (m *mock2FAUserRepo) IncrementFailedLoginAttempts(ctx context.Context, id uuid.UUID) error {
-	if u, ok := m.users[id]; ok {
+func (m *mock2FAUserRepo) ClaimLoginAttempt(_ context.Context, id uuid.UUID, now time.Time, maxAttempts int, lockUntil time.Time) (bool, error) {
+	u, ok := m.users[id]
+	if !ok || (u.LockedUntil != nil && u.LockedUntil.After(now)) {
+		return false, nil
+	}
+	if u.LockedUntil != nil {
+		u.FailedLoginAttempts = 1
+	} else {
 		u.FailedLoginAttempts++
 	}
-	return nil
+	u.LockedUntil = nil
+	if u.FailedLoginAttempts >= maxAttempts {
+		t := lockUntil
+		u.LockedUntil = &t
+	}
+	return true, nil
 }
 
 func (m *mock2FAUserRepo) ResetFailedLoginAttempts(ctx context.Context, id uuid.UUID) error {
 	if u, ok := m.users[id]; ok {
 		u.FailedLoginAttempts = 0
 		u.LockedUntil = nil
-	}
-	return nil
-}
-
-func (m *mock2FAUserRepo) LockAccount(ctx context.Context, id uuid.UUID, until time.Time) error {
-	if u, ok := m.users[id]; ok {
-		t := until
-		u.LockedUntil = &t
 	}
 	return nil
 }

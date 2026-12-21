@@ -59,6 +59,15 @@ const (
 	emailVerificationTokenLifetime = 24 * time.Hour
 )
 
+// claimFailedLoginAttempt counts one failed attempt toward the account
+// lockout.
+func claimFailedLoginAttempt(ctx context.Context, repo repository.UserRepository, userID uuid.UUID) {
+	now := time.Now()
+	if _, err := repo.ClaimLoginAttempt(ctx, userID, now, maxFailedLoginAttempts, now.Add(accountLockDuration)); err != nil {
+		slog.Warn("failed to record login attempt", "user_id", userID, "error", err)
+	}
+}
+
 // TwoFactorValidator is the part of TwoFactorService that the password-reset
 // flow depends on.
 type TwoFactorValidator interface {
@@ -228,49 +237,41 @@ func (s *AuthService) createEmailVerificationToken(ctx context.Context, userID u
 	return token, nil
 }
 
-// VerifyEmail consumes a verification token and, on success, marks the user's
-// email as verified and returns a fresh access/refresh token pair.
-func (s *AuthService) VerifyEmail(ctx context.Context, token string) (*models.User, *TokenPair, error) {
+// VerifyEmail consumes a verification token and marks the user's email as
+// verified. It starts no session.
+func (s *AuthService) VerifyEmail(ctx context.Context, token string) (*models.User, error) {
 	if token == "" {
-		return nil, nil, ErrInvalidToken
+		return nil, ErrInvalidToken
 	}
 	tokenHash := hash.HashToken(token)
 	rec, err := s.emailVerificationRepo.GetByTokenHash(ctx, tokenHash)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return nil, nil, ErrInvalidToken
+			return nil, ErrInvalidToken
 		}
-		return nil, nil, err
+		return nil, err
 	}
 	if err := checkSingleUseToken(rec.Used, rec.ExpiresAt); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	user, err := s.userRepo.GetByID(ctx, rec.UserID)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	if !user.EmailVerified {
 		if err := s.userRepo.MarkEmailVerified(ctx, user.ID); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		user.EmailVerified = true
 	}
 
 	if err := s.emailVerificationRepo.MarkAsUsed(ctx, tokenHash); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
-	tokens, err := s.startSession(ctx, user.ID)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	// Verifying counts as a login.
-	s.RecordLogin(ctx, user)
-
-	return user, tokens, nil
+	return user, nil
 }
 
 // ResendVerification issues a fresh verification token for the given email if
@@ -343,13 +344,7 @@ func (s *AuthService) Login(ctx context.Context, input LoginInput) (*models.User
 	// Verify the password before surfacing any account-state details; a wrong
 	// password always yields the same generic ErrInvalidCredentials.
 	if err := hash.ComparePassword(user.PasswordHash, input.Password); err != nil {
-		_ = s.userRepo.IncrementFailedLoginAttempts(ctx, user.ID)
-
-		// Lock account after maxFailedLoginAttempts consecutive failures
-		if user.FailedLoginAttempts+1 >= maxFailedLoginAttempts {
-			_ = s.userRepo.LockAccount(ctx, user.ID, time.Now().Add(accountLockDuration))
-		}
-
+		claimFailedLoginAttempt(ctx, s.userRepo, user.ID)
 		return nil, nil, ErrInvalidCredentials
 	}
 
@@ -360,8 +355,8 @@ func (s *AuthService) Login(ctx context.Context, input LoginInput) (*models.User
 		return nil, nil, ErrEmailNotVerified
 	}
 
-	// Successful login — reset failed attempts
-	if user.FailedLoginAttempts > 0 {
+	// A 2FA account keeps its count until the second factor succeeds.
+	if user.FailedLoginAttempts > 0 && !user.TwoFactorEnabled {
 		_ = s.userRepo.ResetFailedLoginAttempts(ctx, user.ID)
 	}
 

@@ -137,6 +137,10 @@ answering 503.
 
 When SMTP is configured, registration creates the account with
 `email_verified = false` and it cannot log in until the address is confirmed.
+`POST /auth/verify-email` only confirms the address — it returns
+`{ "email", "message" }` and starts no session, so a verification link (including
+one sent to a new address after an email change) never signs anyone in. The user
+then logs in with their password and, if enabled, their second factor.
 Without SMTP, registration marks the account verified immediately — there is no
 way to ask for confirmation, so nothing below applies.
 
@@ -297,9 +301,9 @@ all; `POST /auth/2fa/login` starts the session once the second factor passes.
 
 **Last login** (`users.last_login_at`, exposed as `lastLoginAt` in the admin user
 list) is stamped by every path that actually hands an account a session:
-password login, the 2FA second factor, a passkey assertion, the OIDC handoff
-exchange, and the sign-up verification link — following that link signs the new
-account in, so it is that account's first login and shows up as such. For a 2FA
+password login, the 2FA second factor, a passkey assertion and the OIDC handoff
+exchange. Following a verification link is not a login: it confirms the address
+and starts no session, so a new account's first login is its first sign-in. For a 2FA
 account the password step alone does not stamp it; `POST /auth/2fa/login` does,
 once the second factor passes. A token refresh never stamps it: it renews a
 session an earlier login established.
@@ -774,11 +778,17 @@ Protection against brute-force login attacks:
 
 - **Threshold:** 5 consecutive failed login attempts
 - **Lock duration:** 15 minutes
-- **Reset:** successful login resets the counter to 0
+- **Reset:** a completed login resets the counter to 0. For an account with 2FA that means
+  the second factor: a correct password alone leaves the count as it is, so re-entering
+  the password does not buy more code guesses.
+- **After a lock expires** the count restarts at 1, so one more failure does not lock the
+  account again straight away.
 
 The counter is shared across every place a credential is checked — password login, the 2FA
 challenge, and the two-factor step of a [password reset](#password-reset) — so an attacker
-cannot get extra guesses by switching endpoints.
+cannot get extra guesses by switching endpoints. Every 2FA code is counted before it is
+checked, in one conditional `UPDATE`, so parallel requests cannot get past the threshold
+either.
 
 Locked accounts receive `429` with `"Account temporarily locked..."`. An admin can unlock accounts via `POST /api/v1/admin/users/{userId}/unlock`.
 

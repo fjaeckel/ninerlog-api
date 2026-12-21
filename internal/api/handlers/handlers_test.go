@@ -252,13 +252,10 @@ func (m *mockUserRepo) Delete(_ context.Context, id uuid.UUID) error {
 	delete(m.users, id)
 	return nil
 }
-func (m *mockUserRepo) IncrementFailedLoginAttempts(_ context.Context, _ uuid.UUID) error {
-	return nil
+func (*mockUserRepo) ClaimLoginAttempt(context.Context, uuid.UUID, time.Time, int, time.Time) (bool, error) {
+	return true, nil
 }
 func (m *mockUserRepo) ResetFailedLoginAttempts(_ context.Context, _ uuid.UUID) error {
-	return nil
-}
-func (m *mockUserRepo) LockAccount(_ context.Context, _ uuid.UUID, _ time.Time) error {
 	return nil
 }
 func (m *mockUserRepo) TouchLastActive(context.Context, uuid.UUID, time.Time, time.Duration) error {

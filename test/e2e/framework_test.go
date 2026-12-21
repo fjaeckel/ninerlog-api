@@ -167,14 +167,11 @@ func registerUser(t *testing.T, c *E2EClient, email, password, name string) Auth
 	resp := c.POST("/auth/register", map[string]string{"email": email, "password": password, "name": name})
 	requireStatus(t, resp, http.StatusCreated)
 
-	// Pull the verification token from mailpit and exchange it for an
-	// AuthResponse.
+	// Confirm the address with the token from mailpit, then sign in.
 	token := extractVerificationToken(t, email)
 	verifyResp := c.POST("/auth/verify-email", map[string]string{"token": token})
 	requireStatus(t, verifyResp, http.StatusOK)
-	var auth AuthResponseBody
-	verifyResp.MustJSON(t, &auth)
-	return auth
+	return loginUser(t, c, email, password)
 }
 
 // extractVerificationToken polls mailpit for the verification email sent to

@@ -160,3 +160,42 @@ func TestUserDelete(t *testing.T) {
 		t.Errorf("Unfulfilled expectations: %v", err)
 	}
 }
+
+func TestUserClaimLoginAttempt(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		rows    int64
+		claimed bool
+	}{
+		{"unlocked account", 1, true},
+		{"locked account", 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db, mock, err := sqlmock.New()
+			if err != nil {
+				t.Fatalf("Failed to create mock: %v", err)
+			}
+			defer func() { _ = db.Close() }()
+
+			repo := NewUserRepository(db)
+			id := uuid.New()
+			now := time.Now()
+			until := now.Add(15 * time.Minute)
+
+			mock.ExpectExec(`UPDATE users\s+SET failed_login_attempts = CASE .* WHERE id = \$2 AND \(locked_until IS NULL OR locked_until <= \$1\)`).
+				WithArgs(now, id, 5, until).
+				WillReturnResult(sqlmock.NewResult(0, tc.rows))
+
+			claimed, err := repo.ClaimLoginAttempt(context.Background(), id, now, 5, until)
+			if err != nil {
+				t.Fatalf("ClaimLoginAttempt: %v", err)
+			}
+			if claimed != tc.claimed {
+				t.Errorf("claimed = %v, want %v", claimed, tc.claimed)
+			}
+			if err := mock.ExpectationsWereMet(); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}

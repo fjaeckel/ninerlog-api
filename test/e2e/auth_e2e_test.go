@@ -96,8 +96,7 @@ func TestAuthRegistration(t *testing.T) {
 		token := extractVerificationTokenSubject(t, email, "E-Mail-Adresse bestätigen")
 		verifyResp := ac.POST("/auth/verify-email", map[string]string{"token": token})
 		requireStatus(t, verifyResp, http.StatusOK)
-		var auth AuthResponseBody
-		verifyResp.MustJSON(t, &auth)
+		auth := loginUser(t, ac, email, "SecurePass123!")
 		ac.SetToken(auth.AccessToken)
 
 		meResp := ac.GET("/users/me")
@@ -291,7 +290,7 @@ func TestEmailVerification(t *testing.T) {
 		}
 	})
 
-	t.Run("verify-email returns auth tokens and unlocks login", func(t *testing.T) {
+	t.Run("verify-email confirms the address, issues no session and unlocks login", func(t *testing.T) {
 		email := uniqueEmail("verify-ok")
 		pw := "SecurePass123!"
 		resp := c.POST("/auth/register", map[string]string{
@@ -302,10 +301,15 @@ func TestEmailVerification(t *testing.T) {
 		token := extractVerificationToken(t, email)
 		verifyResp := c.POST("/auth/verify-email", map[string]string{"token": token})
 		requireStatus(t, verifyResp, http.StatusOK)
-		var auth AuthResponseBody
-		verifyResp.MustJSON(t, &auth)
-		if auth.AccessToken == "" || auth.RefreshToken == "" {
-			t.Errorf("Expected tokens after verify-email, got %+v", auth)
+		var body map[string]interface{}
+		verifyResp.MustJSON(t, &body)
+		if body["email"] != email {
+			t.Errorf("Expected email %q in verify-email response, got %v", email, body["email"])
+		}
+		for _, key := range []string{"accessToken", "refreshToken"} {
+			if _, ok := body[key]; ok {
+				t.Errorf("verify-email response must not carry %s", key)
+			}
 		}
 
 		// Login is now permitted.
