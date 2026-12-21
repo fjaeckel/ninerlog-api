@@ -268,6 +268,16 @@ func (h *APIHandler) GetAdminConfig(c *gin.Context) {
 		config.UnverifiedCleanupDisabledReason = &disabledReason
 	}
 
+	if h.twoFactorService != nil {
+		totpEncrypted := h.twoFactorService.EncryptsSecrets()
+		config.TotpSecretsEncrypted = &totpEncrypted
+		if count, err := h.twoFactorService.CountPlaintextSecrets(c.Request.Context()); err != nil {
+			slog.Error("admin config: plaintext TOTP secret count failed", "error", err)
+		} else {
+			config.TotpPlaintextSecretCount = &count
+		}
+	}
+
 	if h.emailDeliveryService != nil {
 		if count, err := h.emailDeliveryService.CountSuppressions(c.Request.Context()); err == nil {
 			config.EmailSuppressedCount = &count

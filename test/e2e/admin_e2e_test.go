@@ -91,6 +91,12 @@ func TestAdminEndpoints(t *testing.T) {
 		if _, ok := cfg["updateCheckEnabled"]; !ok {
 			t.Error("Expected updateCheckEnabled field")
 		}
+		if enc, ok := cfg["totpSecretsEncrypted"].(bool); !ok || !enc {
+			t.Errorf("Expected totpSecretsEncrypted=true on the e2e stack, got %v", cfg["totpSecretsEncrypted"])
+		}
+		if n, ok := cfg["totpPlaintextSecretCount"].(float64); !ok || n != 0 {
+			t.Errorf("Expected totpPlaintextSecretCount=0 on the e2e stack, got %v", cfg["totpPlaintextSecretCount"])
+		}
 		if open, ok := cfg["registrationEnabled"].(bool); !ok || !open {
 			t.Errorf("Expected registrationEnabled=true on the e2e stack, got %v", cfg["registrationEnabled"])
 		}

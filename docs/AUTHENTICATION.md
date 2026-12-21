@@ -605,6 +605,41 @@ Requires authentication.
 
 **204 No Content.** Clears the TOTP secret and all recovery codes.
 
+### Secret storage
+
+The server keeps each user's TOTP secret — the seed behind the QR code — because it
+must compute the expected codes. Codes themselves are never stored, and recovery codes
+are stored as bcrypt hashes.
+
+Secrets are encrypted at rest with AES-256-GCM under `TOTP_ENCRYPTION_KEY` (base64,
+32 bytes; `openssl rand -base64 32`) and stored as `enc:v1:` followed by the base64
+nonce and ciphertext.
+
+| Configuration | Startup |
+| --- | --- |
+| `TOTP_ENCRYPTION_KEY` set and valid | Secrets are encrypted at rest |
+| `TOTP_ENCRYPTION_KEY` malformed | Refuses to start |
+| Neither set, local mode | Refuses to start |
+| `TOTP_ALLOW_PLAINTEXT=true`, no key, no encrypted secret stored | Starts; secrets stored unencrypted |
+| No key, encrypted secrets stored (opt-out or not) | Refuses to start until the key they were encrypted with is set |
+| OIDC mode | TOTP is not offered; the key is ignored |
+
+**Adding a key to an existing deployment.** A secret stored without the `enc:v1:`
+prefix is read as plaintext, so turning encryption on locks nobody out. On every
+start with a key, the API encrypts any stored secret still in plaintext. The seed
+is unchanged, so authenticator apps keep producing valid codes and nobody
+re-enrols. The pass only rewrites a secret that is unchanged since it was read. It
+is safe to interrupt; the next start finishes it. `GET /admin/config` reports
+`totpSecretsEncrypted` and `totpPlaintextSecretCount`.
+
+**Keep the key.** Once secrets are encrypted, the API cannot read them without the
+same key. Losing or changing it, or starting without it, makes every enrolled user
+unable to complete two-factor sign-in until an admin resets their 2FA
+(`POST /admin/users/{userId}/reset-2fa`) or they use a recovery code. Store a copy
+apart from the server and from the database backups; a backup restored elsewhere
+needs the key too. There is no key rotation. The opt-out cannot stand in for a missing
+key: once any secret is encrypted, local mode refuses to start without a key.
+
 ---
 
 ## Passkeys (WebAuthn)

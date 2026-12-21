@@ -17,6 +17,8 @@ developer workflow and how it ties into the architecture.
 
 ```bash
 cp .env.example .env       # adjust values as needed
+# the API refuses to start without a TOTP key (or TOTP_ALLOW_PLAINTEXT=true)
+echo "TOTP_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> .env
 go mod download
 make docker-up             # start PostgreSQL (docker-compose.yml)
 make run                   # runs migrations automatically, then starts the server

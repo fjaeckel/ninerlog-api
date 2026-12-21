@@ -43,6 +43,10 @@ services:
       REFRESH_SECRET: ${REFRESH_SECRET:-change-this-refresh-secret}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
       REFRESH_EXPIRES_IN: ${REFRESH_EXPIRES_IN:-7d}
+
+      # 2FA secrets at rest — the API refuses to start without one of these
+      TOTP_ENCRYPTION_KEY: ${TOTP_ENCRYPTION_KEY:-}
+      TOTP_ALLOW_PLAINTEXT: ${TOTP_ALLOW_PLAINTEXT:-}
       
       # CORS
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173,http://localhost:80}

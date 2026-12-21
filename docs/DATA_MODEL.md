@@ -56,6 +56,10 @@ The account holder. Notable fields:
   the 2FA second factor, passkeys and OIDC — but not by a token refresh or the
   verification link, which starts no session. See
   [AUTHENTICATION.md](AUTHENTICATION.md#login).
+  `TwoFactorSecret` (`users.two_factor_secret`, `TEXT` since migration 85) holds the TOTP
+  seed as an `enc:v1:` AES-256-GCM blob under `TOTP_ENCRYPTION_KEY`, or as legacy base32
+  plaintext until the startup pass encrypts it. See
+  [AUTHENTICATION.md](AUTHENTICATION.md#secret-storage).
 - Admin: `IsAdmin` (`users.is_admin`, migration 78; never serialized) — the per-account
   admin flag, partial index `idx_users_is_admin`. Written only by the admin-role
   repository methods, never by `Update`, and not part of the export. See

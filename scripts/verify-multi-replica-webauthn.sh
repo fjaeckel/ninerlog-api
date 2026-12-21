@@ -71,6 +71,7 @@ psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d postgres -q \
 export DATABASE_URL="postgresql://$PGUSER@$PGHOST:$PGPORT/$PGDATABASE?sslmode=disable"
 export JWT_SECRET="multi-replica-verification-jwt-secret-not-for-production-01"
 export REFRESH_SECRET="multi-replica-verification-refresh-secret-not-for-prod-02"
+export TOTP_ALLOW_PLAINTEXT=true
 export WEBAUTHN_RP_ID="localhost"
 export WEBAUTHN_RP_ORIGINS="http://localhost:5173"
 export MIGRATIONS_PATH="${MIGRATIONS_PATH:-db/migrations}"

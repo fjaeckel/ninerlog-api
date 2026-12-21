@@ -2974,6 +2974,14 @@ type AdminConfig struct {
 	// SmtpConfigured Whether SMTP is configured
 	SmtpConfigured bool `json:"smtpConfigured"`
 
+	// TotpPlaintextSecretCount Stored TOTP secrets not encrypted at rest. With a key configured this is 0 once the startup encryption pass has run. Omitted when it could not be counted.
+	//
+	// Example: 0
+	TotpPlaintextSecretCount *int `json:"totpPlaintextSecretCount,omitempty"`
+
+	// TotpSecretsEncrypted Whether TOTP secrets are encrypted at rest (TOTP_ENCRYPTION_KEY is set). False in local mode only when TOTP_ALLOW_PLAINTEXT=true; false in OIDC mode, where TOTP is not offered.
+	TotpSecretsEncrypted *bool `json:"totpSecretsEncrypted,omitempty"`
+
 	// UnverifiedCleanupDisabledReason Why the cleanup is not running, absent when it is. `oidc_mode` is not
 	// configurable: with an identity provider in charge, an unverified
 	// account is one the provider did not assert `email_verified` for — not

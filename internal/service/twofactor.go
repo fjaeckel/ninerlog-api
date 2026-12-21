@@ -38,7 +38,22 @@ type TwoFactorService struct {
 	// aead encrypts TOTP secrets at rest. When nil, secrets are stored as
 	// plaintext (legacy behavior).
 	aead *cryptoutil.AEAD
+	// secrets finds and rewrites stored secrets by encoding; nil until
+	// SetSecretStore.
+	secrets repository.TwoFactorSecretRepository
 }
+
+// plaintextSecretBatch is how many stored secrets EncryptPlaintextSecrets
+// reads per query.
+const plaintextSecretBatch = 200
+
+// ErrUnreadableSecrets is returned when encrypted secrets are stored but no
+// key is configured.
+var ErrUnreadableSecrets = errors.New("encrypted two-factor secrets are stored but no TOTP_ENCRYPTION_KEY is configured")
+
+// ErrNoSecretStore is returned when a stored-secret operation runs before
+// SetSecretStore.
+var ErrNoSecretStore = errors.New("two-factor secret store not configured")
 
 // NewTwoFactorService constructs the service. aead may be nil, in which case
 // TOTP secrets are stored unencrypted (backward-compatible). Provide an AEAD
@@ -49,6 +64,80 @@ func NewTwoFactorService(userRepo repository.UserRepository, jwtManager *jwt.Man
 		jwtManager: jwtManager,
 		aead:       aead,
 	}
+}
+
+// SetSecretStore attaches the store used to find and rewrite stored secrets.
+func (s *TwoFactorService) SetSecretStore(store repository.TwoFactorSecretRepository) {
+	s.secrets = store
+}
+
+// EncryptsSecrets reports whether secrets are encrypted at rest.
+func (s *TwoFactorService) EncryptsSecrets() bool {
+	return s.aead != nil
+}
+
+// EncryptPlaintextSecrets encrypts every stored secret still held in
+// plaintext and returns how many it rewrote. A secret that changed since it
+// was read is left to its new value. It does nothing without an AEAD.
+func (s *TwoFactorService) EncryptPlaintextSecrets(ctx context.Context) (int, error) {
+	if s.aead == nil {
+		return 0, nil
+	}
+	if s.secrets == nil {
+		return 0, ErrNoSecretStore
+	}
+	rewritten := 0
+	after := uuid.Nil
+	for {
+		batch, err := s.secrets.ListWithoutPrefix(ctx, encSecretPrefix, after, plaintextSecretBatch)
+		if err != nil {
+			return rewritten, err
+		}
+		if len(batch) == 0 {
+			return rewritten, nil
+		}
+		for _, stored := range batch {
+			after = stored.UserID
+			encrypted, err := s.encodeSecret(stored.Secret)
+			if err != nil {
+				return rewritten, err
+			}
+			ok, err := s.secrets.Replace(ctx, stored.UserID, stored.Secret, encrypted)
+			if err != nil {
+				return rewritten, err
+			}
+			if ok {
+				rewritten++
+			}
+		}
+	}
+}
+
+// CheckSecretsReadable returns ErrUnreadableSecrets, wrapped with the count,
+// when no AEAD is configured and encrypted secrets are stored.
+func (s *TwoFactorService) CheckSecretsReadable(ctx context.Context) error {
+	if s.aead != nil {
+		return nil
+	}
+	if s.secrets == nil {
+		return ErrNoSecretStore
+	}
+	n, err := s.secrets.CountWithPrefix(ctx, encSecretPrefix)
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		return fmt.Errorf("%w: %d stored; restore the key they were encrypted with", ErrUnreadableSecrets, n)
+	}
+	return nil
+}
+
+// CountPlaintextSecrets counts stored secrets not encrypted at rest.
+func (s *TwoFactorService) CountPlaintextSecrets(ctx context.Context) (int, error) {
+	if s.secrets == nil {
+		return 0, ErrNoSecretStore
+	}
+	return s.secrets.CountWithoutPrefix(ctx, encSecretPrefix)
 }
 
 // encodeSecret returns the value to persist for a TOTP secret: an encrypted,
