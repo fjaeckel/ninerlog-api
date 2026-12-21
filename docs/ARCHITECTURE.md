@@ -133,6 +133,7 @@ lifecycle in `server.go`. The startup sequence is:
 | Metrics (`/metrics`) | `METRICS_ENABLED` not disabled | Prometheus handler + DB-stats collector |
 | OIDC single sign-on | `OIDC_ISSUER` set | Mode switch: the provider owns all accounts, and password login, registration, email verification, password reset, TOTP and passkeys are disabled. Discovery is lazy and retried, so the provider may boot after the API. Login state and handoff codes live in Postgres with an expired-state reaper. See [OIDC.md](./OIDC.md) |
 | WebAuthn / passkeys | `WEBAUTHN_RP_ID` set and OIDC off | Relying-party id/name/origins from env; ceremony state in Postgres (`WEBAUTHN_SESSION_TTL`, `WEBAUTHN_MAX_OPEN_CEREMONIES`) plus an expired-session reaper |
+| TOTP secrets at rest | `TOTP_ENCRYPTION_KEY` set (required in local mode unless `TOTP_ALLOW_PLAINTEXT=true`) | AES-256-GCM; plaintext secrets left from before are encrypted at startup. `GET /admin/config` reports `totpSecretsEncrypted` and `totpPlaintextSecretCount`. See [AUTHENTICATION.md](./AUTHENTICATION.md#secret-storage) |
 | Cloud backups | backup credentials key set | Registers S3/SFTP/WebDAV providers + scheduler |
 | pprof profiling | `PPROF_ENABLED=true` | Debug profiling server on `PPROF_HOST:PPROF_PORT` (default `127.0.0.1:6060`) |
 | Airport DB refresh | `AIRPORT_REFRESH_INTERVAL` ≠ `off`/`0` | Refetches and re-merges both airport datasets on a timer |

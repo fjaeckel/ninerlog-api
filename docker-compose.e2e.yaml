@@ -139,6 +139,8 @@ services:
       PORT: "3000"
       JWT_SECRET: "e2e-test-jwt-secret-key-minimum-32-chars"
       REFRESH_SECRET: "e2e-test-refresh-secret-key-minimum-32"
+      # Test-only key; TOTP secrets are stored encrypted as in production.
+      TOTP_ENCRYPTION_KEY: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
       CORS_ORIGIN: "*"
       ADMIN_EMAIL: "admin@ninerlog-test.com"
       DISABLE_RATE_LIMIT: "true"

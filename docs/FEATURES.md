@@ -45,6 +45,9 @@ token/2FA/WebAuthn deep-dive.
 `internal/service/twofactor.go` (TOTP via `pquerna/otp`). Recovery codes are the
 self-service route back in when the authenticator is lost — they satisfy the 2FA step of a
 password reset as well as a login — so the admin force-reset is a last resort.
+TOTP secrets are encrypted at rest under `TOTP_ENCRYPTION_KEY`, which local mode requires
+unless `TOTP_ALLOW_PLAINTEXT=true`; plaintext secrets left from before are encrypted at
+startup (see [AUTHENTICATION.md](./AUTHENTICATION.md#secret-storage)).
 
 ### WebAuthn / passkeys
 Optional (enabled when `WEBAUTHN_RP_ID` is set). Registration and login each use an

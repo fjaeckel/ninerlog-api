@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"strings"
@@ -60,9 +62,12 @@ func wireServices(cfg config, db *sql.DB) *app {
 	licenseRepo := postgres.NewLicenseRepository(db)
 	flightRepo := postgres.NewFlightRepository(db)
 	flightBaselineRepo := postgres.NewFlightBaselineRepository(db)
-	totpAEAD := loadTOTPKey()
+	totpAEAD := loadTOTPKey(oidcModeConfigured())
 
 	twoFactorService := service.NewTwoFactorService(userRepo, jwtManager, totpAEAD)
+	twoFactorService.SetSecretStore(postgres.NewTwoFactorSecretRepository(db))
+	requireReadableTOTPSecrets(twoFactorService, oidcModeConfigured())
+	encryptPlaintextTOTPSecrets(twoFactorService)
 	sessionPolicy := loadSessionPolicy()
 	authService := service.NewAuthService(userRepo, refreshTokenRepo, passwordResetRepo, emailVerificationRepo, jwtManager, twoFactorService, sessionPolicy)
 	licenseService := service.NewLicenseService(licenseRepo)
@@ -183,20 +188,77 @@ func wireServices(cfg config, db *sql.DB) *app {
 	}
 }
 
-// loadTOTPKey returns the AEAD for TOTP secrets at rest when
-// TOTP_ENCRYPTION_KEY (base64, 32 bytes) is set, or nil. A bad key is fatal.
-func loadTOTPKey() *cryptoutil.AEAD {
+// loadTOTPKey returns the AEAD for TOTP secrets at rest; see totpKeyFromEnv.
+// A refusal is fatal.
+func loadTOTPKey(oidcMode bool) *cryptoutil.AEAD {
+	aead, err := totpKeyFromEnv(oidcMode)
+	if err != nil {
+		fatal(err.Error())
+	}
+	switch {
+	case aead != nil:
+		slog.Info("TOTP secrets encrypted at rest")
+	case !oidcMode:
+		slog.Warn("TOTP_ENCRYPTION_KEY not set and TOTP_ALLOW_PLAINTEXT=true — 2FA secrets are stored unencrypted")
+	}
+	return aead
+}
+
+// totpKeyFromEnv reads TOTP_ENCRYPTION_KEY (base64, 32 bytes). Without a key
+// it returns nil in OIDC mode or when TOTP_ALLOW_PLAINTEXT is exactly "true",
+// and an error otherwise. A malformed key is an error.
+func totpKeyFromEnv(oidcMode bool) (*cryptoutil.AEAD, error) {
 	totpKey := os.Getenv("TOTP_ENCRYPTION_KEY")
 	if totpKey == "" {
-		slog.Warn("TOTP_ENCRYPTION_KEY not set — 2FA secrets are stored unencrypted")
-		return nil
+		if oidcMode || os.Getenv("TOTP_ALLOW_PLAINTEXT") == "true" {
+			return nil, nil
+		}
+		return nil, errors.New("TOTP_ENCRYPTION_KEY is not set: generate one with `openssl rand -base64 32`, " +
+			"or set TOTP_ALLOW_PLAINTEXT=true to store 2FA secrets unencrypted")
 	}
-	totpAEAD, err := cryptoutil.NewFromBase64(totpKey)
+	aead, err := cryptoutil.NewFromBase64(totpKey)
 	if err != nil {
-		fatal("invalid TOTP_ENCRYPTION_KEY", "error", err)
+		return nil, fmt.Errorf("invalid TOTP_ENCRYPTION_KEY: %w", err)
 	}
-	slog.Info("TOTP secrets encrypted at rest")
-	return totpAEAD
+	return aead, nil
+}
+
+// oidcModeConfigured reports whether OIDC_ISSUER selects OIDC mode. A
+// malformed OIDC configuration is reported by newOIDCService.
+func oidcModeConfigured() bool {
+	cfg, err := service.LoadOIDCConfig()
+	return err == nil && cfg.Enabled()
+}
+
+// requireReadableTOTPSecrets is fatal in local mode when stored secrets cannot
+// be decrypted with the configured key, or their state cannot be read.
+func requireReadableTOTPSecrets(twoFactor *service.TwoFactorService, oidcMode bool) {
+	if oidcMode {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if err := twoFactor.CheckSecretsReadable(ctx); err != nil {
+		fatal("refusing to start: stored TOTP secrets are unreadable", "error", err)
+	}
+}
+
+// encryptPlaintextTOTPSecrets rewrites stored plaintext TOTP secrets in
+// encrypted form. A failure is logged; the secrets stay readable.
+func encryptPlaintextTOTPSecrets(twoFactor *service.TwoFactorService) {
+	if !twoFactor.EncryptsSecrets() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	n, err := twoFactor.EncryptPlaintextSecrets(ctx)
+	if err != nil {
+		slog.Error("failed to encrypt stored TOTP secrets", "encrypted", n, "error", err)
+		return
+	}
+	if n > 0 {
+		slog.Info("encrypted stored TOTP secrets", "count", n)
+	}
 }
 
 // loadSessionPolicy reads MAX_SESSIONS_PER_USER and REFRESH_REUSE_GRACE.
