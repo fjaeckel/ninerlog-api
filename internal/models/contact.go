@@ -49,6 +49,25 @@ type Contact struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
+// ContactMergeOptions controls a contact merge.
+type ContactMergeOptions struct {
+	// RewriteInstructorNames also rewrites matching free-text instructor names.
+	RewriteInstructorNames bool
+	// DryRun computes the result without storing it.
+	DryRun bool
+}
+
+// ContactMergeResult is the merged contact and what the merge changed.
+type ContactMergeResult struct {
+	Contact                *Contact `json:"contact"`
+	ContactsMerged         int      `json:"contactsMerged"`
+	CrewEntriesUpdated     int      `json:"crewEntriesUpdated"`
+	InstructorNamesUpdated int      `json:"instructorNamesUpdated"`
+	FlightsUpdated         int      `json:"flightsUpdated"`
+	SignedFlightsSkipped   int      `json:"signedFlightsSkipped"`
+	DryRun                 bool     `json:"dryRun"`
+}
+
 // FlightCrewMember represents a person on board a specific flight
 type FlightCrewMember struct {
 	ID        uuid.UUID  `json:"id"`

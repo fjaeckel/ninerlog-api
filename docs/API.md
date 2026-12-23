@@ -696,6 +696,21 @@ confirm and backup restore. So:
   (listed in the CORS `ExposeHeaders`, without which a browser client cannot read it).
   Flights with a completed instructor signature keep the name they were signed with.
   Renaming onto an existing name returns **409** — contacts are never merged implicitly.
+- `POST /contacts/{id}/merge` with `{ "sourceIds": [...] }` (1 to 50) merges other contacts
+  into this one, in one transaction, and returns the merged contact with the counts
+  (`contactsMerged`, `crewEntriesUpdated`, `instructorNamesUpdated`, `flightsUpdated`,
+  `signedFlightsSkipped`).
+  - The target keeps its id, its name and every non-blank field; blank email, phone and
+    notes are filled from the sources in the order given.
+  - Signed flights keep their crew and instructor names; only the `contactId` of the crew
+    entry moves. `updatedAt` moves on every affected flight, signed or not, so delta sync
+    delivers the new link, and the sources appear in `GET /sync/deletions`.
+  - `rewriteInstructorNames: true` also rewrites a matching free-text `instructorName` on
+    unsigned flights.
+  - `dryRun: true` stores nothing and returns what the merge would do, for a confirmation
+    screen.
+  - Merging a contact into itself, or an empty or oversized list, is **400**. An id that is
+    unknown or belongs to another user is **404**, and nothing is merged.
 - `DELETE /contacts/{id}` removes only the address-book entry. Crew entries keep their
   name and have `contactId` set to null, so the logbook is unchanged and the delete is
   allowed even for contacts on signed flights.

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,7 +22,17 @@ var (
 
 	// ErrContactNameRequired is returned for an empty or whitespace-only name.
 	ErrContactNameRequired = errors.New("contact name is required")
+
+	// ErrContactMergeSelf is returned when a merge lists its target as a source.
+	ErrContactMergeSelf = errors.New("a contact cannot be merged into itself")
+
+	// ErrContactMergeSources is returned when a merge names no source or more
+	// than MaxContactMergeSources.
+	ErrContactMergeSources = errors.New("invalid number of contacts to merge")
 )
+
+// MaxContactMergeSources is the most contacts one merge accepts as sources.
+const MaxContactMergeSources = 50
 
 type ContactService struct {
 	contactRepo repository.ContactRepository
@@ -248,6 +259,41 @@ func (s *ContactService) UpdateContact(ctx context.Context, contact *models.Cont
 	return renamed, nil
 }
 
+// MergeContacts folds the source contacts into the target, which keeps its id
+// and name, and deletes them. Repeated source ids count once.
+func (s *ContactService) MergeContacts(ctx context.Context, userID, targetID uuid.UUID, sourceIDs []uuid.UUID, opts models.ContactMergeOptions) (*models.ContactMergeResult, error) {
+	if len(sourceIDs) == 0 || len(sourceIDs) > MaxContactMergeSources {
+		return nil, ErrContactMergeSources
+	}
+	if slices.Contains(sourceIDs, targetID) {
+		return nil, ErrContactMergeSelf
+	}
+
+	target, err := s.GetContact(ctx, targetID, userID)
+	if err != nil {
+		return nil, err
+	}
+	var sources []uuid.UUID
+	var names []string
+	for _, id := range sourceIDs {
+		if slices.Contains(sources, id) {
+			continue
+		}
+		source, err := s.GetContact(ctx, id, userID)
+		if err != nil {
+			return nil, err
+		}
+		sources = append(sources, id)
+		names = append(names, source.Name)
+	}
+
+	result, err := s.contactRepo.Merge(ctx, userID, targetID, sources, opts, crewMergeReason(names, target.Name))
+	if errors.Is(err, repository.ErrNotFound) {
+		return nil, ErrContactNotFound
+	}
+	return result, err
+}
+
 // DeleteContact removes a contact from the address book. It does not touch any
 // flight: flight_crew_members.contact_id is ON DELETE SET NULL and the crew
 // row keeps the name it was logged with. Deleting is always allowed, even for
@@ -266,4 +312,10 @@ func crewRenameReason(oldName, newName string) string {
 		return "Crew names updated to contact: " + newName
 	}
 	return "Crew contact renamed: " + oldName + " \u2192 " + newName
+}
+
+// crewMergeReason is the reason recorded on flight revisions written by a
+// contact merge.
+func crewMergeReason(sourceNames []string, targetName string) string {
+	return "Crew contact merged: " + strings.Join(sourceNames, ", ") + " \u2192 " + targetName
 }

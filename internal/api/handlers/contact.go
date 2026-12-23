@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -120,6 +121,34 @@ func (h *APIHandler) UpdateContact(c *gin.Context, contactId openapi_types.UUID)
 	// client cannot read it at all.
 	c.Header(HeaderCrewEntriesRenamed, strconv.Itoa(renamed))
 	c.JSON(http.StatusOK, contact)
+}
+
+// MergeContacts handles POST /contacts/{contactId}/merge
+func (h *APIHandler) MergeContacts(c *gin.Context, contactId openapi_types.UUID) {
+	userID, ok := h.requireUserID(c)
+	if !ok {
+		return
+	}
+	var req generated.ContactMergeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		h.sendError(c, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	opts := models.ContactMergeOptions{
+		RewriteInstructorNames: req.RewriteInstructorNames != nil && *req.RewriteInstructorNames,
+		DryRun:                 req.DryRun != nil && *req.DryRun,
+	}
+	result, err := h.contactService.MergeContacts(c.Request.Context(), userID, contactId, req.SourceIds, opts)
+	switch {
+	case errors.Is(err, service.ErrContactMergeSelf):
+		h.sendError(c, http.StatusBadRequest, "A contact cannot be merged into itself")
+	case errors.Is(err, service.ErrContactMergeSources):
+		h.sendError(c, http.StatusBadRequest, fmt.Sprintf("Choose between 1 and %d contacts to merge", service.MaxContactMergeSources))
+	case err != nil:
+		h.sendContactError(c, err, "Failed to merge contacts")
+	default:
+		c.JSON(http.StatusOK, result)
+	}
 }
 
 // DeleteContact handles DELETE /contacts/{contactId}
