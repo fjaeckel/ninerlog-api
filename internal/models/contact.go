@@ -62,10 +62,29 @@ type ContactMergeResult struct {
 	Contact                *Contact `json:"contact"`
 	ContactsMerged         int      `json:"contactsMerged"`
 	CrewEntriesUpdated     int      `json:"crewEntriesUpdated"`
+	PICNamesUpdated        int      `json:"picNamesUpdated"`
 	InstructorNamesUpdated int      `json:"instructorNamesUpdated"`
 	FlightsUpdated         int      `json:"flightsUpdated"`
 	SignedFlightsSkipped   int      `json:"signedFlightsSkipped"`
 	DryRun                 bool     `json:"dryRun"`
+}
+
+// ContactMatchReason is why two contacts look like the same person.
+type ContactMatchReason string
+
+const (
+	ContactMatchSameName        ContactMatchReason = "same_name"
+	ContactMatchInitial         ContactMatchReason = "initial"
+	ContactMatchPartialName     ContactMatchReason = "partial_name"
+	ContactMatchSimilarSpelling ContactMatchReason = "similar_spelling"
+)
+
+// ContactMergeSuggestion is a pair of contacts that may be the same person.
+type ContactMergeSuggestion struct {
+	// Target is the contact with the fuller name.
+	Target *Contact           `json:"target"`
+	Source *Contact           `json:"source"`
+	Reason ContactMatchReason `json:"reason"`
 }
 
 // FlightCrewMember represents a person on board a specific flight

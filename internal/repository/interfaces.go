@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"time"
@@ -433,6 +434,17 @@ type NotificationRepository interface {
 	GetNotificationHistory(ctx context.Context, userID uuid.UUID, limit, offset int) ([]*models.NotificationLog, int, error)
 }
 
+// ContactPair is an unordered pair of contacts; build it with NewContactPair.
+type ContactPair [2]uuid.UUID
+
+// NewContactPair returns the pair of a and b, equal to that of b and a.
+func NewContactPair(a, b uuid.UUID) ContactPair {
+	if bytes.Compare(a[:], b[:]) > 0 {
+		a, b = b, a
+	}
+	return ContactPair{a, b}
+}
+
 // ContactRepository defines the interface for contact (reusable people) data access
 type ContactRepository interface {
 	Create(ctx context.Context, contact *models.Contact) error
@@ -460,6 +472,9 @@ type ContactRepository interface {
 	// reason is recorded on the flight revisions the merge produces, under
 	// the contact_rename change source.
 	Merge(ctx context.Context, userID, targetID uuid.UUID, sourceIDs []uuid.UUID, opts models.ContactMergeOptions, reason string) (*models.ContactMergeResult, error)
+	// SharedFlightPairs returns the pairs of the user's contacts that are
+	// crew on the same flight.
+	SharedFlightPairs(ctx context.Context, userID uuid.UUID) (map[ContactPair]bool, error)
 	// RolesByContact maps each of the user's contacts to the distinct crew
 	// roles it has been logged in, most-used first.
 	RolesByContact(ctx context.Context, userID uuid.UUID) (map[uuid.UUID][]string, error)

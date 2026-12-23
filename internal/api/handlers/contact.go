@@ -123,6 +123,20 @@ func (h *APIHandler) UpdateContact(c *gin.Context, contactId openapi_types.UUID)
 	c.JSON(http.StatusOK, contact)
 }
 
+// ListContactMergeSuggestions handles GET /contacts/merge-suggestions
+func (h *APIHandler) ListContactMergeSuggestions(c *gin.Context) {
+	userID, ok := h.requireUserID(c)
+	if !ok {
+		return
+	}
+	suggestions, err := h.contactService.SuggestMerges(c.Request.Context(), userID)
+	if err != nil {
+		h.sendError(c, http.StatusInternalServerError, "Failed to look for duplicate contacts")
+		return
+	}
+	c.JSON(http.StatusOK, nonNil(suggestions))
+}
+
 // MergeContacts handles POST /contacts/{contactId}/merge
 func (h *APIHandler) MergeContacts(c *gin.Context, contactId openapi_types.UUID) {
 	userID, ok := h.requireUserID(c)

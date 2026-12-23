@@ -633,16 +633,26 @@ func (r *reportsRepository) ByInstructor(ctx context.Context, userID uuid.UUID, 
 	s := newReportScope(userID, months)
 	args, limitPh := s.withLimit(limit)
 	// Sources: flights.instructor_name and Instructor/Examiner crew entries
-	// other than the owner. People fold as in ByCrew; each flight counts once
-	// per person.
+	// other than the owner. People fold as in ByCrew, with instructor_name
+	// following the contact link of a same-named crew entry on its flight;
+	// each flight counts once per person.
 	return queryList(ctx, r.db, `
 		WITH `+sqlOwnerCTE+`,
 		named AS (
 			SELECT
-				COALESCE(c.id::text, 'name:' || LOWER(TRIM(f.instructor_name))) AS person_key,
+				COALESCE(linked.contact_id::text, c.id::text, 'name:' || LOWER(TRIM(f.instructor_name))) AS person_key,
 				f.id AS flight_id, TRIM(f.instructor_name) AS name,
 				f.date, f.dual_time, 0 AS source
 			FROM flights f
+			LEFT JOIN LATERAL (
+				SELECT cm.contact_id
+				FROM flight_crew_members cm
+				WHERE cm.flight_id = f.id AND cm.contact_id IS NOT NULL
+				  AND cm.role IN ('Instructor', 'Examiner')
+				  AND LOWER(TRIM(cm.name)) = LOWER(TRIM(f.instructor_name))
+				ORDER BY cm.role, cm.id
+				LIMIT 1
+			) linked ON true
 			LEFT JOIN contacts c
 				ON c.user_id = f.user_id
 				AND LOWER(TRIM(c.name)) = LOWER(TRIM(f.instructor_name))

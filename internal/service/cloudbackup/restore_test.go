@@ -452,6 +452,27 @@ func TestRestore_CrewNameWithoutContactCreatesOne(t *testing.T) {
 	assert.Nil(t, store.State.Crew[3].ContactID)
 }
 
+func TestRestore_CrewLinkedUnderAnotherNameKeepsItsContact(t *testing.T) {
+	store := restorefake.New()
+	p := samplePayload()
+	linked, unknown := p.Contacts[0].ID, uuid.New()
+	p.Flights[1].CrewMembers = []models.FlightCrewMember{
+		{Name: "Signed Spelling", Role: models.CrewRoleInstructor, ContactID: &linked},
+		{Name: "New Person", Role: models.CrewRoleStudent, ContactID: &unknown},
+	}
+
+	res, err := restoreSample(t, store, p, RestoreModeRestore)
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.ContactsCreated)
+	require.Len(t, store.State.Contacts, 2)
+	require.NotNil(t, store.State.Crew[1].ContactID)
+	assert.Equal(t, "Signed Spelling", store.State.Crew[1].Name)
+	assert.Equal(t, store.State.Contacts[0].ID, *store.State.Crew[1].ContactID)
+	require.NotNil(t, store.State.Crew[2].ContactID)
+	assert.Equal(t, store.State.Contacts[1].ID, *store.State.Crew[2].ContactID)
+}
+
 func TestRestore_FlightFailingRevalidationIsRestoredWithWarning(t *testing.T) {
 	store := restorefake.New()
 	p := samplePayload()

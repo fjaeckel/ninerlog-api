@@ -228,6 +228,17 @@ func (r *ContactRepository) UpdateWithCrewRename(ctx context.Context, contact *m
 		return 0, err
 	}
 
+	// Flights lock before the contact, as in a flight update and a merge.
+	if _, err := tx.ExecContext(ctx, `
+		SELECT 1 FROM flights f
+		WHERE f.user_id = $1 AND f.signature_id IS NULL
+		  AND EXISTS (SELECT 1 FROM flight_crew_members cm
+		              WHERE cm.flight_id = f.id AND cm.contact_id = $2 AND cm.name <> $3)
+		ORDER BY f.id FOR UPDATE OF f`,
+		contact.UserID, contact.ID, contact.Name); err != nil {
+		return 0, err
+	}
+
 	now := time.Now()
 	result, err := tx.ExecContext(ctx, contactUpdateQuery,
 		contact.Name, contact.Email, contact.Phone, contact.Notes, now, contact.ID,

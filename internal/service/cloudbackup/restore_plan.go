@@ -38,6 +38,8 @@ type restorePlan struct {
 	contactsImported int
 	contactsSkipped  int
 	contactsCreated  int
+	// contactByBackupID maps the payload's contact ids to the restored ones.
+	contactByBackupID map[uuid.UUID]uuid.UUID
 
 	flights []*models.Flight
 	// flightBackupIDs holds each planned flight's id in the backup, in the
@@ -233,6 +235,7 @@ func contactKey(name string) string {
 // by lower-cased name.
 func (pl *restorePlan) planContacts(p *Payload) (map[string]uuid.UUID, error) {
 	ids := make(map[string]uuid.UUID, len(p.Contacts))
+	pl.contactByBackupID = make(map[uuid.UUID]uuid.UUID, len(p.Contacts))
 	for i, src := range p.Contacts {
 		if src == nil {
 			return nil, invalidEntry("contacts", i, nil)
@@ -245,6 +248,7 @@ func (pl *restorePlan) planContacts(p *Payload) (map[string]uuid.UUID, error) {
 		key := contactKey(c.Name)
 		if _, dup := ids[key]; dup {
 			pl.contactsSkipped++
+			pl.contactByBackupID[src.ID] = ids[key]
 			continue
 		}
 		if err := models.ValidateContactTextFields(&c); err != nil {
@@ -253,14 +257,16 @@ func (pl *restorePlan) planContacts(p *Payload) (map[string]uuid.UUID, error) {
 		c.ID = uuid.New()
 		c.UserID = pl.userID
 		ids[key] = c.ID
+		pl.contactByBackupID[src.ID] = c.ID
 		pl.contacts = append(pl.contacts, &c)
 		pl.contactsImported++
 	}
 	return ids, nil
 }
 
-// planFlights plans flights and their crew. A crew name matching a contact
-// links to it; any other valid name gets a contact of its own.
+// planFlights plans flights and their crew. A crew entry linked to one of the
+// payload's contacts keeps that link; otherwise a name matching a contact
+// links to it, and any other valid name gets a contact of its own.
 func (pl *restorePlan) planFlights(p *Payload, contactIDs map[string]uuid.UUID) error {
 	now := time.Now()
 	pl.flights = make([]*models.Flight, 0, len(p.Flights))
@@ -314,6 +320,12 @@ func (pl *restorePlan) planCrewMember(m models.FlightCrewMember, flightID uuid.U
 	member := models.FlightCrewMember{ID: uuid.New(), FlightID: flightID, Name: name, Role: m.Role}
 	if name == "" {
 		return member, nil
+	}
+	if m.ContactID != nil {
+		if id, ok := pl.contactByBackupID[*m.ContactID]; ok {
+			member.ContactID = &id
+			return member, nil
+		}
 	}
 	key := contactKey(name)
 	id, ok := contactIDs[key]

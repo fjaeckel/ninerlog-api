@@ -111,3 +111,42 @@ func TestContactMergeRejections(t *testing.T) {
 		t.Errorf("contacts = %d, want both to survive", len(got))
 	}
 }
+
+// TestContactMergeSuggestions covers likely duplicates being offered until
+// they are merged, and only to their owner.
+func TestContactMergeSuggestions(t *testing.T) {
+	c := NewE2EClient(t)
+	registerAndLogin(t, c, uniqueEmail("cnt-suggest"), "SecurePass123!", "Suggest")
+	full := createContact(t, c, map[string]interface{}{"name": "Hans Meier"})
+	short := createContact(t, c, map[string]interface{}{"name": "H. Meier"})
+	createContact(t, c, map[string]interface{}{"name": "Eva Roth"})
+
+	suggestions := func(c *E2EClient) []map[string]interface{} {
+		t.Helper()
+		r := c.GET("/contacts/merge-suggestions")
+		requireStatus(t, r, 200)
+		var out []map[string]interface{}
+		r.MustJSON(t, &out)
+		if out == nil {
+			t.Error("suggestions are null, want an array")
+		}
+		return out
+	}
+	id := func(v interface{}) interface{} { return v.(map[string]interface{})["id"] }
+
+	got := suggestions(c)
+	if len(got) != 1 || got[0]["reason"] != "initial" || id(got[0]["target"]) != full.ID || id(got[0]["source"]) != short.ID {
+		t.Fatalf("suggestions = %+v", got)
+	}
+
+	other := NewE2EClient(t)
+	registerAndLogin(t, other, uniqueEmail("cnt-suggest-other"), "SecurePass123!", "SuggestOther")
+	if got := suggestions(other); len(got) != 0 {
+		t.Errorf("another user sees %+v", got)
+	}
+
+	requireStatus(t, c.POST("/contacts/"+full.ID+"/merge", map[string]interface{}{"sourceIds": []string{short.ID}}), 200)
+	if got := suggestions(c); len(got) != 0 {
+		t.Errorf("suggestions after the merge = %+v", got)
+	}
+}
