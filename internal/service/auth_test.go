@@ -141,6 +141,10 @@ func (m *mockUserRepo) Delete(ctx context.Context, id uuid.UUID) error {
 	return repository.ErrNotFound
 }
 
+func (*mockUserRepo) ClaimReauthAttempt(context.Context, uuid.UUID, time.Time, int, time.Time) (bool, error) {
+	return true, nil
+}
+func (*mockUserRepo) ResetReauthAttempts(context.Context, uuid.UUID) error { return nil }
 func (*mockUserRepo) ClaimLoginAttempt(context.Context, uuid.UUID, time.Time, int, time.Time) (bool, error) {
 	return true, nil
 }

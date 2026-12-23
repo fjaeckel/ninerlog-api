@@ -416,7 +416,7 @@ func (r *adminRepository) PromoteVerifiedByEmail(ctx context.Context, email stri
 
 func (r *adminRepository) UnlockUser(ctx context.Context, userID uuid.UUID) error {
 	_, err := r.db.ExecContext(ctx,
-		"UPDATE users SET failed_login_attempts = 0, locked_until = NULL, updated_at = $1 WHERE id = $2",
+		"UPDATE users SET failed_login_attempts = 0, locked_until = NULL, reauth_failed_attempts = 0, reauth_locked_until = NULL, updated_at = $1 WHERE id = $2",
 		time.Now(), userID)
 	return err
 }

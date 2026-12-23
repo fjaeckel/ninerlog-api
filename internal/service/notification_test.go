@@ -168,6 +168,10 @@ func (m *mockNotifUserRepo) Delete(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
+func (*mockNotifUserRepo) ClaimReauthAttempt(context.Context, uuid.UUID, time.Time, int, time.Time) (bool, error) {
+	return true, nil
+}
+func (*mockNotifUserRepo) ResetReauthAttempts(context.Context, uuid.UUID) error { return nil }
 func (*mockNotifUserRepo) ClaimLoginAttempt(context.Context, uuid.UUID, time.Time, int, time.Time) (bool, error) {
 	return true, nil
 }

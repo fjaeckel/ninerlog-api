@@ -271,8 +271,13 @@ func (s *WebAuthnService) consumeSession(ctx context.Context, handle, ceremony s
 }
 
 // BeginRegistration starts a passkey registration ceremony for an authenticated
-// user. The returned handle must be presented to FinishRegistration.
-func (s *WebAuthnService) BeginRegistration(ctx context.Context, userID uuid.UUID) (handle string, options *protocol.CredentialCreation, err error) {
+// user who has confirmed their password and, with 2FA enabled, a second factor;
+// see AuthService.ConfirmIdentity for the errors. The returned handle must be
+// presented to FinishRegistration.
+func (s *WebAuthnService) BeginRegistration(ctx context.Context, userID uuid.UUID, password, twoFactorCode string) (handle string, options *protocol.CredentialCreation, err error) {
+	if err := s.authService.ConfirmIdentity(ctx, userID, password, twoFactorCode); err != nil {
+		return "", nil, err
+	}
 	user, err := s.userRepo.GetByID(ctx, userID)
 	if err != nil {
 		return "", nil, err

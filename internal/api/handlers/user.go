@@ -65,6 +65,7 @@ func (h *APIHandler) UpdateCurrentUser(c *gin.Context) {
 	// Changing the email address requires the current password; the new
 	// address must be re-verified.
 	emailChanged := false
+	previousEmail, previousVerified := user.Email, user.EmailVerified
 	if req.Email != nil {
 		newEmail := strings.ToLower(strings.TrimSpace(string(*req.Email)))
 		if !strings.EqualFold(newEmail, user.Email) {
@@ -77,7 +78,9 @@ func (h *APIHandler) UpdateCurrentUser(c *gin.Context) {
 				return
 			}
 			if err := h.authService.VerifyPassword(c.Request.Context(), userID, *req.CurrentPassword); err != nil {
-				h.sendCodedError(c, http.StatusUnauthorized, errcode.InvalidCredentials, "Password is incorrect")
+				if !h.sendReauthError(c, err) {
+					h.sendError(c, http.StatusInternalServerError, "Failed to update user")
+				}
 				return
 			}
 			changed, err := h.adminRoles.ChangeOwnEmail(c.Request.Context(), user, newEmail)
@@ -178,10 +181,14 @@ func (h *APIHandler) UpdateCurrentUser(c *gin.Context) {
 		return
 	}
 
-	// Send a verification link to the new address. Failures are non-fatal.
+	// Send a verification link to the new address and a notice to the previous
+	// one. Failures are non-fatal.
 	if emailChanged {
 		if token, err := h.authService.CreateEmailVerificationToken(c.Request.Context(), userID); err == nil {
 			h.sendVerificationEmail(c.Request.Context(), user.Email, user.Name, user.PreferredLocale, token)
+		}
+		if previousVerified {
+			h.sendEmailChangedEmail(c.Request.Context(), previousEmail, user.Name, user.PreferredLocale)
 		}
 	}
 

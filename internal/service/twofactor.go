@@ -270,9 +270,8 @@ func (s *TwoFactorService) Disable(ctx context.Context, userID uuid.UUID, passwo
 		return ErrTwoFactorNotEnabled
 	}
 
-	// Verify password
-	if err := hash.ComparePassword(user.PasswordHash, password); err != nil {
-		return ErrInvalidCredentials
+	if err := confirmPassword(ctx, s.userRepo, user, password); err != nil {
+		return err
 	}
 
 	// Disable 2FA

@@ -80,12 +80,33 @@ type PasswordResetParams struct {
 	TwoFactorEnabled bool
 }
 
-// PasswordChangedParams drives the security notice sent after a password reset
-// completes.
+// PasswordChangedParams drives the security notice sent after a password
+// change or reset.
 type PasswordChangedParams struct {
 	UserName string
+	// ViaReset is true for a reset link, false for a change in the settings.
+	ViaReset bool
 	// TwoFactorEnabled reports whether 2FA is still active on the account.
 	TwoFactorEnabled bool
+	// PasskeyCount is how many passkeys can still sign in to the account.
+	PasskeyCount int
+}
+
+// EmailChangedParams drives the notice sent to an account's previous address.
+type EmailChangedParams struct {
+	UserName string
+}
+
+// TwoFactorDisabledParams drives the notice sent when a user turns 2FA off.
+type TwoFactorDisabledParams struct {
+	UserName string
+}
+
+// PasskeyAddedParams drives the notice sent when a passkey is registered.
+type PasskeyAddedParams struct {
+	UserName string
+	// Label is the user's name for the passkey; may be empty.
+	Label string
 }
 
 // TwoFactorResetParams drives the notice sent when an administrator clears a
@@ -133,6 +154,9 @@ type templateSet struct {
 	VerificationReminder func(p VerificationReminderParams) (subject, body string)
 	PasswordReset        func(p PasswordResetParams) (subject, body string)
 	PasswordChanged      func(p PasswordChangedParams) (subject, body string)
+	EmailChanged         func(p EmailChangedParams) (subject, body string)
+	TwoFactorDisabled    func(p TwoFactorDisabledParams) (subject, body string)
+	PasskeyAdded         func(p PasskeyAddedParams) (subject, body string)
 	TwoFactorReset       func(p TwoFactorResetParams) (subject, body string)
 	SignatureRequest     func(p SignatureRequestParams) (subject, body string)
 	SignatureCompleted   func(p SignatureCompletedParams) (subject, body string)

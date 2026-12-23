@@ -12,6 +12,7 @@ import (
 	"github.com/fjaeckel/ninerlog-api/internal/models"
 	"github.com/fjaeckel/ninerlog-api/internal/repository"
 	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
 )
 
 // --- fakes -------------------------------------------------------------
@@ -96,6 +97,10 @@ func (f *fakeUserRepoWA) GetByEmail(_ context.Context, email string) (*models.Us
 }
 func (f *fakeUserRepoWA) Update(context.Context, *models.User) error { return nil }
 func (f *fakeUserRepoWA) Delete(context.Context, uuid.UUID) error    { return nil }
+func (*fakeUserRepoWA) ClaimReauthAttempt(context.Context, uuid.UUID, time.Time, int, time.Time) (bool, error) {
+	return true, nil
+}
+func (*fakeUserRepoWA) ResetReauthAttempts(context.Context, uuid.UUID) error { return nil }
 func (*fakeUserRepoWA) ClaimLoginAttempt(context.Context, uuid.UUID, time.Time, int, time.Time) (bool, error) {
 	return true, nil
 }
@@ -137,9 +142,10 @@ func newTestWebAuthnService(t *testing.T, sessions *fakeSessionRepo, maxOpen int
 	for _, u := range users {
 		byID[u.ID] = u
 	}
+	userRepo := &fakeUserRepoWA{users: byID}
 	svc, err := NewWebAuthnService(
 		"localhost", "NinerLog", []string{"http://localhost:5173"},
-		fakeCredRepo{}, sessions, &fakeUserRepoWA{users: byID}, nil,
+		fakeCredRepo{}, sessions, userRepo, &AuthService{userRepo: userRepo},
 		5*time.Minute, maxOpen,
 	)
 	if err != nil {
@@ -148,8 +154,14 @@ func newTestWebAuthnService(t *testing.T, sessions *fakeSessionRepo, maxOpen int
 	return svc
 }
 
+const testPassword = "SecurePass123!"
+
 func testUser(email string) *models.User {
-	return &models.User{ID: uuid.New(), Email: email, Name: "Test Pilot"}
+	pw, err := bcrypt.GenerateFromPassword([]byte(testPassword), bcrypt.MinCost)
+	if err != nil {
+		panic(err)
+	}
+	return &models.User{ID: uuid.New(), Email: email, Name: "Test Pilot", PasswordHash: string(pw)}
 }
 
 // garbage is a syntactically valid JSON body that is not a credential
@@ -164,7 +176,7 @@ func TestWebAuthnHandleIsUnguessableAndHashedAtRest(t *testing.T) {
 	user := testUser("handle@example.com")
 	svc := newTestWebAuthnService(t, sessions, 10, user)
 
-	handle, _, err := svc.BeginRegistration(context.Background(), user.ID)
+	handle, _, err := svc.BeginRegistration(context.Background(), user.ID, testPassword, "")
 	if err != nil {
 		t.Fatalf("begin registration: %v", err)
 	}
@@ -195,7 +207,7 @@ func TestWebAuthnHandlesAreUnique(t *testing.T) {
 
 	seen := map[string]bool{}
 	for i := 0; i < 50; i++ {
-		h, _, err := svc.BeginRegistration(context.Background(), user.ID)
+		h, _, err := svc.BeginRegistration(context.Background(), user.ID, testPassword, "")
 		if err != nil {
 			t.Fatalf("begin registration: %v", err)
 		}
@@ -212,7 +224,7 @@ func TestWebAuthnSessionIsSingleUse(t *testing.T) {
 	svc := newTestWebAuthnService(t, sessions, 10, user)
 	ctx := context.Background()
 
-	handle, _, err := svc.BeginRegistration(ctx, user.ID)
+	handle, _, err := svc.BeginRegistration(ctx, user.ID, testPassword, "")
 	if err != nil {
 		t.Fatalf("begin registration: %v", err)
 	}
@@ -233,7 +245,7 @@ func TestWebAuthnRegistrationHandleRejectedByLogin(t *testing.T) {
 	svc := newTestWebAuthnService(t, sessions, 10, user)
 	ctx := context.Background()
 
-	handle, _, err := svc.BeginRegistration(ctx, user.ID)
+	handle, _, err := svc.BeginRegistration(ctx, user.ID, testPassword, "")
 	if err != nil {
 		t.Fatalf("begin registration: %v", err)
 	}
@@ -254,7 +266,7 @@ func TestWebAuthnRegistrationSessionIsScopedToItsUser(t *testing.T) {
 	svc := newTestWebAuthnService(t, sessions, 10, owner, attacker)
 	ctx := context.Background()
 
-	handle, _, err := svc.BeginRegistration(ctx, owner.ID)
+	handle, _, err := svc.BeginRegistration(ctx, owner.ID, testPassword, "")
 	if err != nil {
 		t.Fatalf("begin registration: %v", err)
 	}
@@ -271,7 +283,7 @@ func TestWebAuthnCorruptSessionDataIsRejected(t *testing.T) {
 	svc := newTestWebAuthnService(t, sessions, 10, user)
 	ctx := context.Background()
 
-	handle, _, err := svc.BeginRegistration(ctx, user.ID)
+	handle, _, err := svc.BeginRegistration(ctx, user.ID, testPassword, "")
 	if err != nil {
 		t.Fatalf("begin registration: %v", err)
 	}
@@ -304,7 +316,7 @@ func TestWebAuthnExpiredSessionIsRejected(t *testing.T) {
 	svc := newTestWebAuthnService(t, sessions, 10, user)
 	ctx := context.Background()
 
-	handle, _, err := svc.BeginRegistration(ctx, user.ID)
+	handle, _, err := svc.BeginRegistration(ctx, user.ID, testPassword, "")
 	if err != nil {
 		t.Fatalf("begin registration: %v", err)
 	}
@@ -329,11 +341,11 @@ func TestWebAuthnConcurrentCeremoniesForOneUser(t *testing.T) {
 			svc := newTestWebAuthnService(t, sessions, 10, user)
 			ctx := context.Background()
 
-			first, _, err := svc.BeginRegistration(ctx, user.ID)
+			first, _, err := svc.BeginRegistration(ctx, user.ID, testPassword, "")
 			if err != nil {
 				t.Fatalf("begin first: %v", err)
 			}
-			second, _, err := svc.BeginRegistration(ctx, user.ID)
+			second, _, err := svc.BeginRegistration(ctx, user.ID, testPassword, "")
 			if err != nil {
 				t.Fatalf("begin second: %v", err)
 			}
@@ -360,7 +372,7 @@ func TestWebAuthnRegistrationAndLoginDoNotInterfere(t *testing.T) {
 	svc := newTestWebAuthnService(t, sessions, 10, user)
 	ctx := context.Background()
 
-	regHandle, _, err := svc.BeginRegistration(ctx, user.ID)
+	regHandle, _, err := svc.BeginRegistration(ctx, user.ID, testPassword, "")
 	if err != nil {
 		t.Fatalf("begin registration: %v", err)
 	}
@@ -392,7 +404,7 @@ func TestWebAuthnOpenCeremoniesAreBoundedEvictingOldest(t *testing.T) {
 	var issued []string
 	for i := 0; i < maxOpen+1; i++ {
 		sessions.now = func() time.Time { return base.Add(time.Duration(len(issued)) * time.Minute) }
-		h, _, err := svc.BeginRegistration(ctx, user.ID)
+		h, _, err := svc.BeginRegistration(ctx, user.ID, testPassword, "")
 		if err != nil {
 			t.Fatalf("begin %d: %v", i, err)
 		}
@@ -421,13 +433,13 @@ func TestWebAuthnEvictionIsScopedToOneUser(t *testing.T) {
 	svc := newTestWebAuthnService(t, sessions, 1, victim, noisy)
 	ctx := context.Background()
 
-	victimHandle, _, err := svc.BeginRegistration(ctx, victim.ID)
+	victimHandle, _, err := svc.BeginRegistration(ctx, victim.ID, testPassword, "")
 	if err != nil {
 		t.Fatalf("begin victim: %v", err)
 	}
 	// A second user burning through ceremonies must not evict the first's.
 	for i := 0; i < 5; i++ {
-		if _, _, err := svc.BeginRegistration(ctx, noisy.ID); err != nil {
+		if _, _, err := svc.BeginRegistration(ctx, noisy.ID, testPassword, ""); err != nil {
 			t.Fatalf("begin noisy %d: %v", i, err)
 		}
 	}

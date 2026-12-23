@@ -165,6 +165,10 @@ func (m *mockUserRepoForSignature) Delete(ctx context.Context, id uuid.UUID) err
 	delete(m.users, id)
 	return nil
 }
+func (*mockUserRepoForSignature) ClaimReauthAttempt(context.Context, uuid.UUID, time.Time, int, time.Time) (bool, error) {
+	return true, nil
+}
+func (*mockUserRepoForSignature) ResetReauthAttempts(context.Context, uuid.UUID) error { return nil }
 func (*mockUserRepoForSignature) ClaimLoginAttempt(context.Context, uuid.UUID, time.Time, int, time.Time) (bool, error) {
 	return true, nil
 }

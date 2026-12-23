@@ -314,6 +314,10 @@ func (h *APIHandler) ChangePassword(c *gin.Context) {
 			h.sendCodedError(c, http.StatusUnauthorized, errcode.InvalidCredentials, "Current password is incorrect")
 			return
 		}
+		if errors.Is(err, service.ErrReauthLocked) {
+			h.sendReauthError(c, err)
+			return
+		}
 		if isPasswordPolicyError(err) {
 			h.sendError(c, http.StatusBadRequest, err.Error())
 			return
@@ -321,6 +325,8 @@ func (h *APIHandler) ChangePassword(c *gin.Context) {
 		h.sendError(c, http.StatusBadRequest, "Failed to change password")
 		return
 	}
+
+	h.sendPasswordChangedEmail(c.Request.Context(), userID, false)
 
 	c.Status(http.StatusNoContent)
 }
@@ -366,8 +372,7 @@ func (h *APIHandler) DeleteCurrentUser(c *gin.Context) {
 	}
 
 	if err := h.authService.DeleteUser(c.Request.Context(), userID, *req.Password); err != nil {
-		if errors.Is(err, service.ErrInvalidCredentials) || errors.Is(err, service.ErrPasswordNotSet) {
-			h.sendCodedError(c, http.StatusUnauthorized, errcode.InvalidCredentials, "Password is incorrect")
+		if h.sendReauthError(c, err) {
 			return
 		}
 		h.sendError(c, http.StatusInternalServerError, "Failed to delete account")
@@ -477,25 +482,9 @@ func (h *APIHandler) ResetPassword(c *gin.Context) {
 		return
 	}
 
-	h.sendPasswordChangedEmail(c.Request.Context(), result)
+	h.sendPasswordChangedEmail(c.Request.Context(), result.UserID, true)
 
 	c.Status(http.StatusNoContent)
-}
-
-// sendPasswordChangedEmail tells the account owner that their password was
-// reset. Errors are swallowed.
-func (h *APIHandler) sendPasswordChangedEmail(ctx context.Context, result *service.PasswordResetResult) {
-	if h.emailSender == nil || result == nil || result.Email == "" {
-		return
-	}
-	tmpl := emailpkg.Templates(result.Locale)
-	subject, body := tmpl.PasswordChanged(emailpkg.PasswordChangedParams{
-		UserName:         result.Name,
-		TwoFactorEnabled: result.TwoFactorEnabled,
-	})
-	_ = h.emailSender.SendMessage(ctx, emailpkg.Message{
-		To: result.Email, Subject: subject, HTMLBody: body, Type: emailpkg.TypePasswordChanged,
-	})
 }
 
 // isPasswordPolicyError reports whether err rejects a new password's length or strength.

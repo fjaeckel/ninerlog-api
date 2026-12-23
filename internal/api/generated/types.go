@@ -8983,6 +8983,9 @@ type PayloadTooLarge = Error
 // ProviderCredentialsRejected defines model for ProviderCredentialsRejected.
 type ProviderCredentialsRejected = Error
 
+// ReauthLocked defines model for ReauthLocked.
+type ReauthLocked = Error
+
 // RestoreRefused defines model for RestoreRefused.
 type RestoreRefused = Error
 
@@ -9213,6 +9216,15 @@ type WebauthnLoginVerifyJSONBody struct {
 
 	// SessionId Single-use ceremony handle returned from `/auth/webauthn/login/options`. Rejected if it has expired or has already been used.
 	SessionId string `json:"sessionId"`
+}
+
+// WebauthnRegisterOptionsJSONBody defines parameters for WebauthnRegisterOptions.
+type WebauthnRegisterOptionsJSONBody struct {
+	// CurrentPassword The user's current password
+	CurrentPassword string `json:"currentPassword"`
+
+	// TwoFactorCode TOTP code or an unused recovery code. Required when the account has two-factor authentication enabled.
+	TwoFactorCode *string `json:"twoFactorCode,omitempty"`
 }
 
 // WebauthnRegisterVerifyJSONBody defines parameters for WebauthnRegisterVerify.
@@ -9711,6 +9723,9 @@ type WebauthnLoginOptionsJSONRequestBody WebauthnLoginOptionsJSONBody
 
 // WebauthnLoginVerifyJSONRequestBody defines body for WebauthnLoginVerify for application/json ContentType.
 type WebauthnLoginVerifyJSONRequestBody WebauthnLoginVerifyJSONBody
+
+// WebauthnRegisterOptionsJSONRequestBody defines body for WebauthnRegisterOptions for application/json ContentType.
+type WebauthnRegisterOptionsJSONRequestBody WebauthnRegisterOptionsJSONBody
 
 // WebauthnRegisterVerifyJSONRequestBody defines body for WebauthnRegisterVerify for application/json ContentType.
 type WebauthnRegisterVerifyJSONRequestBody WebauthnRegisterVerifyJSONBody

@@ -111,7 +111,7 @@ TOKEN=$(mkuser "mr-$STAMP@example.com")
 
 begin_reg() { # <base> <token> -> prints sessionId
   curl -s -X POST "$1/auth/webauthn/register/options" -H "Authorization: Bearer $2" \
-    -H 'Content-Type: application/json' -d '{}' -o "$WORKDIR/opt.json"
+    -H 'Content-Type: application/json' -d "{\"currentPassword\":\"SecurePass123!\"}" -o "$WORKDIR/opt.json"
   jsonfield "$WORKDIR/opt.json" sessionId
 }
 finish_reg() { # <base> <token> <sessionId> -> prints body

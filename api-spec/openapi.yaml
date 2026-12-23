@@ -707,6 +707,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/CredentialRejected'
+        '429':
+          $ref: '#/components/responses/ReauthLocked'
         '503':
           $ref: '#/components/responses/LocalAuthDisabled'
 
@@ -819,10 +821,33 @@ paths:
       tags:
         - Authentication
       summary: Begin passkey registration
-      description: Returns WebAuthn `PublicKeyCredentialCreationOptions` plus an opaque session id used to verify the attestation.
+      description: |
+        Returns WebAuthn `PublicKeyCredentialCreationOptions` plus an opaque session id used to verify the attestation.
+
+        Requires the current password and, for an account with two-factor
+        authentication, a TOTP or recovery code. The account owner is mailed a
+        notice once the passkey is registered.
       operationId: webauthnRegisterOptions
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - currentPassword
+              properties:
+                currentPassword:
+                  type: string
+                  format: password
+                  description: The user's current password
+                twoFactorCode:
+                  type: string
+                  description: >-
+                    TOTP code or an unused recovery code. Required when the
+                    account has two-factor authentication enabled.
       responses:
         '200':
           description: Registration options
@@ -830,8 +855,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WebAuthnRegistrationOptions'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
-          $ref: '#/components/responses/Unauthorized'
+          description: >-
+            The session was refused (`session_invalid`), the password was wrong
+            (`invalid_credentials`), or the second factor is missing
+            (`two_factor_required`) or wrong (`invalid_two_factor_code`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/ReauthLocked'
         '503':
           description: >-
             Passkeys are unavailable: either WEBAUTHN_RP_ID is unset, or the
@@ -1109,6 +1145,8 @@ paths:
           description: 2FA disabled
         '401':
           $ref: '#/components/responses/CredentialRejected'
+        '429':
+          $ref: '#/components/responses/ReauthLocked'
         '503':
           $ref: '#/components/responses/LocalAuthDisabled'
 
@@ -1276,6 +1314,8 @@ paths:
           $ref: '#/components/responses/CredentialRejected'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/ReauthLocked'
 
     delete:
       tags:
@@ -1316,6 +1356,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/CredentialRejected'
+        '429':
+          $ref: '#/components/responses/ReauthLocked'
 
   /users/me/notifications:
     get:
@@ -14987,6 +15029,16 @@ components:
           example:
             error: Unauthorized
             code: session_invalid
+
+    ReauthLocked:
+      description: >-
+        Too many wrong passwords or two-factor codes, so confirming a change is
+        locked for 15 minutes, or the request rate limit was reached. The
+        session is untouched.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
 
     CredentialRejected:
       description: |

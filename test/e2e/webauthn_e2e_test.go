@@ -99,7 +99,7 @@ func TestWebAuthnEndpoints(t *testing.T) {
 			}
 		}
 
-		optsResp := client.POST("/auth/webauthn/register/options", nil)
+		optsResp := client.POST("/auth/webauthn/register/options", map[string]string{"currentPassword": "SecurePass123!"})
 		if optsResp.StatusCode != http.StatusOK && optsResp.StatusCode != http.StatusServiceUnavailable {
 			t.Fatalf("unexpected register/options status %d (body=%s)", optsResp.StatusCode, string(optsResp.Body))
 		}

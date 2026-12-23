@@ -50,8 +50,19 @@ func (h *APIHandler) WebauthnRegisterOptions(c *gin.Context) {
 		return
 	}
 
-	sessionID, options, err := h.webauthnService.BeginRegistration(c.Request.Context(), userID)
+	var req generated.WebauthnRegisterOptionsJSONRequestBody
+	if err := c.ShouldBindJSON(&req); err != nil || req.CurrentPassword == "" {
+		h.sendError(c, http.StatusBadRequest, "currentPassword is required to add a passkey")
+		return
+	}
+	twoFactorCode := ""
+	assignIfSet(&twoFactorCode, req.TwoFactorCode)
+
+	sessionID, options, err := h.webauthnService.BeginRegistration(c.Request.Context(), userID, req.CurrentPassword, twoFactorCode)
 	if err != nil {
+		if h.sendReauthError(c, err) {
+			return
+		}
 		h.sendError(c, http.StatusInternalServerError, "Failed to start passkey registration")
 		return
 	}
@@ -98,6 +109,8 @@ func (h *APIHandler) WebauthnRegisterVerify(c *gin.Context) {
 		}
 		return
 	}
+
+	h.sendPasskeyAddedEmail(c.Request.Context(), userID, cred)
 
 	c.JSON(http.StatusOK, webauthnCredentialToResponse(cred))
 }
