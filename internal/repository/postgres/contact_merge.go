@@ -259,14 +259,21 @@ func mergeFlights(ctx context.Context, db queryExecer, userID uuid.UUID, sourceI
 }
 
 // SharedFlightPairs returns the pairs of the user's contacts that are crew on
-// the same flight.
+// the same flight. An unlinked crew row counts for the contact of its name.
 func (r *ContactRepository) SharedFlightPairs(ctx context.Context, userID uuid.UUID) (map[repository.ContactPair]bool, error) {
 	rows, err := r.conn().QueryContext(ctx, `
+		WITH crew AS (
+			SELECT cm.flight_id, COALESCE(cm.contact_id, c.id) AS contact_id
+			FROM flights f
+			JOIN flight_crew_members cm ON cm.flight_id = f.id
+			LEFT JOIN contacts c
+				ON cm.contact_id IS NULL AND c.user_id = f.user_id
+				AND LOWER(TRIM(c.name)) = LOWER(TRIM(cm.name))
+			WHERE f.user_id = $1
+		)
 		SELECT DISTINCT a.contact_id, b.contact_id
-		FROM flights f
-		JOIN flight_crew_members a ON a.flight_id = f.id
-		JOIN flight_crew_members b ON b.flight_id = f.id AND a.contact_id < b.contact_id
-		WHERE f.user_id = $1`, userID)
+		FROM crew a
+		JOIN crew b ON b.flight_id = a.flight_id AND a.contact_id < b.contact_id`, userID)
 	if err != nil {
 		return nil, err
 	}

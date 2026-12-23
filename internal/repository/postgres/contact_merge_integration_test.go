@@ -350,14 +350,44 @@ func TestContactMergeIntegration(t *testing.T) {
 		}
 	})
 
+	t.Run("a rename and a merge of one contact do not deadlock", func(t *testing.T) {
+		for range 15 {
+			fx := setup(t)
+			start, done := make(chan struct{}), make(chan error, 2)
+			go func() {
+				<-start
+				_, err := svc.UpdateContact(ctx, &models.Contact{ID: fx.source.ID, Name: "Maier"}, fx.userID)
+				done <- err
+			}()
+			go func() {
+				<-start
+				_, err := svc.MergeContacts(ctx, fx.userID, fx.target.ID, []uuid.UUID{fx.source.ID}, models.ContactMergeOptions{})
+				done <- err
+			}()
+			close(start)
+			for range 2 {
+				if err := <-done; err != nil && !errors.Is(err, service.ErrContactNotFound) {
+					t.Fatalf("error = %v", err)
+				}
+			}
+		}
+	})
+
 	t.Run("lists the contacts that shared a flight", func(t *testing.T) {
 		fx := setup(t)
+		// The unlinked spelling on this flight stands for the first source.
+		if err := flightRepo.CreateWithCrew(ctx, reviewFlight(fx.userID, day, time.Time{}), []models.FlightCrewMember{
+			{Name: "meier", Role: models.CrewRolePIC}, {Name: "H. Meier", Role: models.CrewRoleSIC, ContactID: &fx.second.ID},
+		}); err != nil {
+			t.Fatal(err)
+		}
 		pairs, err := contactRepo.SharedFlightPairs(ctx, fx.userID)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(pairs) != 1 || !pairs[repository.NewContactPair(fx.second.ID, fx.target.ID)] {
-			t.Errorf("pairs = %v, want only the target and the second source", pairs)
+		if len(pairs) != 2 || !pairs[repository.NewContactPair(fx.second.ID, fx.target.ID)] ||
+			!pairs[repository.NewContactPair(fx.source.ID, fx.second.ID)] {
+			t.Errorf("pairs = %v, want the second source with the target and with the first source", pairs)
 		}
 	})
 

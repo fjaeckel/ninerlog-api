@@ -712,7 +712,7 @@ confirm and backup restore. So:
     screen.
   - Merging a contact into itself, or an empty or oversized list, is **400**. An id that is
     unknown or belongs to another user is **404**, and nothing is merged.
-- `GET /contacts/merge-suggestions` returns up to 50 pairs that look like the same person
+- `GET /contacts/merge-suggestions` returns up to 500 pairs that look like the same person
   (`target`, `source`, `reason`), the most certain first. It only suggests: a client lets the
   pilot confirm each pair through the merge endpoint and then asks again. Dismissed pairs are
   not stored.

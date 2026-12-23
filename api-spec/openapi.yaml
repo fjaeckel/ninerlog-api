@@ -4950,7 +4950,7 @@ paths:
       summary: Suggest contacts to merge
       description: |
         Returns pairs of contacts that look like the same person, the most
-        certain first, at most 50. Names are compared ignoring case, accents,
+        certain first, at most 500. Names are compared ignoring case, accents,
         punctuation, academic titles and word order. Two contacts that were
         crew on the same flight are never suggested.
 

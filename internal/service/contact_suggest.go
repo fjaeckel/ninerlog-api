@@ -14,7 +14,7 @@ import (
 
 const (
 	// maxMergeSuggestions is the most pairs suggestMerges returns.
-	maxMergeSuggestions = 50
+	maxMergeSuggestions = 500
 	// maxMergeComparisons bounds the pairs suggestMerges compares.
 	maxMergeComparisons = 500_000
 	// maxNameTokens is the most words of a name that are compared.
