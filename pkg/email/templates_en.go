@@ -134,13 +134,59 @@ your password stays unchanged.</p>
 		if p.TwoFactorEnabled {
 			twoFactorNote = "<p>Two-factor authentication is still enabled on your account and was not changed.</p>"
 		}
+		how := "changed in the account settings"
+		if p.ViaReset {
+			how = "reset using a password reset link"
+		}
+		passkeyNote := ""
+		if p.PasskeyCount > 0 {
+			passkeyNote = fmt.Sprintf("<p>Passkeys that can still sign in to your account: %d. Check them in your security settings and remove any you do not recognise.</p>\n", p.PasskeyCount)
+		}
 		body := fmt.Sprintf(`<h2>Password Changed</h2>
 <p>Hi %s,</p>
-<p>The password for your NinerLog account was just reset using a password reset link.
+<p>The password for your NinerLog account was just %s.
 You have been signed out on all devices.</p>
-%s<p><strong>If this wasn't you</strong>, reset your password again immediately from the
+%s%s<p><strong>If this wasn't you</strong>, reset your password again immediately from the
 sign-in page and contact your NinerLog administrator.</p>
-<p>— NinerLog</p>`, html.EscapeString(p.UserName), twoFactorNote)
+<p>— NinerLog</p>`, html.EscapeString(p.UserName), how, twoFactorNote, passkeyNote)
+		return subject, body
+	},
+
+	EmailChanged: func(p EmailChangedParams) (string, string) {
+		subject := "NinerLog: Your email address was changed"
+		body := fmt.Sprintf(`<h2>Email Address Changed</h2>
+<p>Hi %s,</p>
+<p>The email address of your NinerLog account was just changed in the account settings.
+This address can no longer be used to sign in.</p>
+<p><strong>If this wasn't you</strong>, contact your NinerLog administrator immediately.</p>
+<p>— NinerLog</p>`, html.EscapeString(p.UserName))
+		return subject, body
+	},
+
+	TwoFactorDisabled: func(p TwoFactorDisabledParams) (string, string) {
+		subject := "NinerLog: Two-factor authentication was turned off"
+		body := fmt.Sprintf(`<h2>Two-Factor Authentication Turned Off</h2>
+<p>Hi %s,</p>
+<p>Two-factor authentication was just turned off in your account settings. Signing in no
+longer asks for an authenticator code, and your recovery codes are no longer valid.</p>
+<p><strong>If this wasn't you</strong>, reset your password immediately from the sign-in page,
+turn two-factor authentication on again and contact your NinerLog administrator.</p>
+<p>— NinerLog</p>`, html.EscapeString(p.UserName))
+		return subject, body
+	},
+
+	PasskeyAdded: func(p PasskeyAddedParams) (string, string) {
+		subject := "NinerLog: A passkey was added to your account"
+		label := ""
+		if p.Label != "" {
+			label = fmt.Sprintf("<p>Name: <strong>%s</strong></p>\n", html.EscapeString(p.Label))
+		}
+		body := fmt.Sprintf(`<h2>Passkey Added</h2>
+<p>Hi %s,</p>
+<p>A new passkey can now sign in to your NinerLog account.</p>
+%s<p><strong>If this wasn't you</strong>, remove the passkey in your security settings, then reset
+your password from the sign-in page. A password reset alone does not remove passkeys.</p>
+<p>— NinerLog</p>`, html.EscapeString(p.UserName), label)
 		return subject, body
 	},
 

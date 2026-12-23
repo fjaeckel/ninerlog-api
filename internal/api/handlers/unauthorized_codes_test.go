@@ -151,6 +151,7 @@ func TestUnauthorizedCodes_Inventory(t *testing.T) {
 		"Invalid 2FA code":                                  errcode.InvalidTwoFactorCode,
 		"Invalid two-factor code":                           errcode.InvalidTwoFactorCode,
 		"This account uses two-factor authentication. Enter a code from your authenticator app or one of your recovery codes to reset the password.": errcode.TwoFactorRequired,
+		"Enter a code from your authenticator app or one of your recovery codes.":                                                                    errcode.TwoFactorRequired,
 		"Invalid provider credentials": errcode.InvalidProviderCredentials,
 	}
 	codeNames := map[string]string{

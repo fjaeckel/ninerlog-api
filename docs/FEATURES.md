@@ -25,7 +25,11 @@ token/2FA/WebAuthn deep-dive.
   and the owner is mailed a "your password was changed" notice either way. See
   [AUTHENTICATION.md](./AUTHENTICATION.md#password-reset).
 - **Brute-force protection** — failed logins increment `FailedLoginAttempts`; after the
-  threshold the account is locked (`LockedUntil`).
+  threshold the account is locked (`LockedUntil`). Password confirmations inside a session
+  have a [separate lockout](./AUTHENTICATION.md#password-confirmation-lockout).
+- **Security notices** — the owner is mailed when the password or email address changes, 2FA is
+  turned off or a passkey is added. See
+  [AUTHENTICATION.md](./AUTHENTICATION.md#security-notices).
 - **Display preferences** — `PATCH /users/me` stores how a client should present the
   logbook: time format, date format, clock format, decimal separator, interface language,
   whether logbook terms (flight-time columns, pilot functions, crew roles) stay in English
@@ -51,7 +55,8 @@ startup (see [AUTHENTICATION.md](./AUTHENTICATION.md#secret-storage)).
 
 ### WebAuthn / passkeys
 Optional (enabled when `WEBAUTHN_RP_ID` is set). Registration and login each use an
-**options → verify** ceremony; credentials can be listed and deleted. Implemented in
+**options → verify** ceremony; credentials can be listed and deleted. Adding one requires the
+current password and, with 2FA enabled, a second factor. Implemented in
 `internal/service/webauthn.go` using `go-webauthn/webauthn`, with credential and session
 repositories (`internal/repository/postgres/webauthn.go`). Transient ceremony state lives
 in `WebAuthnSession`; persisted passkeys in `WebAuthnCredential`.

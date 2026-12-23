@@ -139,13 +139,61 @@ E-Mail ignorieren — Ihr Passwort bleibt unverändert.</p>
 		if p.TwoFactorEnabled {
 			twoFactorNote = "<p>Die Zwei-Faktor-Authentifizierung ist weiterhin für Ihr Konto aktiviert und wurde nicht verändert.</p>"
 		}
+		how := "in den Kontoeinstellungen"
+		if p.ViaReset {
+			how = "über einen Link zum Zurücksetzen"
+		}
+		passkeyNote := ""
+		if p.PasskeyCount > 0 {
+			passkeyNote = fmt.Sprintf("<p>Passkeys, mit denen weiterhin eine Anmeldung möglich ist: %d. Prüfen Sie sie in den Sicherheitseinstellungen und entfernen Sie alle, die Sie nicht kennen.</p>\n", p.PasskeyCount)
+		}
 		body := fmt.Sprintf(`<h2>Passwort geändert</h2>
 <p>Hallo %s,</p>
-<p>Das Passwort Ihres NinerLog-Kontos wurde soeben über einen Link zum Zurücksetzen geändert.
+<p>Das Passwort Ihres NinerLog-Kontos wurde soeben %s geändert.
 Sie wurden auf allen Geräten abgemeldet.</p>
-%s<p><strong>Falls Sie das nicht waren</strong>, setzen Sie Ihr Passwort umgehend erneut über die
+%s%s<p><strong>Falls Sie das nicht waren</strong>, setzen Sie Ihr Passwort umgehend erneut über die
 Anmeldeseite zurück und wenden Sie sich an Ihren NinerLog-Administrator.</p>
-<p>— NinerLog</p>`, html.EscapeString(p.UserName), twoFactorNote)
+<p>— NinerLog</p>`, html.EscapeString(p.UserName), how, twoFactorNote, passkeyNote)
+		return subject, body
+	},
+
+	EmailChanged: func(p EmailChangedParams) (string, string) {
+		subject := "NinerLog: Ihre E-Mail-Adresse wurde geändert"
+		body := fmt.Sprintf(`<h2>E-Mail-Adresse geändert</h2>
+<p>Hallo %s,</p>
+<p>Die E-Mail-Adresse Ihres NinerLog-Kontos wurde soeben in den Kontoeinstellungen geändert.
+Mit dieser Adresse ist keine Anmeldung mehr möglich.</p>
+<p><strong>Falls Sie das nicht waren</strong>, wenden Sie sich umgehend an Ihren NinerLog-Administrator.</p>
+<p>— NinerLog</p>`, html.EscapeString(p.UserName))
+		return subject, body
+	},
+
+	TwoFactorDisabled: func(p TwoFactorDisabledParams) (string, string) {
+		subject := "NinerLog: Zwei-Faktor-Authentifizierung wurde deaktiviert"
+		body := fmt.Sprintf(`<h2>Zwei-Faktor-Authentifizierung deaktiviert</h2>
+<p>Hallo %s,</p>
+<p>Die Zwei-Faktor-Authentifizierung wurde soeben in Ihren Kontoeinstellungen deaktiviert. Bei der
+Anmeldung wird kein Authenticator-Code mehr abgefragt, und Ihre Wiederherstellungscodes sind ungültig.</p>
+<p><strong>Falls Sie das nicht waren</strong>, setzen Sie Ihr Passwort umgehend über die Anmeldeseite
+zurück, aktivieren Sie die Zwei-Faktor-Authentifizierung erneut und wenden Sie sich an Ihren
+NinerLog-Administrator.</p>
+<p>— NinerLog</p>`, html.EscapeString(p.UserName))
+		return subject, body
+	},
+
+	PasskeyAdded: func(p PasskeyAddedParams) (string, string) {
+		subject := "NinerLog: Ihrem Konto wurde ein Passkey hinzugefügt"
+		label := ""
+		if p.Label != "" {
+			label = fmt.Sprintf("<p>Name: <strong>%s</strong></p>\n", html.EscapeString(p.Label))
+		}
+		body := fmt.Sprintf(`<h2>Passkey hinzugefügt</h2>
+<p>Hallo %s,</p>
+<p>Mit einem neuen Passkey ist ab sofort die Anmeldung an Ihrem NinerLog-Konto möglich.</p>
+%s<p><strong>Falls Sie das nicht waren</strong>, entfernen Sie den Passkey in den Sicherheitseinstellungen
+und setzen Sie danach Ihr Passwort über die Anmeldeseite zurück. Das Zurücksetzen des Passworts
+allein entfernt keine Passkeys.</p>
+<p>— NinerLog</p>`, html.EscapeString(p.UserName), label)
 		return subject, body
 	},
 

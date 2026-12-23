@@ -45,13 +45,15 @@ flowchart TD
 
 ## Core entities
 
-### User (`internal/models/user.go`, migrations 1, 11, 26, 28, 34, 35, 40, 45, 50, 74, 78, 79)
+### User (`internal/models/user.go`, migrations 1, 11, 26, 28, 34, 35, 40, 45, 50, 74, 78, 79, 85, 86)
 
 The account holder. Notable fields:
 
 - Identity: `Email`, `PasswordHash` (bcrypt; never serialized), `Name`.
 - Verification & security: `EmailVerified`, `TwoFactorEnabled`, `TwoFactorSecret`,
   `RecoveryCodes`, `FailedLoginAttempts`, `LockedUntil`, `Disabled`, `LastLoginAt`.
+  `users.reauth_failed_attempts` and `users.reauth_locked_until` (migration 86) exist only in
+  the database; see [AUTHENTICATION.md](AUTHENTICATION.md#password-confirmation-lockout).
   `LastLoginAt` is written by every path that issues a session — password login,
   the 2FA second factor, passkeys and OIDC — but not by a token refresh or the
   verification link, which starts no session. See

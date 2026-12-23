@@ -286,6 +286,36 @@ func (r *UserRepository) ResetFailedLoginAttempts(ctx context.Context, id uuid.U
 	return err
 }
 
+// ClaimReauthAttempt counts one attempt and sets the lock in a single
+// conditional UPDATE.
+func (r *UserRepository) ClaimReauthAttempt(ctx context.Context, id uuid.UUID, now time.Time, maxAttempts int, lockUntil time.Time) (bool, error) {
+	query := `
+		UPDATE users
+		SET reauth_failed_attempts = CASE WHEN reauth_locked_until IS NOT NULL THEN 1 ELSE reauth_failed_attempts + 1 END,
+		    reauth_locked_until = CASE
+		        WHEN (CASE WHEN reauth_locked_until IS NOT NULL THEN 1 ELSE reauth_failed_attempts + 1 END) >= $3
+		        THEN $4::timestamptz
+		        ELSE NULL
+		    END
+		WHERE id = $2 AND (reauth_locked_until IS NULL OR reauth_locked_until <= $1)
+	`
+	res, err := r.db.ExecContext(ctx, query, now, id, maxAttempts, lockUntil)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return n == 1, nil
+}
+
+func (r *UserRepository) ResetReauthAttempts(ctx context.Context, id uuid.UUID) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE users SET reauth_failed_attempts = 0, reauth_locked_until = NULL WHERE id = $1`, id)
+	return err
+}
+
 // UpdateLastLogin stamps the moment a session was handed out. A missing row
 // is not an error.
 func (r *UserRepository) UpdateLastLogin(ctx context.Context, id uuid.UUID, at time.Time) error {

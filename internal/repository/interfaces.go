@@ -36,6 +36,13 @@ type UserRepository interface {
 	// ResetFailedLoginAttempts resets the failed login counter to 0
 	ResetFailedLoginAttempts(ctx context.Context, id uuid.UUID) error
 
+	// ClaimReauthAttempt is ClaimLoginAttempt for the counter of password
+	// confirmations inside a signed-in session.
+	ClaimReauthAttempt(ctx context.Context, id uuid.UUID, now time.Time, maxAttempts int, lockUntil time.Time) (bool, error)
+
+	// ResetReauthAttempts clears the password-confirmation counter and lock.
+	ResetReauthAttempts(ctx context.Context, id uuid.UUID) error
+
 	// UpdateLastLogin stamps the last successful login.
 	UpdateLastLogin(ctx context.Context, id uuid.UUID, at time.Time) error
 

@@ -17,6 +17,9 @@ import (
 
 // mock2FAUserRepo implements repository.UserRepository for 2FA tests
 type mock2FAUserRepo struct {
+	reauthAttempts    int
+	reauthLockedUntil time.Time
+
 	users map[uuid.UUID]*models.User
 }
 
@@ -61,6 +64,24 @@ func (m *mock2FAUserRepo) Update(ctx context.Context, user *models.User) error {
 
 func (m *mock2FAUserRepo) Delete(ctx context.Context, id uuid.UUID) error {
 	delete(m.users, id)
+	return nil
+}
+
+func (m *mock2FAUserRepo) ClaimReauthAttempt(_ context.Context, id uuid.UUID, now time.Time, maxAttempts int, lockUntil time.Time) (bool, error) {
+	if m.reauthLockedUntil.After(now) {
+		return false, nil
+	}
+	m.reauthAttempts++
+	if m.reauthAttempts >= maxAttempts {
+		m.reauthAttempts = 0
+		m.reauthLockedUntil = lockUntil
+	}
+	return true, nil
+}
+
+func (m *mock2FAUserRepo) ResetReauthAttempts(context.Context, uuid.UUID) error {
+	m.reauthAttempts = 0
+	m.reauthLockedUntil = time.Time{}
 	return nil
 }
 

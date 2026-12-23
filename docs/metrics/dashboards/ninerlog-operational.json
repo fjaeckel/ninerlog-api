@@ -848,9 +848,9 @@
       ]
     },
     {
-      "title": "Token Refresh & 2FA",
+      "title": "Token Refresh, 2FA & Password Confirmation",
       "type": "timeseries",
-      "description": "auth_token_refresh_total and auth_2fa_attempts_total, neither of which was previously charted. A climbing refresh 'invalid' rate means sessions are being dropped.",
+      "description": "auth_token_refresh_total and auth_2fa_attempts_total, plus auth_reauth_attempts_total. A climbing refresh 'invalid' rate means sessions are being dropped.",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -898,6 +898,14 @@
           },
           "expr": "sum by (result) (rate(auth_2fa_attempts_total{job=\"$job\"}[5m]))",
           "legendFormat": "2fa \u00b7 {{result}}"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum by (result) (rate(auth_reauth_attempts_total{job=\"$job\"}[5m]))",
+          "legendFormat": "confirm \u00b7 {{result}}"
         }
       ]
     },

@@ -88,13 +88,14 @@ func (h *APIHandler) Disable2FA(c *gin.Context) {
 	}
 
 	if err := h.twoFactorService.Disable(c.Request.Context(), userID, req.Password); err != nil {
-		if errors.Is(err, service.ErrInvalidCredentials) {
-			h.sendCodedError(c, http.StatusUnauthorized, errcode.InvalidCredentials, "Password is incorrect")
+		if h.sendReauthError(c, err) {
 			return
 		}
 		h.sendError(c, http.StatusBadRequest, "Failed to disable 2FA")
 		return
 	}
+
+	h.sendTwoFactorDisabledEmail(c.Request.Context(), userID)
 
 	c.Status(http.StatusNoContent)
 }

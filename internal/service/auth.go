@@ -571,21 +571,11 @@ func (s *AuthService) ResetPassword(ctx context.Context, token, newPassword, two
 		return nil, err
 	}
 
-	if user.TwoFactorEnabled {
-		if strings.TrimSpace(twoFactorCode) == "" {
-			return nil, ErrTwoFactorRequired
-		}
-		if s.twoFactor == nil {
-			return nil, ErrTwoFactorUnavailable
-		}
-		valid, err := s.twoFactor.ValidateTOTP(ctx, user.ID, twoFactorCode)
-		if err != nil {
-			return nil, err
-		}
-		if !valid {
-			return nil, ErrInvalidTOTPCode
-		}
+	if err := s.checkSecondFactor(ctx, user, twoFactorCode); err != nil {
+		return nil, err
+	}
 
+	if user.TwoFactorEnabled {
 		// Re-read the user: validating may have consumed a recovery code and
 		// cleared the failed-attempt counter.
 		user, err = s.userRepo.GetByID(ctx, resetToken.UserID)
@@ -772,10 +762,7 @@ func (s *AuthService) VerifyPassword(ctx context.Context, userID uuid.UUID, pass
 	if err != nil {
 		return err
 	}
-	if err := hash.ComparePassword(user.PasswordHash, password); err != nil {
-		return ErrInvalidCredentials
-	}
-	return nil
+	return confirmPassword(ctx, s.userRepo, user, password)
 }
 
 // CreateEmailVerificationToken mints a fresh verification token for a user
@@ -791,7 +778,7 @@ func (s *AuthService) ChangePassword(ctx context.Context, userID uuid.UUID, curr
 		return err
 	}
 
-	if err := checkCurrentPassword(user, currentPassword); err != nil {
+	if err := confirmPassword(ctx, s.userRepo, user, currentPassword); err != nil {
 		return err
 	}
 
@@ -815,7 +802,7 @@ func (s *AuthService) DeleteUser(ctx context.Context, userID uuid.UUID, password
 		return err
 	}
 
-	if err := checkCurrentPassword(user, password); err != nil {
+	if err := confirmPassword(ctx, s.userRepo, user, password); err != nil {
 		return err
 	}
 
@@ -853,17 +840,6 @@ func checkSingleUseToken(used bool, expiresAt time.Time) error {
 	}
 	if expiresAt.Before(time.Now()) {
 		return ErrTokenExpired
-	}
-	return nil
-}
-
-// checkCurrentPassword returns ErrPasswordNotSet or ErrInvalidCredentials unless password matches user's hash.
-func checkCurrentPassword(user *models.User, password string) error {
-	if !user.HasPassword() {
-		return ErrPasswordNotSet
-	}
-	if err := hash.ComparePassword(user.PasswordHash, password); err != nil {
-		return ErrInvalidCredentials
 	}
 	return nil
 }

@@ -99,7 +99,7 @@ refresh 401s) handles all of them. When the session state cannot be read at all,
 every client out.
 
 **Not every 401 refuses the session.** Some requests carry a credential of their own — the
-current password on change password, change email, delete account and disable 2FA; a passkey;
+current password on change password, change email, delete account, disable 2FA and add a passkey; a passkey;
 an OIDC sign-in code; a backup provider's keys — and a wrong one answers `401` too. Every 401
 therefore carries a machine-readable `code`, and clients branch on it, never on the English
 sentence:

@@ -445,9 +445,12 @@ Requires authentication.
 access tokens go with them: the other device stops working on its next request, not when its
 token expires.
 
+The owner is mailed a **"Your password was changed"** notice; see
+[security notices](#security-notices).
+
 **Errors:** `401` wrong current password (`code: invalid_credentials` — the session is
-untouched), `400` new password fails the
-[password policy](#password-policy).
+untouched), `429` [password confirmation locked](#password-confirmation-lockout), `400` new
+password fails the [password policy](#password-policy).
 
 ---
 
@@ -603,7 +606,9 @@ Requires authentication.
 { "password": "currentpassword" }
 ```
 
-**204 No Content.** Clears the TOTP secret and all recovery codes.
+**204 No Content.** Clears the TOTP secret and all recovery codes, and mails the owner a
+[security notice](#security-notices). Wrong passwords count toward the
+[password confirmation lockout](#password-confirmation-lockout).
 
 ### Secret storage
 
@@ -649,6 +654,31 @@ A successful passkey login counts as two-factor and skips the 2FA challenge.
 
 Each ceremony is two requests — `options` (begin) then `verify` (finish) — bound
 together by a **single-use ceremony handle** returned as `sessionId`.
+
+### Adding a passkey
+
+A passkey signs in without a password or 2FA code, so `register/options` asks for both
+again before it starts a ceremony:
+
+```json
+{ "currentPassword": "currentpassword", "twoFactorCode": "123456" }
+```
+
+`twoFactorCode` is needed only when the account has 2FA enabled and takes a TOTP code or
+an unused recovery code. Clients should send the password first and ask for the code after
+a `two_factor_required` response.
+
+| Status | `code` | Meaning |
+|---|---|---|
+| `400` | — | No `currentPassword` was sent |
+| `401` | `invalid_credentials` | The password was wrong |
+| `401` | `two_factor_required` | Account has 2FA enabled and no code was supplied |
+| `401` | `invalid_two_factor_code` | The TOTP or recovery code was wrong |
+| `429` | — | [Password confirmation](#password-confirmation-lockout) or the [account](#account-lockout) is locked |
+
+Once the passkey is registered, the owner is mailed a [security notice](#security-notices).
+Changing or resetting the password does not remove passkeys; that notice says how many can
+still sign in.
 
 ### Ceremony state
 
@@ -704,7 +734,7 @@ the cap — they are bounded by the `auth` rate limit, the TTL, and the cleanup 
 
 | Endpoint | Auth | Notes |
 |---|---|---|
-| `POST /api/v1/auth/webauthn/register/options` | Bearer | Returns `sessionId` + `publicKey` |
+| `POST /api/v1/auth/webauthn/register/options` | Bearer | Takes `currentPassword`, `twoFactorCode` with 2FA → `sessionId` + `publicKey` |
 | `POST /api/v1/auth/webauthn/register/verify` | Bearer | Takes `sessionId`, `response`, optional `label` |
 | `POST /api/v1/auth/webauthn/login/options` | Public | Omit `email` for discoverable login |
 | `POST /api/v1/auth/webauthn/login/verify` | Public | Takes `sessionId`, `response` → token pair |
@@ -826,6 +856,36 @@ checked, in one conditional `UPDATE`, so parallel requests cannot get past the t
 either.
 
 Locked accounts receive `429` with `"Account temporarily locked..."`. An admin can unlock accounts via `POST /api/v1/admin/users/{userId}/unlock`.
+
+### Password confirmation lockout
+
+Changing the password or email address, disabling 2FA, deleting the account and adding a
+passkey ask a signed-in user for their password again. Those checks have a counter of their
+own, shared between them (`users.reauth_failed_attempts`, `users.reauth_locked_until`):
+
+- **Threshold:** 5 wrong passwords in a row lock all of these operations for 15 minutes,
+  with `429`.
+- **Reset:** a correct password, the lock expiring, or an admin unlock.
+- **Separate from the login lockout** in both directions: failed logins from outside do not
+  stop a signed-in owner from changing their password, and guesses inside a session do not
+  stop the owner from signing in elsewhere.
+
+`auth_reauth_attempts_total` counts the outcomes.
+
+---
+
+## Security notices
+
+Mailed to the account owner, in their preferred language. A failed send never fails the
+operation.
+
+| Event | Sent to |
+|---|---|
+| Password changed in the settings, or reset | The account address |
+| Email address changed | The **previous** address, if it was verified |
+| 2FA disabled by the user | The account address |
+| 2FA cleared by an admin | The account address |
+| Passkey added | The account address |
 
 ---
 

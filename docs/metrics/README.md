@@ -53,6 +53,7 @@ The API exposes Prometheus metrics at `GET /metrics` (no auth). Disable with
 | `auth_login_attempts_total` | Counter | `result` | `success`, `invalid_credentials`, `account_locked`, `account_disabled`, `2fa_required`, `email_not_verified`, `error` |
 | `auth_token_refresh_total` | Counter | `result` | `success`, `invalid` |
 | `auth_2fa_attempts_total` | Counter | `result` | `success`, `invalid_token`, `invalid_code` |
+| `auth_reauth_attempts_total` | Counter | `result` | `success`, `invalid_password`, `locked` |
 
 ### Application & health
 
