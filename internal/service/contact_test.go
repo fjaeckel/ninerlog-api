@@ -22,6 +22,12 @@ type mockContactRepo struct {
 	crewRenames int
 	// lookups counts GetByExactName calls.
 	lookups int
+	// mergeSources, mergeOptions and mergeReason record the last Merge call;
+	// mergeErr is what it returns.
+	mergeSources []uuid.UUID
+	mergeOptions models.ContactMergeOptions
+	mergeReason  string
+	mergeErr     error
 }
 
 func newMockContactRepo() *mockContactRepo {
@@ -66,6 +72,14 @@ func (m *mockContactRepo) UpdateWithCrewRename(ctx context.Context, c *models.Co
 		return 0, err
 	}
 	return m.crewRenames, nil
+}
+
+func (m *mockContactRepo) Merge(_ context.Context, userID, targetID uuid.UUID, sourceIDs []uuid.UUID, opts models.ContactMergeOptions, reason string) (*models.ContactMergeResult, error) {
+	m.mergeSources, m.mergeOptions, m.mergeReason = sourceIDs, opts, reason
+	if m.mergeErr != nil {
+		return nil, m.mergeErr
+	}
+	return &models.ContactMergeResult{Contact: m.contacts[targetID], ContactsMerged: len(sourceIDs), DryRun: opts.DryRun}, nil
 }
 
 func (m *mockContactRepo) RolesByContact(ctx context.Context, userID uuid.UUID) (map[uuid.UUID][]string, error) {

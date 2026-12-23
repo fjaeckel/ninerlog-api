@@ -145,6 +145,12 @@ migration and troubleshooting: [OIDC.md](./OIDC.md).
   Editing follows the link. Renaming a contact rewrites the crew entries on the user's
   unsigned flights so a corrected spelling reaches the logbook, and stops at flights
   carrying a completed instructor signature, whose crew names are attested content.
+  Two spellings of one person ("Meier", "Hans Meier") are combined with
+  `POST /contacts/{id}/merge`. The crew entries of the merged contacts take the surviving
+  contact's name and link, its blank fields are filled from the others, and the others are
+  deleted. Free-text instructor names follow on request, and a dry run previews the counts.
+  Signed flights keep the names they were signed with, and only their link moves, so the
+  crew analytics still show one person.
   Deleting a contact removes only the address-book entry: the crew entry keeps the name
   it was logged with, so nothing in the logbook changes and the delete is always allowed.
 

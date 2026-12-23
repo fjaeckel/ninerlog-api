@@ -453,6 +453,13 @@ type ContactRepository interface {
 	// reason is recorded on the flight revisions the rewrite produces, under
 	// the contact_rename change source.
 	UpdateWithCrewRename(ctx context.Context, contact *models.Contact, reason string) (int, error)
+	// Merge folds the source contacts into the target in one transaction and
+	// deletes them. Signed flights keep their crew and instructor names.
+	// ErrNotFound is returned unless the user owns the target and every
+	// source. sourceIDs must be distinct and must not contain targetID.
+	// reason is recorded on the flight revisions the merge produces, under
+	// the contact_rename change source.
+	Merge(ctx context.Context, userID, targetID uuid.UUID, sourceIDs []uuid.UUID, opts models.ContactMergeOptions, reason string) (*models.ContactMergeResult, error)
 	// RolesByContact maps each of the user's contacts to the distinct crew
 	// roles it has been logged in, most-used first.
 	RolesByContact(ctx context.Context, userID uuid.UUID) (map[uuid.UUID][]string, error)

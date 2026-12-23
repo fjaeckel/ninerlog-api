@@ -236,6 +236,9 @@ type ServerInterface interface {
 	// UpdateContact Update a contact
 	// (PUT /contacts/{contactId})
 	UpdateContact(c *gin.Context, contactId openapi_types.UUID)
+	// MergeContacts Merge contacts into one
+	// (POST /contacts/{contactId}/merge)
+	MergeContacts(c *gin.Context, contactId openapi_types.UUID)
 	// ListCredentials List credentials
 	// (GET /credentials)
 	ListCredentials(c *gin.Context, params ListCredentialsParams)
@@ -2103,6 +2106,31 @@ func (siw *ServerInterfaceWrapper) UpdateContact(c *gin.Context) {
 	}
 
 	siw.Handler.UpdateContact(c, contactId)
+}
+
+// MergeContacts operation middleware
+func (siw *ServerInterfaceWrapper) MergeContacts(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "contactId" -------------
+	var contactId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "contactId", c.Param("contactId"), &contactId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter contactId: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.MergeContacts(c, contactId)
 }
 
 // ListCredentials operation middleware
@@ -4971,6 +4999,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.DELETE(options.BaseURL+"/contacts/:contactId", wrapper.DeleteContact)
 	router.GET(options.BaseURL+"/contacts/:contactId", wrapper.GetContact)
 	router.PUT(options.BaseURL+"/contacts/:contactId", wrapper.UpdateContact)
+	router.POST(options.BaseURL+"/contacts/:contactId/merge", wrapper.MergeContacts)
 	router.DELETE(options.BaseURL+"/flights/delete-all", wrapper.DeleteAllFlights)
 	router.DELETE(options.BaseURL+"/users/me/data", wrapper.DeleteAllUserData)
 	router.GET(options.BaseURL+"/users/me/data", wrapper.ExportUserData)

@@ -337,12 +337,17 @@ constraint across `(flight_id, contact_id)`: the same person may hold several ro
 flight.
 
 `name` is denormalised — it is the name **as logged**, and it is what exports and
-PIC-of-record resolution read. Two consequences:
+PIC-of-record resolution read. Consequences:
 
 - Renaming a contact rewrites `name` on the crew rows that reference it, so correcting a
   misspelling also corrects the logbook. Rows belonging to flights with a completed
   instructor signature are excluded, exactly as the bulk aircraft-registration rename is
   (`ContactRepository.UpdateWithCrewRename`).
+- Merging contacts (`ContactRepository.Merge`) moves `contact_id` to the surviving contact on
+  the crew rows and `flight_signatures` rows of the merged ones, before deleting them. Crew
+  rows of unsigned flights also take its `name`, including unlinked rows logged under a
+  merged contact's name, and a row that then repeats the same person, name and role on one
+  flight is removed. Crew rows of signed flights keep their `name`.
 - Deleting a contact sets `contact_id` to NULL and leaves `name` untouched, so no logbook
   content is lost. Deleting is therefore always permitted.
 

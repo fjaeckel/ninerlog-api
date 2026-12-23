@@ -4985,7 +4985,8 @@ paths:
         reports how many crew entries were rewritten.
 
         Renaming onto a name another contact already holds returns 409;
-        contacts are not merged implicitly.
+        contacts are not merged implicitly. Use
+        `POST /contacts/{contactId}/merge` to combine two people.
       operationId: updateContact
       security:
         - bearerAuth: []
@@ -5046,6 +5047,62 @@ paths:
       responses:
         '204':
           description: Contact deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /contacts/{contactId}/merge:
+    post:
+      tags:
+        - Contacts
+      summary: Merge contacts into one
+      description: |
+        Merges the source contacts into the contact in the path, which keeps
+        its id and name. Everything happens in one transaction.
+
+        - Crew entries of each source are linked to the target and take its
+          name. Unlinked crew entries logged under a source's name are
+          included. An entry that then repeats the person in the same role on
+          the same flight is removed.
+        - Blank email, phone and notes on the target are filled from the
+          sources, in the order given. A value the target already has is never
+          overwritten.
+        - The sources are deleted and appear in `GET /sync/deletions`.
+
+        Flights carrying a completed instructor signature keep the crew and
+        instructor names they were signed with and are counted in
+        `signedFlightsSkipped`. Only the `contactId` of their crew entries
+        moves to the target.
+
+        With `dryRun` nothing is stored: the response shows the merged contact
+        and the counts the same request would produce.
+      operationId: mergeContacts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: contactId
+          in: path
+          required: true
+          description: The contact to keep
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactMergeRequest'
+      responses:
+        '200':
+          description: Contacts merged, or the preview of a merge when `dryRun` is set
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactMergeResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -10177,6 +10234,63 @@ components:
           type: [string, 'null']
         notes:
           type: [string, 'null']
+
+    ContactMergeRequest:
+      type: object
+      required:
+        - sourceIds
+      properties:
+        sourceIds:
+          type: array
+          description: Contacts to merge into the target and delete. Repeated ids count once.
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+            format: uuid
+        rewriteInstructorNames:
+          type: boolean
+          default: false
+          description: |
+            Also rewrite the free-text `instructorName` of unsigned flights
+            that matches a source's name, ignoring case and surrounding
+            whitespace.
+        dryRun:
+          type: boolean
+          default: false
+          description: Report the outcome without storing anything.
+
+    ContactMergeResult:
+      type: object
+      required:
+        - contact
+        - contactsMerged
+        - crewEntriesUpdated
+        - instructorNamesUpdated
+        - flightsUpdated
+        - signedFlightsSkipped
+        - dryRun
+      properties:
+        contact:
+          $ref: '#/components/schemas/Contact'
+        contactsMerged:
+          type: integer
+          description: Number of source contacts merged and deleted
+        crewEntriesUpdated:
+          type: integer
+          description: Number of crew entries on unsigned flights moved to the target
+        instructorNamesUpdated:
+          type: integer
+          description: Number of flights whose `instructorName` was rewritten
+        flightsUpdated:
+          type: integer
+          description: Number of distinct unsigned flights changed
+        signedFlightsSkipped:
+          type: integer
+          description: Number of signed flights that keep a source's name
+        dryRun:
+          type: boolean
+          description: Whether this is a preview and nothing was stored
 
     # ── Currency Status schemas ──────────────────────────────────────────
 

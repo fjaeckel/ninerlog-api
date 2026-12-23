@@ -633,6 +633,11 @@ the automatic reason `Crew contact renamed: <old> → <new>`; it never needs a u
 reason, is never refused and is never a correction, so exports mark it with no `†` and label
 it "System: contact rename" in the change log.
 
+Merging contacts is recorded the same way: a `contact_rename` system change on each unsigned
+flight it alters, with the automatic reason `Crew contact merged: <merged>, … → <kept>`. On a
+signed flight only the crew link moves. The link is not part of the signed content or of the
+revision comparison, so the signature stays valid and no revision is recorded.
+
 ### Overrides under a Swiss licence
 
 When a requiring licence is Swiss (`overridesDownwardOnly` in `GET /logbook/mode`), each

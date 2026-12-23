@@ -5185,6 +5185,43 @@ type ContactCreate struct {
 	Phone *string `json:"phone,omitempty"`
 }
 
+// ContactMergeRequest defines model for ContactMergeRequest.
+type ContactMergeRequest struct {
+	// DryRun Report the outcome without storing anything.
+	DryRun *bool `json:"dryRun,omitempty"`
+
+	// RewriteInstructorNames Also rewrite the free-text `instructorName` of unsigned flights
+	// that matches a source's name, ignoring case and surrounding
+	// whitespace.
+	RewriteInstructorNames *bool `json:"rewriteInstructorNames,omitempty"`
+
+	// SourceIds Contacts to merge into the target and delete. Repeated ids count once.
+	SourceIds []openapi_types.UUID `json:"sourceIds"`
+}
+
+// ContactMergeResult defines model for ContactMergeResult.
+type ContactMergeResult struct {
+	Contact Contact `json:"contact"`
+
+	// ContactsMerged Number of source contacts merged and deleted
+	ContactsMerged int `json:"contactsMerged"`
+
+	// CrewEntriesUpdated Number of crew entries on unsigned flights moved to the target
+	CrewEntriesUpdated int `json:"crewEntriesUpdated"`
+
+	// DryRun Whether this is a preview and nothing was stored
+	DryRun bool `json:"dryRun"`
+
+	// FlightsUpdated Number of distinct unsigned flights changed
+	FlightsUpdated int `json:"flightsUpdated"`
+
+	// InstructorNamesUpdated Number of flights whose `instructorName` was rewritten
+	InstructorNamesUpdated int `json:"instructorNamesUpdated"`
+
+	// SignedFlightsSkipped Number of signed flights that keep a source's name
+	SignedFlightsSkipped int `json:"signedFlightsSkipped"`
+}
+
 // CreateLiveSignatureRequest defines model for CreateLiveSignatureRequest.
 type CreateLiveSignatureRequest struct {
 	// CredentialNumber e.g. CFI certificate number
@@ -9741,6 +9778,9 @@ type CreateContactJSONRequestBody = ContactCreate
 
 // UpdateContactJSONRequestBody defines body for UpdateContact for application/json ContentType.
 type UpdateContactJSONRequestBody = ContactCreate
+
+// MergeContactsJSONRequestBody defines body for MergeContacts for application/json ContentType.
+type MergeContactsJSONRequestBody = ContactMergeRequest
 
 // CreateCredentialJSONRequestBody defines body for CreateCredential for application/json ContentType.
 type CreateCredentialJSONRequestBody = CredentialCreate

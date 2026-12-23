@@ -206,6 +206,10 @@ func (m *mockContactRepo) Update(_ context.Context, c *models.Contact) error {
 func (m *mockContactRepo) UpdateWithCrewRename(ctx context.Context, c *models.Contact, _ string) (int, error) {
 	return 0, m.Update(ctx, c)
 }
+func (m *mockContactRepo) Merge(_ context.Context, userID, targetID uuid.UUID, sourceIDs []uuid.UUID, opts models.ContactMergeOptions, reason string) (*models.ContactMergeResult, error) {
+	return &models.ContactMergeResult{Contact: m.contacts[targetID], ContactsMerged: len(sourceIDs), DryRun: opts.DryRun}, nil
+}
+
 func (m *mockContactRepo) RolesByContact(_ context.Context, userID uuid.UUID) (map[uuid.UUID][]string, error) {
 	return nil, nil
 }
