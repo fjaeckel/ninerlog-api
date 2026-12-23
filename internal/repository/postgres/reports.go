@@ -641,7 +641,7 @@ func (r *reportsRepository) ByInstructor(ctx context.Context, userID uuid.UUID, 
 		named AS (
 			SELECT
 				COALESCE(linked.contact_id::text, c.id::text, 'name:' || LOWER(TRIM(f.instructor_name))) AS person_key,
-				f.id AS flight_id, TRIM(f.instructor_name) AS name,
+				f.id AS flight_id, TRIM(COALESCE(lc.name, c.name, f.instructor_name)) AS name,
 				f.date, f.dual_time, 0 AS source
 			FROM flights f
 			LEFT JOIN LATERAL (
@@ -653,6 +653,7 @@ func (r *reportsRepository) ByInstructor(ctx context.Context, userID uuid.UUID, 
 				ORDER BY cm.role, cm.id
 				LIMIT 1
 			) linked ON true
+			LEFT JOIN contacts lc ON lc.id = linked.contact_id
 			LEFT JOIN contacts c
 				ON c.user_id = f.user_id
 				AND LOWER(TRIM(c.name)) = LOWER(TRIM(f.instructor_name))
@@ -660,10 +661,11 @@ func (r *reportsRepository) ByInstructor(ctx context.Context, userID uuid.UUID, 
 			UNION ALL
 			SELECT
 				COALESCE(cm.contact_id::text, c.id::text, 'name:' || LOWER(TRIM(cm.name))),
-				f.id, TRIM(cm.name),
+				f.id, TRIM(COALESCE(lc.name, c.name, cm.name)),
 				f.date, f.dual_time, 1
 			FROM flight_crew_members cm
 			JOIN flights f ON f.id = cm.flight_id
+			LEFT JOIN contacts lc ON lc.id = cm.contact_id
 			LEFT JOIN contacts c
 				ON c.user_id = f.user_id
 				AND LOWER(TRIM(c.name)) = LOWER(TRIM(cm.name))
@@ -698,10 +700,9 @@ func (r *reportsRepository) ByCrew(ctx context.Context, userID uuid.UUID, months
 	// name (contact names are unique per user, case-insensitively), then onto
 	// each other. The inner rollup is per person-and-role so the outer one
 	// can order each person's roles by time together and surface the
-	// most-flown one as Role. The display name and the sort both prefer the
-	// most recent spelling and the busiest role, so a renamed or re-cased
-	// crew entry settles on what the pilot wrote last. Entries naming the
-	// owner are excluded.
+	// most-flown one as Role. A person with a contact is shown under the
+	// contact's name, anyone else under the most recent spelling. Entries
+	// naming the owner are excluded.
 	return queryList(ctx, r.db, `
 		WITH `+sqlOwnerCTE+`,
 		per_role AS (
@@ -709,12 +710,13 @@ func (r *reportsRepository) ByCrew(ctx context.Context, userID uuid.UUID, months
 				COALESCE(cm.contact_id::text, c.id::text, 'name:' || LOWER(TRIM(cm.name))) AS person_key,
 				MAX(COALESCE(cm.contact_id::text, c.id::text)) AS contact_id,
 				cm.role::text AS role,
-				(ARRAY_AGG(TRIM(cm.name) ORDER BY f.date DESC))[1] AS name,
+				(ARRAY_AGG(TRIM(COALESCE(lc.name, c.name, cm.name)) ORDER BY f.date DESC))[1] AS name,
 				COUNT(*) AS flights,
 				COALESCE(SUM(f.total_time), 0) AS minutes,
 				MAX(f.date) AS last_date
 			FROM flight_crew_members cm
 			JOIN flights f ON f.id = cm.flight_id
+			LEFT JOIN contacts lc ON lc.id = cm.contact_id
 			LEFT JOIN contacts c
 				ON c.user_id = f.user_id
 				AND LOWER(TRIM(c.name)) = LOWER(TRIM(cm.name))

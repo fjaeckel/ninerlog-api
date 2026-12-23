@@ -208,11 +208,29 @@ func TestContactMergeIntegration(t *testing.T) {
 			flights[r.Name] = r.Flights
 		}
 		// linked, both, instructor and signed; Eva Roth on other.
-		if len(rows) != 2 || flights["Eva Roth"] != 1 || flights["Hans Meier"]+flights["Meier"] != 4 {
-			t.Errorf("instructor analytics = %v, want one row for the merged person", flights)
+		if len(rows) != 2 || flights["Eva Roth"] != 1 || flights["Hans Meier"] != 4 {
+			t.Errorf("instructor analytics = %v, want one row under the target's name", flights)
 		}
 		if revs, err := logbookRepo.ListRevisions(ctx, fx.userID, fx.flights["signed"].ID); err != nil || len(revs) != 0 {
 			t.Errorf("signed revisions = %d, err = %v, want 0", len(revs), err)
+		}
+
+		// The signed flight, still under "Meier", is made the newest.
+		if _, err := db.ExecContext(ctx, `UPDATE flights SET date = date + 1 WHERE id = $1`, fx.flights["signed"].ID); err != nil {
+			t.Fatalf("move flight: %v", err)
+		}
+		for name, report := range map[string]func(context.Context, uuid.UUID, int, int) ([]*repository.AnalyticsPersonRow, error){
+			"instructor": reportsRepo.ByInstructor, "crew": reportsRepo.ByCrew,
+		} {
+			rows, err := report(ctx, fx.userID, 0, 0)
+			if err != nil {
+				t.Fatalf("%s analytics: %v", name, err)
+			}
+			for _, r := range rows {
+				if r.Name != "Hans Meier" && r.Name != "Eva Roth" {
+					t.Errorf("%s analytics list %q, want the target's name", name, r.Name)
+				}
+			}
 		}
 		var sigContact uuid.UUID
 		if err := db.QueryRowContext(ctx, `SELECT contact_id FROM flight_signatures WHERE id = $1`, fx.signature).Scan(&sigContact); err != nil || sigContact != fx.target.ID {

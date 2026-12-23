@@ -642,6 +642,8 @@ has no known position.
 crew entry that is not the logbook owner, one row per person (folded like `byCrew`), each
 flight counted once per instructor. `byCrew` leaves out entries naming the owner, matched
 as `flightrules.MatchesUser` matches the profile name.
+In both, a person with a contact is named as the contact is, so a merged person shows one
+name even where signed flights keep an older spelling; anyone else shows as last logged.
 `totals.crossCountryPicMinutes` sums, per flight, the smaller of PIC and cross-country
 time; the snapshot has no such split, so it covers logged flights only too.
 
