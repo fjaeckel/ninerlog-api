@@ -210,6 +210,10 @@ func (m *mockContactRepo) Merge(_ context.Context, userID, targetID uuid.UUID, s
 	return &models.ContactMergeResult{Contact: m.contacts[targetID], ContactsMerged: len(sourceIDs), DryRun: opts.DryRun}, nil
 }
 
+func (m *mockContactRepo) SharedFlightPairs(context.Context, uuid.UUID) (map[repository.ContactPair]bool, error) {
+	return nil, nil
+}
+
 func (m *mockContactRepo) RolesByContact(_ context.Context, userID uuid.UUID) (map[uuid.UUID][]string, error) {
 	return nil, nil
 }

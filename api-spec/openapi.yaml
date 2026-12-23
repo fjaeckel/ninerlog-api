@@ -4943,6 +4943,35 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /contacts/merge-suggestions:
+    get:
+      tags:
+        - Contacts
+      summary: Suggest contacts to merge
+      description: |
+        Returns pairs of contacts that look like the same person, the most
+        certain first, at most 50. Names are compared ignoring case, accents,
+        punctuation, academic titles and word order. Two contacts that were
+        crew on the same flight are never suggested.
+
+        Nothing is merged. Confirm a pair with
+        `POST /contacts/{contactId}/merge`, then ask again: a merge can settle
+        or change other pairs.
+      operationId: listContactMergeSuggestions
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Pairs that may be the same person
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ContactMergeSuggestion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
   /contacts/{contactId}:
     get:
       tags:
@@ -5065,12 +5094,13 @@ paths:
           name. Unlinked crew entries logged under a source's name are
           included. An entry that then repeats the person in the same role on
           the same flight is removed.
+        - A stored `picName` that is a source's name takes the target's name.
         - Blank email, phone and notes on the target are filled from the
           sources, in the order given. A value the target already has is never
           overwritten.
         - The sources are deleted and appear in `GET /sync/deletions`.
 
-        Flights carrying a completed instructor signature keep the crew and
+        Flights carrying a completed instructor signature keep the crew, PIC and
         instructor names they were signed with and are counted in
         `signedFlightsSkipped`. Only the `contactId` of their crew entries
         moves to the target.
@@ -10260,12 +10290,36 @@ components:
           default: false
           description: Report the outcome without storing anything.
 
+    ContactMergeSuggestion:
+      type: object
+      required:
+        - target
+        - source
+        - reason
+      properties:
+        target:
+          description: The contact with the fuller name, suggested to be kept
+          allOf:
+            - $ref: '#/components/schemas/Contact'
+        source:
+          description: The contact suggested to be merged into the target
+          allOf:
+            - $ref: '#/components/schemas/Contact'
+        reason:
+          type: string
+          enum: [same_name, initial, partial_name, similar_spelling]
+          description: |
+            Why the pair is suggested: the names are the same apart from their
+            notation, one abbreviates a name to its initial, one is part of the
+            other, or one word differs by a single typing error.
+
     ContactMergeResult:
       type: object
       required:
         - contact
         - contactsMerged
         - crewEntriesUpdated
+        - picNamesUpdated
         - instructorNamesUpdated
         - flightsUpdated
         - signedFlightsSkipped
@@ -10279,6 +10333,9 @@ components:
         crewEntriesUpdated:
           type: integer
           description: Number of crew entries on unsigned flights moved to the target
+        picNamesUpdated:
+          type: integer
+          description: Number of flights whose `picName` was rewritten
         instructorNamesUpdated:
           type: integer
           description: Number of flights whose `instructorName` was rewritten

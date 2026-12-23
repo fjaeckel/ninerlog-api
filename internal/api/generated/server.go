@@ -224,6 +224,9 @@ type ServerInterface interface {
 	// CreateContact Create a contact
 	// (POST /contacts)
 	CreateContact(c *gin.Context)
+	// ListContactMergeSuggestions Suggest contacts to merge
+	// (GET /contacts/merge-suggestions)
+	ListContactMergeSuggestions(c *gin.Context)
 	// SearchContacts Search contacts
 	// (GET /contacts/search)
 	SearchContacts(c *gin.Context, params SearchContactsParams)
@@ -1996,6 +1999,19 @@ func (siw *ServerInterfaceWrapper) CreateContact(c *gin.Context) {
 	}
 
 	siw.Handler.CreateContact(c)
+}
+
+// ListContactMergeSuggestions operation middleware
+func (siw *ServerInterfaceWrapper) ListContactMergeSuggestions(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListContactMergeSuggestions(c)
 }
 
 // SearchContacts operation middleware
@@ -4996,6 +5012,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/contacts", wrapper.ListContacts)
 	router.POST(options.BaseURL+"/contacts", wrapper.CreateContact)
 	router.GET(options.BaseURL+"/contacts/search", wrapper.SearchContacts)
+	router.GET(options.BaseURL+"/contacts/merge-suggestions", wrapper.ListContactMergeSuggestions)
 	router.DELETE(options.BaseURL+"/contacts/:contactId", wrapper.DeleteContact)
 	router.GET(options.BaseURL+"/contacts/:contactId", wrapper.GetContact)
 	router.PUT(options.BaseURL+"/contacts/:contactId", wrapper.UpdateContact)

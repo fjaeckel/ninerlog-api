@@ -67,6 +67,9 @@ func TestContactMergeIntegration(t *testing.T) {
 		add := func(key string, instructor *string, members ...models.FlightCrewMember) {
 			f := reviewFlight(fx.userID, day, time.Time{})
 			f.InstructorName = instructor
+			if key == "linked" || key == "signed" {
+				f.PICName = str("Meier")
+			}
 			if err := flightRepo.CreateWithCrew(ctx, f, members); err != nil {
 				t.Fatalf("create %s: %v", key, err)
 			}
@@ -110,6 +113,14 @@ func TestContactMergeIntegration(t *testing.T) {
 		}
 		return members
 	}
+	picOf := func(t *testing.T, fx *fixture, key string) string {
+		t.Helper()
+		var name sql.NullString
+		if err := db.QueryRowContext(ctx, `SELECT pic_name FROM flights WHERE id = $1`, fx.flights[key].ID).Scan(&name); err != nil {
+			t.Fatalf("PIC of %s: %v", key, err)
+		}
+		return name.String
+	}
 	instructorOf := func(t *testing.T, fx *fixture, key string) string {
 		t.Helper()
 		var name sql.NullString
@@ -124,7 +135,7 @@ func TestContactMergeIntegration(t *testing.T) {
 		res := merge(t, fx, models.ContactMergeOptions{})
 
 		if res.ContactsMerged != 2 || res.CrewEntriesUpdated != 4 || res.FlightsUpdated != 3 ||
-			res.SignedFlightsSkipped != 1 || res.InstructorNamesUpdated != 0 || res.DryRun {
+			res.SignedFlightsSkipped != 1 || res.PICNamesUpdated != 1 || res.InstructorNamesUpdated != 0 || res.DryRun {
 			t.Errorf("result = %+v", res)
 		}
 
@@ -163,6 +174,9 @@ func TestContactMergeIntegration(t *testing.T) {
 		if len(rows) != 2 {
 			t.Errorf("crew analytics rows = %d, want the merged person and Eva Roth: %+v", len(rows), rows)
 		}
+		if got := picOf(t, fx, "linked"); got != "Hans Meier" {
+			t.Errorf("PIC name = %q", got)
+		}
 		if got := instructorOf(t, fx, "instructor"); got != " meier" {
 			t.Errorf("instructor name = %q, want it unchanged without the option", got)
 		}
@@ -181,6 +195,21 @@ func TestContactMergeIntegration(t *testing.T) {
 		}
 		if got := instructorOf(t, fx, "signed"); got != "Meier" {
 			t.Errorf("signed instructor name = %q", got)
+		}
+		if got := picOf(t, fx, "signed"); got != "Meier" {
+			t.Errorf("signed PIC name = %q", got)
+		}
+		rows, err := reportsRepo.ByInstructor(ctx, fx.userID, 0, 0)
+		if err != nil {
+			t.Fatalf("ByInstructor: %v", err)
+		}
+		flights := map[string]int{}
+		for _, r := range rows {
+			flights[r.Name] = r.Flights
+		}
+		// linked, both, instructor and signed; Eva Roth on other.
+		if len(rows) != 2 || flights["Eva Roth"] != 1 || flights["Hans Meier"]+flights["Meier"] != 4 {
+			t.Errorf("instructor analytics = %v, want one row for the merged person", flights)
 		}
 		if revs, err := logbookRepo.ListRevisions(ctx, fx.userID, fx.flights["signed"].ID); err != nil || len(revs) != 0 {
 			t.Errorf("signed revisions = %d, err = %v, want 0", len(revs), err)
@@ -262,6 +291,73 @@ func TestContactMergeIntegration(t *testing.T) {
 		preview.Contact, done.Contact, preview.DryRun = nil, nil, false
 		if *preview != *done {
 			t.Errorf("preview = %+v, merge = %+v", preview, done)
+		}
+	})
+
+	t.Run("an unlinked entry already under the target's name is not repeated", func(t *testing.T) {
+		fx := setup(t)
+		if _, err := db.ExecContext(ctx, `UPDATE flight_crew_members SET contact_id = NULL WHERE flight_id = $1 AND name = 'Hans Meier'`, fx.flights["both"].ID); err != nil {
+			t.Fatal(err)
+		}
+		merge(t, fx, models.ContactMergeOptions{})
+		members := crewOf(t, fx, "both")
+		if len(members) != 2 {
+			t.Fatalf("crew = %+v, want one PIC and one Examiner entry", members)
+		}
+		for _, m := range members {
+			if m.ContactID == nil || *m.ContactID != fx.target.ID {
+				t.Errorf("crew = %+v, want it linked to the target", m)
+			}
+		}
+	})
+
+	t.Run("waits for a flight save that links the source", func(t *testing.T) {
+		fx := setup(t)
+		save, err := db.BeginTx(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer save.Rollback() //nolint:errcheck // no-op after Commit
+		if _, err := save.ExecContext(ctx, `UPDATE flights SET remarks = 'x' WHERE id = $1`, fx.flights["linked"].ID); err != nil {
+			t.Fatal(err)
+		}
+
+		type outcome struct {
+			res *models.ContactMergeResult
+			err error
+		}
+		done := make(chan outcome, 1)
+		go func() {
+			res, err := svc.MergeContacts(ctx, fx.userID, fx.target.ID, []uuid.UUID{fx.source.ID}, models.ContactMergeOptions{})
+			done <- outcome{res, err}
+		}()
+		time.Sleep(300 * time.Millisecond)
+
+		if _, err := save.ExecContext(ctx,
+			`INSERT INTO flight_crew_members (flight_id, contact_id, name, role) VALUES ($1, $2, 'Meier', 'SIC')`,
+			fx.flights["linked"].ID, fx.source.ID); err != nil {
+			t.Fatalf("the save failed: %v", err)
+		}
+		if err := save.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		out := <-done
+		if out.err != nil {
+			t.Fatalf("merge: %v", out.err)
+		}
+		if out.res.CrewEntriesUpdated != 3 {
+			t.Errorf("crew entries = %d, want 3 with the one just saved", out.res.CrewEntriesUpdated)
+		}
+	})
+
+	t.Run("lists the contacts that shared a flight", func(t *testing.T) {
+		fx := setup(t)
+		pairs, err := contactRepo.SharedFlightPairs(ctx, fx.userID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(pairs) != 1 || !pairs[repository.NewContactPair(fx.second.ID, fx.target.ID)] {
+			t.Errorf("pairs = %v, want only the target and the second source", pairs)
 		}
 	})
 

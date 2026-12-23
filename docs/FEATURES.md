@@ -147,10 +147,16 @@ migration and troubleshooting: [OIDC.md](./OIDC.md).
   carrying a completed instructor signature, whose crew names are attested content.
   Two spellings of one person ("Meier", "Hans Meier") are combined with
   `POST /contacts/{id}/merge`. The crew entries of the merged contacts take the surviving
-  contact's name and link, its blank fields are filled from the others, and the others are
+  contact's name and link, a stored PIC name follows, its blank fields are filled from the others, and the others are
   deleted. Free-text instructor names follow on request, and a dry run previews the counts.
-  Signed flights keep the names they were signed with, and only their link moves, so the
-  crew analytics still show one person.
+  Signed flights keep the names they were signed with and only their link moves. Crew
+  analytics, instructor analytics and a backup restore follow that link, so they still show
+  one person. The exception is a signed flight whose instructor is only free text, without
+  an instructor crew entry: it stays under the old name in the instructor analytics.
+  `GET /contacts/merge-suggestions` finds likely duplicates (`contact_suggest.go`): the same
+  name in another notation ("Müller, Hans"), an initial ("H. Müller"), part of a name
+  ("Müller") or one typing error in a name of two or more words ("Hnas Müller"). People who
+  were crew on the same flight are never paired. The pilot confirms every merge.
   Deleting a contact removes only the address-book entry: the crew entry keeps the name
   it was logged with, so nothing in the logbook changes and the delete is always allowed.
 

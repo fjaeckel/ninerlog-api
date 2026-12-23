@@ -28,6 +28,8 @@ type mockContactRepo struct {
 	mergeOptions models.ContactMergeOptions
 	mergeReason  string
 	mergeErr     error
+	// sharedFlights is returned verbatim by SharedFlightPairs.
+	sharedFlights map[repository.ContactPair]bool
 }
 
 func newMockContactRepo() *mockContactRepo {
@@ -80,6 +82,10 @@ func (m *mockContactRepo) Merge(_ context.Context, userID, targetID uuid.UUID, s
 		return nil, m.mergeErr
 	}
 	return &models.ContactMergeResult{Contact: m.contacts[targetID], ContactsMerged: len(sourceIDs), DryRun: opts.DryRun}, nil
+}
+
+func (m *mockContactRepo) SharedFlightPairs(context.Context, uuid.UUID) (map[repository.ContactPair]bool, error) {
+	return m.sharedFlights, nil
 }
 
 func (m *mockContactRepo) RolesByContact(ctx context.Context, userID uuid.UUID) (map[uuid.UUID][]string, error) {

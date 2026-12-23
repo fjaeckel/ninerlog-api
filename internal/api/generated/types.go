@@ -642,6 +642,30 @@ func (e ClassType) Valid() bool {
 	}
 }
 
+// Defines values for ContactMergeSuggestionReason.
+const (
+	Initial         ContactMergeSuggestionReason = "initial"
+	PartialName     ContactMergeSuggestionReason = "partial_name"
+	SameName        ContactMergeSuggestionReason = "same_name"
+	SimilarSpelling ContactMergeSuggestionReason = "similar_spelling"
+)
+
+// Valid indicates whether the value is a known member of the ContactMergeSuggestionReason enum.
+func (e ContactMergeSuggestionReason) Valid() bool {
+	switch e {
+	case Initial:
+		return true
+	case PartialName:
+		return true
+	case SameName:
+		return true
+	case SimilarSpelling:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CredentialType.
 const (
 	CredentialTypeEASACLASS1MEDICAL CredentialType = "EASA_CLASS1_MEDICAL"
@@ -5218,9 +5242,31 @@ type ContactMergeResult struct {
 	// InstructorNamesUpdated Number of flights whose `instructorName` was rewritten
 	InstructorNamesUpdated int `json:"instructorNamesUpdated"`
 
+	// PicNamesUpdated Number of flights whose `picName` was rewritten
+	PicNamesUpdated int `json:"picNamesUpdated"`
+
 	// SignedFlightsSkipped Number of signed flights that keep a source's name
 	SignedFlightsSkipped int `json:"signedFlightsSkipped"`
 }
+
+// ContactMergeSuggestion defines model for ContactMergeSuggestion.
+type ContactMergeSuggestion struct {
+	// Reason Why the pair is suggested: the names are the same apart from their
+	// notation, one abbreviates a name to its initial, one is part of the
+	// other, or one word differs by a single typing error.
+	Reason ContactMergeSuggestionReason `json:"reason"`
+
+	// Source The contact suggested to be merged into the target
+	Source Contact `json:"source"`
+
+	// Target The contact with the fuller name, suggested to be kept
+	Target Contact `json:"target"`
+}
+
+// ContactMergeSuggestionReason Why the pair is suggested: the names are the same apart from their
+// notation, one abbreviates a name to its initial, one is part of the
+// other, or one word differs by a single typing error.
+type ContactMergeSuggestionReason string
 
 // CreateLiveSignatureRequest defines model for CreateLiveSignatureRequest.
 type CreateLiveSignatureRequest struct {

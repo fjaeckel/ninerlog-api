@@ -294,6 +294,21 @@ func (s *ContactService) MergeContacts(ctx context.Context, userID, targetID uui
 	return result, err
 }
 
+// SuggestMerges returns pairs of the user's contacts that look like the same
+// person, the most certain first. Contacts that were crew on the same flight
+// are never paired. Nothing is merged.
+func (s *ContactService) SuggestMerges(ctx context.Context, userID uuid.UUID) ([]models.ContactMergeSuggestion, error) {
+	contacts, err := s.contactRepo.GetByUserID(ctx, userID, nil)
+	if err != nil {
+		return nil, err
+	}
+	apart, err := s.contactRepo.SharedFlightPairs(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return suggestMerges(contacts, apart), nil
+}
+
 // DeleteContact removes a contact from the address book. It does not touch any
 // flight: flight_crew_members.contact_id is ON DELETE SET NULL and the crew
 // row keeps the name it was logged with. Deleting is always allowed, even for
