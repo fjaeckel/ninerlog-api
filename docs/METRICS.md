@@ -212,6 +212,19 @@ case none of these series exist.
 > a jump in `unverified_accounts_deleted_total` is worth alerting on, because
 > account deletion is irreversible.
 
+### Retention Metrics
+
+| Metric | Type | Labels | Description |
+|--------|------|--------|-------------|
+| `retention_sweeps_total` | Counter | `result` | Hourly sweeps of ended sessions and old email delivery events. Results: `success`, `error` (at least one step failed) |
+| `retention_records_removed_total` | Counter | `kind` | Records removed. Kinds: `session` (ended session deleted), `token_client_details` (IP address and user agent of an unusable token cleared), `email_event` (delivery event deleted) |
+| `retention_sweep_duration_seconds` | Histogram | — | Duration of one sweep |
+| `retention_last_success_timestamp_seconds` | Gauge | — | Unix timestamp of the last sweep in which every step completed |
+
+> **Why this matters:** the sweep is what keeps ended sessions and email
+> records from being stored longer than 24 hours. Alert on staleness, because a
+> sweep that stopped running raises no error.
+
 ### Rate Limiting Metrics
 
 | Metric | Type | Labels | Description |

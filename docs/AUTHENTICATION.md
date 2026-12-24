@@ -223,6 +223,8 @@ An SMTP client learns about delivery only during the SMTP conversation, so that
 is what is recorded. Every send writes a row to `email_delivery_events` with the
 outcome and the server's reply code, and a permanent recipient-level refusal
 adds the address to `email_suppressions`, after which nothing is sent to it.
+Delivery events are deleted after 24 hours. Deleting an account also deletes its
+delivery events and its suppression entry.
 
 The classification depends on **which command** was refused, so the send path
 runs the conversation step by step instead of calling `smtp.SendMail`:

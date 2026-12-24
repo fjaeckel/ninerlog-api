@@ -400,6 +400,31 @@ func TestEmailDeliveryAdminEndpoints(t *testing.T) {
 		}
 	})
 
+	t.Run("deleting an account clears its delivery log", func(t *testing.T) {
+		uc := NewE2EClient(t)
+		email := uniqueEmail("delivery-deleted")
+		registerAndLogin(t, uc, email, "UserPass123!", "Deleted Target")
+
+		count := func() int {
+			resp := ac.GET(fmt.Sprintf("/admin/email/deliveries?recipient=%s", email))
+			requireStatus(t, resp, http.StatusOK)
+			var body struct {
+				Data []map[string]interface{} `json:"data"`
+			}
+			resp.MustJSON(t, &body)
+			return len(body.Data)
+		}
+		if count() == 0 {
+			t.Fatalf("Expected a delivery event for %s before deletion", email)
+		}
+
+		requireStatus(t, uc.DELETEWithBody("/users/me", map[string]string{"password": "UserPass123!"}), http.StatusNoContent)
+
+		if n := count(); n != 0 {
+			t.Errorf("Expected no delivery events after deletion, got %d", n)
+		}
+	})
+
 	t.Run("delivery log honours the limit", func(t *testing.T) {
 		resp := ac.GET("/admin/email/deliveries?limit=1")
 		requireStatus(t, resp, http.StatusOK)

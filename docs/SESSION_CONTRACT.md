@@ -163,6 +163,9 @@ These are deliberate and must stay:
 they expire. Ending a single session through `/auth/sessions` is just as immediate, and is scoped
 to that one device.
 
+An ended session is deleted 24 hours after it ended. Clients see no difference: its tokens
+answer 401 before and after the deletion.
+
 ## 9. Configuration
 
 | Variable | Default | Effect |

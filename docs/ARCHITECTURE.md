@@ -122,7 +122,8 @@ lifecycle in `server.go`. The startup sequence is:
 11. **Start background workers**: the notification background checker, the airport
     database refresher (`AIRPORT_REFRESH_INTERVAL`, default 24h), the release update
     check (`UPDATE_CHECK_INTERVAL`, default 24h), the import-session reaper, the
-    idempotency-record reaper, the deletion-tombstone reaper, and (optionally) the
+    idempotency-record reaper, the deletion-tombstone reaper, the retention
+    sweeper (ended sessions and email delivery events), and (optionally) the
     backup scheduler — all bound to a cancellable context.
 12. **Serve** with graceful shutdown that stops background workers.
 
