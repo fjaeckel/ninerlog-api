@@ -38,6 +38,7 @@ type app struct {
 	notificationService  *service.NotificationService
 	emailSender          *email.Sender
 	emailDeliveryService *service.EmailDeliveryService
+	retentionService     *service.RetentionService
 	oidcService          *service.OIDCService
 	webauthnService      *service.WebAuthnService
 	updateChecker        *updatecheck.Checker
@@ -180,6 +181,7 @@ func wireServices(cfg config, db *sql.DB) *app {
 		notificationService:  notificationService,
 		emailSender:          emailSender,
 		emailDeliveryService: emailDeliveryService,
+		retentionService:     service.NewRetentionService(postgres.NewRetentionRepository(db)),
 		oidcService:          oidcService,
 		webauthnService:      webauthnService,
 		updateChecker:        updateChecker,

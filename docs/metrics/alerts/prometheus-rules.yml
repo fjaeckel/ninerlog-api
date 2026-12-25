@@ -305,6 +305,17 @@ groups:
           summary: "Unverified accounts are being deleted in bulk"
           description: "{{ $value }} unverified accounts were deleted in the last hour. Confirm verification mail is being delivered before treating this as normal churn."
 
+      # The sweep runs hourly. Without it, ended sessions and email records are
+      # kept past their 24-hour retention.
+      - alert: NinerlogApiRetentionSweepStale
+        expr: (time() - retention_last_success_timestamp_seconds{job="ninerlog-api"}) > (3 * 3600)
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Retention sweep is stale"
+          description: "The retention sweep last succeeded {{ $value | humanizeDuration }} ago (expected hourly). Ended sessions and email records are being kept too long."
+
       # The reminder is the last chance a user gets before deletion. If sending
       # it fails, the reaper still runs on schedule.
       - alert: NinerlogApiUnverifiedRemindersFailing

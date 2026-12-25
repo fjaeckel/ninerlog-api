@@ -72,6 +72,23 @@ type UserRepository interface {
 	DeleteUnverifiedRemindedBefore(ctx context.Context, remindedBefore time.Time) (int64, error)
 }
 
+// RetentionRepository removes operational records that identify a user.
+type RetentionRepository interface {
+	// DeleteSessionsEndedBefore deletes every token of each session that holds
+	// no live token and ended before the given instant. Returns the number of
+	// sessions deleted.
+	DeleteSessionsEndedBefore(ctx context.Context, before time.Time) (int64, error)
+
+	// ClearTokenClientDetailsBefore blanks the IP address and user agent of
+	// tokens that stopped being usable before the given instant. Returns the
+	// number of tokens cleared.
+	ClearTokenClientDetailsBefore(ctx context.Context, before time.Time) (int64, error)
+
+	// DeleteEmailEventsBefore deletes delivery events recorded before the given
+	// instant. Returns the number deleted.
+	DeleteEmailEventsBefore(ctx context.Context, before time.Time) (int64, error)
+}
+
 // EmailDeliveryRepository stores what SMTP said about each send, and the set of
 // addresses that have been given up on.
 type EmailDeliveryRepository interface {

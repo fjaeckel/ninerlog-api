@@ -412,8 +412,8 @@ filter builder `GET /flights` uses.
 | OIDCIdentity | `oidc.go` | 52 | Links an external `(issuer, subject)` to a local user; only present in OIDC mode |
 | OIDCLoginState | `oidc.go` | 52 | Pending authorization request — nonce and PKCE verifier, keyed by `sha256(state)` and bound to the originating browser by `sha256(cookie)` |
 | OIDCHandoffCode | `oidc.go` | 52 | Single-use code bridging the provider redirect to the SPA's token request, keyed by `sha256(code)` |
-| EmailDeliveryEvent | `email_delivery.go` | 56 | Append-only log of send attempts: recipient, message type, SMTP outcome and reply code. `user_id` is `ON DELETE SET NULL` so a bounce history outlives the account it belonged to |
-| EmailSuppression | `email_delivery.go` | 56 | Addresses that refused mail permanently; keyed by lower-cased address. Consulted before every send |
+| EmailDeliveryEvent | `email_delivery.go` | 56, 87 | Log of send attempts: recipient, message type, SMTP outcome and reply code. Kept for 24 hours, and deleted with the account |
+| EmailSuppression | `email_delivery.go` | 56, 87 | Addresses that refused mail permanently; keyed by lower-cased address. Consulted before every send. Kept until lifted, or until the account with that address is deleted |
 | NotificationPreference | `notification.go` | 10, 33 | Per-category opt-in + warning windows |
 | NotificationLog | `notification.go` | 10, 33, 77 | Claimed notifications (dedup) and the sent history |
 
@@ -453,6 +453,18 @@ signed-in device; rotation replaces the token but keeps the session:
 `rotated_at` and `revoked_at` are deliberately separate: collapsing them would give a
 logged-out token a working grace window. The rules are binding across both repos and live in
 [SESSION_CONTRACT.md](./SESSION_CONTRACT.md).
+
+`RetentionService` (`internal/service/retention.go`) sweeps at startup and then hourly:
+
+- A session that holds no live row is deleted, with its whole token chain, 24 hours after it
+  ended.
+- In a session that is still live, rows that stopped being usable more than 24 hours ago keep
+  their place in the chain but lose `ip_address` and `user_agent`. The rows themselves are what
+  replay detection matches against, so they are not deleted.
+- `email_delivery_events` rows are deleted after 24 hours.
+
+The `delete_user_email_records` trigger (migration 87) removes an account's delivery events and
+its suppression entry when the `users` row is deleted, whichever code path deletes it.
 
 `users.verification_reminder_sent_at` (migration 56) records when the follow-up
 verification email went out. It is the clock the unverified-account reaper counts

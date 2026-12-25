@@ -32,6 +32,9 @@ func startWorkers(ctx context.Context, a *app) {
 	// Sweep deletion tombstones past the retention horizon.
 	a.deletionService.StartReaper(ctx, time.Hour)
 
+	// Remove ended sessions and old email delivery events.
+	a.retentionService.Start(ctx)
+
 	// Sweep expired WebAuthn ceremony rows.
 	if a.webauthnService != nil {
 		a.webauthnService.StartSessionReaper(ctx, 5*time.Minute)
