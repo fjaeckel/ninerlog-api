@@ -32,6 +32,7 @@ done
 
 COMPOSE_FILE="docker-compose.e2e.yaml"
 API_URL="${E2E_API_URL:-http://localhost:3333}"
+LEGAL_API_URL="${E2E_LEGAL_API_URL:-http://localhost:3334}"
 MAILPIT_URL="${E2E_MAILPIT_URL:-http://localhost:8025}"
 
 cleanup() {
@@ -69,6 +70,19 @@ until curl -sf "$API_URL/health" > /dev/null 2>&1; do
 done
 echo "API is ready"
 
+echo "⏳ Waiting for the API with legal documents at $LEGAL_API_URL..."
+RETRY=0
+until curl -sf "$LEGAL_API_URL/health" > /dev/null 2>&1; do
+    RETRY=$((RETRY + 1))
+    if [ $RETRY -ge $MAX_RETRIES ]; then
+        echo "API with legal documents failed to start after $MAX_RETRIES attempts"
+        docker compose -f "$COMPOSE_FILE" logs api-legal
+        exit 1
+    fi
+    sleep 2
+done
+echo "API with legal documents is ready"
+
 echo "⏳ Waiting for MailPit to be ready at $MAILPIT_URL..."
 RETRY=0
 until curl -sf "$MAILPIT_URL/api/v1/info" > /dev/null 2>&1; do
@@ -87,7 +101,7 @@ if [ -n "$TEST_FILTER" ]; then
     RUN_FLAG="-run $TEST_FILTER"
     echo "   Filter: $TEST_FILTER"
 fi
-E2E_API_URL="$API_URL" E2E_MAILPIT_URL="$MAILPIT_URL" go test -v -tags=e2e -count=1 -timeout=600s $RUN_FLAG ./test/e2e/...
+E2E_API_URL="$API_URL" E2E_LEGAL_API_URL="$LEGAL_API_URL" E2E_MAILPIT_URL="$MAILPIT_URL" go test -v -tags=e2e -count=1 -timeout=600s $RUN_FLAG ./test/e2e/...
 TEST_EXIT=$?
 
 if [ $TEST_EXIT -eq 0 ]; then

@@ -112,6 +112,8 @@ answering 503.
 - Email — required, ≤255 characters, valid format
 - Password — required, must satisfy the [password policy](#password-policy)
 - Name — required
+- `acceptedDocuments` — required when the server publishes [legal documents](./LEGAL_DOCUMENTS.md):
+  the type and version of each current one
 
 **201 Created:**
 ```json
@@ -129,7 +131,8 @@ answering 503.
 }
 ```
 
-**Errors:** `400` validation failure, `409` email already registered.
+**Errors:** `400` validation failure, `403` `legal_acceptance_required` when a current legal
+document is not accepted, `409` email already registered.
 
 ---
 
@@ -776,6 +779,7 @@ All endpoints except the following require a valid access token in the `Authoriz
 | `GET /api/v1/auth/oidc/authorize` | Start an OIDC login (503 in local mode) |
 | `GET /api/v1/auth/oidc/callback` | OIDC provider redirect target (503 in local mode) |
 | `POST /api/v1/auth/oidc/exchange` | Redeem the OIDC handoff code (503 in local mode) |
+| `GET /api/v1/legal` and below | [Legal documents](./LEGAL_DOCUMENTS.md) and their changes |
 | `GET /api/v1/airports/search` | Airport search |
 | `GET /api/v1/airports/:icaoCode` | Airport lookup |
 

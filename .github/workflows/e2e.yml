@@ -39,7 +39,8 @@ jobs:
       - name: Wait for API to be ready
         run: |
           for i in $(seq 1 60); do
-            if curl -sf http://localhost:3333/health > /dev/null 2>&1; then
+            if curl -sf http://localhost:3333/health > /dev/null 2>&1 \
+              && curl -sf http://localhost:3334/health > /dev/null 2>&1; then
               echo "API is ready"
               exit 0
             fi
@@ -47,7 +48,7 @@ jobs:
             sleep 2
           done
           echo "API failed to start"
-          docker compose -f docker-compose.e2e.yaml logs api
+          docker compose -f docker-compose.e2e.yaml logs api api-legal
           exit 1
 
       - name: Wait for MailPit to be ready
@@ -71,6 +72,7 @@ jobs:
             ARGS="$ARGS -run ${{ inputs.test_filter }}"
           fi
           E2E_API_URL=http://localhost:3333 \
+          E2E_LEGAL_API_URL=http://localhost:3334 \
           E2E_MAILPIT_URL=http://localhost:8025 \
             go test $ARGS ./test/e2e/... 2>&1 | tee /tmp/e2e-output.txt
 

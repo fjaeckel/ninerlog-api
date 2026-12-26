@@ -56,6 +56,8 @@ tags:
     description: User registration and login
   - name: Users
     description: User profile management
+  - name: Legal
+    description: Terms of service and privacy policy — versions, changes and acceptance
   - name: Licenses
     description: Pilot license management
   - name: Aircraft
@@ -341,6 +343,15 @@ paths:
                   enum: [en, de]
                   description: Preferred language for the interface. Defaults to `en` when omitted.
                   example: en
+                acceptedDocuments:
+                  type: array
+                  maxItems: 10
+                  description: >-
+                    The legal documents the user accepted on the form. Must name the
+                    current version of every document listed by `GET /legal`; not
+                    needed when that list is empty.
+                  items:
+                    $ref: '#/components/schemas/LegalDocumentRef'
       responses:
         '201':
           description: User created (verification may be required depending on SMTP configuration)
@@ -351,7 +362,10 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
         '403':
-          description: Self-service registration is switched off on this server (`code` = `registration_disabled`)
+          description: |
+            Self-service registration is switched off on this server
+            (`code` = `registration_disabled`), or `acceptedDocuments` does not cover
+            the current legal documents (`code` = `legal_acceptance_required`)
           content:
             application/json:
               schema:
@@ -1192,6 +1206,160 @@ paths:
                 $ref: '#/components/schemas/Error'
         '503':
           $ref: '#/components/responses/LocalAuthDisabled'
+
+  /legal:
+    get:
+      tags:
+        - Legal
+      summary: Legal documents in effect and how long the server keeps data
+      description: |
+        Public. Lists the operator's terms of service and privacy policy in their
+        current versions, and the retention periods this server applies on its own.
+        `documents` is empty on a server whose operator publishes none; nothing has
+        to be accepted there.
+
+        A version is a date and takes effect at 00:00 UTC on that date.
+      operationId: getLegalOverview
+      security: []
+      responses:
+        '200':
+          description: Current documents and retention periods
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalOverview'
+
+  /legal/{documentType}:
+    get:
+      tags:
+        - Legal
+      summary: Read one legal document
+      description: |
+        Public. Returns the Markdown text of a document: the current version, or the
+        one named by `version`. Falls back to English, then to any available
+        language, when the requested language has no text.
+      operationId: getLegalDocument
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/LegalDocumentTypeParam'
+        - name: version
+          in: query
+          required: false
+          schema:
+            type: string
+          description: The version to read; the current one when omitted
+        - $ref: '#/components/parameters/LegalLanguageParam'
+      responses:
+        '200':
+          description: The document
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalDocument'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /legal/{documentType}/changes:
+    get:
+      tags:
+        - Legal
+      summary: What changed between two versions of a legal document
+      description: |
+        Public. Lists every heading, paragraph, list item and table row that differs
+        between `from` and `to`, with the words added and removed. Versions between
+        the two are skipped, so a user who missed several sees one comparison
+        against the version they last accepted.
+      operationId: getLegalDocumentChanges
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/LegalDocumentTypeParam'
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+          description: The older version
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+          description: The newer version; the current one when omitted
+        - $ref: '#/components/parameters/LegalLanguageParam'
+      responses:
+        '200':
+          description: The changes, in reading order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalDocumentChanges'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /users/me/legal:
+    get:
+      tags:
+        - Legal
+      summary: Which current legal documents the user has accepted
+      description: |
+        While `acceptanceRequired` is true, every authenticated operation answers
+        `403` with `code: legal_acceptance_required`, except this path, `/auth/*`,
+        reading and deleting the account (`GET` and `DELETE /users/me`), exporting
+        and deleting its data (`GET` and `DELETE /users/me/data`), and
+        `GET /exports/*`.
+      operationId: getMyLegalStatus
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Acceptance status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    post:
+      tags:
+        - Legal
+      summary: Accept current legal documents
+      description: |
+        Records the version of each named document, with the time. Accepting a
+        version again changes nothing. Answers `409` with
+        `code: legal_version_outdated`, recording nothing, when a named version is
+        not the current one; fetch the status again and show the newer text.
+      operationId: acceptLegalDocuments
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - documents
+              properties:
+                documents:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items:
+                    $ref: '#/components/schemas/LegalDocumentRef'
+      responses:
+        '200':
+          description: Acceptance status after recording
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegalStatus'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
   /users/me:
     get:
@@ -6621,6 +6789,23 @@ components:
         revocation and must not be treated as one.
 
   parameters:
+    LegalDocumentTypeParam:
+      name: documentType
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/LegalDocumentType'
+      description: Which document
+
+    LegalLanguageParam:
+      name: language
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: [en, de]
+      description: Preferred language of the text; English when omitted
+
     PrivilegeId:
       name: privilegeId
       in: path
@@ -7127,6 +7312,200 @@ components:
         current:
           type: boolean
           description: Whether this is the session making the request
+
+    LegalDocumentType:
+      type: string
+      enum: [terms, privacy]
+      description: Terms of service or privacy policy
+
+    LegalDocumentRef:
+      type: object
+      required:
+        - type
+        - version
+      properties:
+        type:
+          $ref: '#/components/schemas/LegalDocumentType'
+        version:
+          type: string
+          maxLength: 32
+          example: '2027-01-31'
+
+    LegalOverview:
+      type: object
+      required:
+        - documents
+        - retention
+      properties:
+        documents:
+          type: array
+          description: Current version of each published document; empty when there is none
+          items:
+            $ref: '#/components/schemas/LegalDocumentRef'
+        retention:
+          $ref: '#/components/schemas/DataRetention'
+
+    DataRetention:
+      type: object
+      description: >-
+        Periods after which the server deletes records from its database on its
+        own. Server logs, mail server logs and database backups are outside the
+        server's control and not covered.
+      required:
+        - endedSessionHours
+        - emailEventHours
+        - deletionMarkerDays
+      properties:
+        endedSessionHours:
+          type: integer
+          description: How long an ended sign-in session, with its IP address and browser, is kept
+          example: 24
+        emailEventHours:
+          type: integer
+          description: How long the record of a sent email is kept
+          example: 24
+        deletionMarkerDays:
+          type: integer
+          description: >-
+            How long the ID of a deleted flight, aircraft, contact, credential or
+            licence is kept so other devices can remove it too
+          example: 90
+        unverifiedAccountDays:
+          type: integer
+          description: >-
+            Age at which an account whose email address was never confirmed is
+            deleted. Absent when the server does not do this.
+          example: 30
+
+    LegalDocument:
+      type: object
+      required:
+        - type
+        - version
+        - language
+        - title
+        - markdown
+        - versions
+      properties:
+        type:
+          $ref: '#/components/schemas/LegalDocumentType'
+        version:
+          type: string
+          example: '2027-01-31'
+        language:
+          type: string
+          description: Language of the returned text
+          example: en
+        title:
+          type: string
+          example: Privacy Policy
+        markdown:
+          type: string
+        versions:
+          type: array
+          description: Every version published so far, oldest first
+          items:
+            type: string
+
+    LegalDocumentChanges:
+      type: object
+      required:
+        - type
+        - from
+        - to
+        - language
+        - changes
+      properties:
+        type:
+          $ref: '#/components/schemas/LegalDocumentType'
+        from:
+          type: string
+          example: '2027-01-31'
+        to:
+          type: string
+          example: '2027-06-01'
+        language:
+          type: string
+          description: Language of the compared texts
+          example: en
+        changes:
+          type: array
+          description: Empty when the texts differ in layout only
+          items:
+            $ref: '#/components/schemas/LegalChange'
+
+    LegalChange:
+      type: object
+      required:
+        - kind
+        - section
+        - segments
+      properties:
+        kind:
+          type: string
+          enum: [added, removed, changed]
+          description: Whether the block is new, gone, or reworded
+        section:
+          type: string
+          description: Heading the block stands under; may be empty
+        segments:
+          type: array
+          description: The block as plain text, in runs. Concatenate them without separators.
+          items:
+            $ref: '#/components/schemas/LegalChangeSegment'
+
+    LegalChangeSegment:
+      type: object
+      required:
+        - kind
+        - text
+      properties:
+        kind:
+          type: string
+          enum: [equal, added, removed]
+        text:
+          type: string
+
+    LegalStatus:
+      type: object
+      required:
+        - acceptanceRequired
+        - documents
+      properties:
+        acceptanceRequired:
+          type: boolean
+          description: Whether a current document is not accepted yet
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/LegalDocumentStatus'
+
+    LegalDocumentStatus:
+      type: object
+      required:
+        - type
+        - version
+        - accepted
+      properties:
+        type:
+          $ref: '#/components/schemas/LegalDocumentType'
+        version:
+          type: string
+          description: The current version
+          example: '2027-06-01'
+        accepted:
+          type: boolean
+          description: Whether the user accepted the current version
+        acceptedAt:
+          type: string
+          format: date-time
+          description: When the current version was accepted; absent until then
+        previousVersion:
+          type: string
+          description: >-
+            The version the user accepted last, when it is not the current one. Pass
+            it as `from` to `GET /legal/{documentType}/changes`.
+          example: '2027-01-31'
 
     AuthProviders:
       type: object
@@ -12781,6 +13160,16 @@ components:
           description: >-
             Whether self-service registration is accepted: REGISTRATION_ENABLED is
             not "false" and the server is not in OIDC mode.
+        legalDocuments:
+          type: array
+          description: Current legal documents users must accept (LEGAL_DOCS_PATH); empty when none is published
+          items:
+            $ref: '#/components/schemas/LegalDocumentRef'
+        legalAcceptancePending:
+          type: integer
+          description: >-
+            Accounts that have not accepted every current legal document. Absent
+            when none is published or it could not be counted.
         unverifiedCleanupEnabled:
           type: boolean
           description: |
@@ -15160,6 +15549,12 @@ components:
 
             `POST /auth/register` adds `registration_disabled` (403) — the operator
             switched self-service registration off.
+
+            Any authenticated operation can answer `legal_acceptance_required` (403)
+            until the user has accepted the current legal documents; see
+            `GET /users/me/legal`. The session stays valid. `POST /auth/register`
+            answers it when `acceptedDocuments` is missing or outdated, and
+            `POST /users/me/legal` answers `legal_version_outdated` (409).
         details:
           type: array
           items:

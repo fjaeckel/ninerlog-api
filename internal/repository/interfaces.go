@@ -72,6 +72,27 @@ type UserRepository interface {
 	DeleteUnverifiedRemindedBefore(ctx context.Context, remindedBefore time.Time) (int64, error)
 }
 
+// LegalAcceptance is a user's recorded acceptance of one document version.
+type LegalAcceptance struct {
+	Document   string
+	Version    string
+	AcceptedAt time.Time
+}
+
+// LegalAcceptanceRepository stores which legal document versions users accepted.
+type LegalAcceptanceRepository interface {
+	// Accept records the given versions in one transaction. A version accepted
+	// before keeps its original time.
+	Accept(ctx context.Context, userID uuid.UUID, acceptances []LegalAcceptance) error
+
+	// ListByUser returns the user's acceptances, oldest version first.
+	ListByUser(ctx context.Context, userID uuid.UUID) ([]LegalAcceptance, error)
+
+	// CountUsersMissing counts the accounts that lack at least one of the given
+	// document versions.
+	CountUsersMissing(ctx context.Context, required []LegalAcceptance) (int, error)
+}
+
 // RetentionRepository removes operational records that identify a user.
 type RetentionRepository interface {
 	// DeleteSessionsEndedBefore deletes every token of each session that holds

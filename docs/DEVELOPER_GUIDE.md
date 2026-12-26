@@ -79,6 +79,8 @@ Topic-specific deep dives already in this repo:
   Read before adding or changing anything the currency engine says to a pilot.
 - **[OIDC.md](./OIDC.md)** — optional single sign-on: configuration, provider recipes,
   account provisioning, and what switching it on disables.
+- **[LEGAL_DOCUMENTS.md](./LEGAL_DOCUMENTS.md)** — an operator's own terms and privacy
+  policy: file layout, acceptance, versions and the changes shown to pilots.
 - **[METRICS.md](./METRICS.md)** — Prometheus metrics and observability.
 - **[PERFORMANCE.md](./PERFORMANCE.md)** — performance budgets, benchmarks, profiling.
 - **[RUNNING_TESTS.md](./RUNNING_TESTS.md)** — how to run unit/integration/e2e tests.

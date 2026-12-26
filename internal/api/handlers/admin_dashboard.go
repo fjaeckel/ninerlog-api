@@ -284,6 +284,16 @@ func (h *APIHandler) GetAdminConfig(c *gin.Context) {
 		}
 	}
 
+	legalDocuments := convertLegalRefs(h.legalService.Current())
+	config.LegalDocuments = &legalDocuments
+	if len(legalDocuments) > 0 {
+		if count, err := h.legalService.CountPending(c.Request.Context()); err != nil {
+			slog.Error("admin config: legal acceptance count failed", "error", err)
+		} else {
+			config.LegalAcceptancePending = &count
+		}
+	}
+
 	appVersion := updatecheck.RunningVersion()
 	config.AppVersion = &appVersion
 	updateCheckEnabled := h.updateChecker != nil && h.updateChecker.Enabled()
