@@ -12,6 +12,7 @@ import (
 	"net/smtp"
 	"net/textproto"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -123,7 +124,7 @@ func (s *Sender) SendMessage(ctx context.Context, msg Message) error {
 	encodedSubject := mime.QEncoding.Encode("utf-8", msg.Subject)
 
 	if !s.config.IsConfigured() {
-		slog.Info("[DRY-RUN] Email not sent (SMTP not configured)", "to", toAddr.Address, "subject", msg.Subject)
+		slog.Info("[DRY-RUN] Email not sent (SMTP not configured)", "subject", msg.Subject)
 		EmailSendTotal.WithLabelValues("dry_run").Inc()
 		s.record(ctx, Attempt{Recipient: toAddr.Address, Type: msgType, Status: StatusDryRun, Detail: "SMTP not configured"})
 		return nil
@@ -157,7 +158,7 @@ func (s *Sender) SendMessage(ctx context.Context, msg Message) error {
 
 	EmailSendTotal.WithLabelValues("success").Inc()
 	s.record(ctx, Attempt{Recipient: toAddr.Address, Type: msgType, Status: StatusDelivered, Code: smtpOKCode})
-	slog.Info("Email sent", "to", toAddr.Address, "subject", msg.Subject)
+	slog.Info("Email sent", "subject", msg.Subject)
 	return nil
 }
 
@@ -262,8 +263,14 @@ func (s *Sender) fail(ctx context.Context, recipient, msgType string, e *SendErr
 		Code:      e.Code,
 		Detail:    e.Err.Error(),
 	})
-	slog.Warn("Email send failed", "to", recipient, "type", msgType, "status", string(e.Status), "smtpCode", e.Code, "error", e.Err)
+	slog.Warn("Email send failed", "type", msgType, "status", string(e.Status), "smtpCode", e.Code,
+		"error", redactAddress(e.Err.Error(), recipient))
 	return e
+}
+
+// redactAddress replaces the address in a server reply.
+func redactAddress(text, address string) string {
+	return regexp.MustCompile("(?i)"+regexp.QuoteMeta(address)).ReplaceAllString(text, "[recipient]")
 }
 
 func (s *Sender) record(ctx context.Context, a Attempt) {

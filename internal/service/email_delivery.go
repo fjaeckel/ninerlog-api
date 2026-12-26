@@ -66,12 +66,12 @@ func (s *EmailDeliveryService) RecordAttempt(ctx context.Context, a emailpkg.Att
 	if userID, err := s.repo.UserIDForEmail(recordCtx, a.Recipient); err == nil {
 		event.UserID = &userID
 	} else if !errors.Is(err, repository.ErrNotFound) {
-		slog.Warn("Could not attribute email delivery event to a user", "recipient", a.Recipient, "error", err)
+		slog.Warn("Could not attribute email delivery event to a user", "error", err)
 	}
 
 	if err := s.repo.RecordEvent(recordCtx, event); err != nil {
 		slog.Warn("Failed to record email delivery event",
-			"recipient", a.Recipient, "status", string(a.Status), "error", err)
+			"status", string(a.Status), "error", err)
 	}
 
 	// Only a hard bounce earns a suppression.
@@ -82,11 +82,11 @@ func (s *EmailDeliveryService) RecordAttempt(ctx context.Context, a emailpkg.Att
 			code = &c
 		}
 		if err := s.repo.Suppress(recordCtx, a.Recipient, string(a.Status), code, a.Detail); err != nil {
-			slog.Warn("Failed to suppress hard-bounced address", "recipient", a.Recipient, "error", err)
+			slog.Warn("Failed to suppress hard-bounced address", "error", err)
 			return
 		}
 		slog.Warn("Email address suppressed after hard bounce",
-			"recipient", a.Recipient, "smtpCode", a.Code)
+			"smtpCode", a.Code)
 		s.refreshSuppressionGauge(recordCtx)
 	}
 }
@@ -99,7 +99,7 @@ func (s *EmailDeliveryService) IsSuppressed(ctx context.Context, recipient strin
 	}
 	suppressed, err := s.repo.IsSuppressed(ctx, recipient)
 	if err != nil {
-		slog.Warn("Suppression lookup failed, sending anyway", "recipient", recipient, "error", err)
+		slog.Warn("Suppression lookup failed, sending anyway", "error", err)
 		return false
 	}
 	return suppressed
@@ -126,7 +126,7 @@ func (s *EmailDeliveryService) Unsuppress(ctx context.Context, email string) err
 	if err := s.repo.Unsuppress(ctx, email); err != nil {
 		return err
 	}
-	slog.Info("Email suppression lifted", "recipient", email)
+	slog.Info("Email suppression lifted")
 	s.refreshSuppressionGauge(ctx)
 	return nil
 }

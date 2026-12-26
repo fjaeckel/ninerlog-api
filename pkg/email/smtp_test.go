@@ -138,3 +138,10 @@ func TestSanitizeMessageBody_RemovesASCIIControlCharacters(t *testing.T) {
 		t.Fatalf("sanitizeMessageBody() = %q, want %q", got, want)
 	}
 }
+
+func TestRedactAddress(t *testing.T) {
+	got := redactAddress("550 5.1.1 <Pilot+x@Example.com>: user unknown", "pilot+x@example.com")
+	if want := "550 5.1.1 <[recipient]>: user unknown"; got != want {
+		t.Errorf("redactAddress() = %q, want %q", got, want)
+	}
+}

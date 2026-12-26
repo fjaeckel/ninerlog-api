@@ -1926,6 +1926,66 @@ func (e ImportTemplateRegions) Valid() bool {
 	}
 }
 
+// Defines values for LegalChangeKind.
+const (
+	LegalChangeKindAdded   LegalChangeKind = "added"
+	LegalChangeKindChanged LegalChangeKind = "changed"
+	LegalChangeKindRemoved LegalChangeKind = "removed"
+)
+
+// Valid indicates whether the value is a known member of the LegalChangeKind enum.
+func (e LegalChangeKind) Valid() bool {
+	switch e {
+	case LegalChangeKindAdded:
+		return true
+	case LegalChangeKindChanged:
+		return true
+	case LegalChangeKindRemoved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LegalChangeSegmentKind.
+const (
+	LegalChangeSegmentKindAdded   LegalChangeSegmentKind = "added"
+	LegalChangeSegmentKindEqual   LegalChangeSegmentKind = "equal"
+	LegalChangeSegmentKindRemoved LegalChangeSegmentKind = "removed"
+)
+
+// Valid indicates whether the value is a known member of the LegalChangeSegmentKind enum.
+func (e LegalChangeSegmentKind) Valid() bool {
+	switch e {
+	case LegalChangeSegmentKindAdded:
+		return true
+	case LegalChangeSegmentKindEqual:
+		return true
+	case LegalChangeSegmentKindRemoved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LegalDocumentType.
+const (
+	Privacy LegalDocumentType = "privacy"
+	Terms   LegalDocumentType = "terms"
+)
+
+// Valid indicates whether the value is a known member of the LegalDocumentType enum.
+func (e LegalDocumentType) Valid() bool {
+	switch e {
+	case Privacy:
+		return true
+	case Terms:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LicencePrivilegeKind.
 const (
 	ULPASSENGERAUTH LicencePrivilegeKind = "UL_PASSENGER_AUTH"
@@ -2421,6 +2481,24 @@ func (e VoidedFlightSource) Valid() bool {
 	}
 }
 
+// Defines values for LegalLanguageParam.
+const (
+	LegalLanguageParamDe LegalLanguageParam = "de"
+	LegalLanguageParamEn LegalLanguageParam = "en"
+)
+
+// Valid indicates whether the value is a known member of the LegalLanguageParam enum.
+func (e LegalLanguageParam) Valid() bool {
+	switch e {
+	case LegalLanguageParamDe:
+		return true
+	case LegalLanguageParamEn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RestoreMode.
 const (
 	RestoreModeReplace RestoreMode = "replace"
@@ -2655,6 +2733,42 @@ func (e ImportDataJSONParamsMode) Valid() bool {
 	case ImportDataJSONParamsModeReplace:
 		return true
 	case ImportDataJSONParamsModeRestore:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetLegalDocumentParamsLanguage.
+const (
+	GetLegalDocumentParamsLanguageDe GetLegalDocumentParamsLanguage = "de"
+	GetLegalDocumentParamsLanguageEn GetLegalDocumentParamsLanguage = "en"
+)
+
+// Valid indicates whether the value is a known member of the GetLegalDocumentParamsLanguage enum.
+func (e GetLegalDocumentParamsLanguage) Valid() bool {
+	switch e {
+	case GetLegalDocumentParamsLanguageDe:
+		return true
+	case GetLegalDocumentParamsLanguageEn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetLegalDocumentChangesParamsLanguage.
+const (
+	GetLegalDocumentChangesParamsLanguageDe GetLegalDocumentChangesParamsLanguage = "de"
+	GetLegalDocumentChangesParamsLanguageEn GetLegalDocumentChangesParamsLanguage = "en"
+)
+
+// Valid indicates whether the value is a known member of the GetLegalDocumentChangesParamsLanguage enum.
+func (e GetLegalDocumentChangesParamsLanguage) Valid() bool {
+	switch e {
+	case GetLegalDocumentChangesParamsLanguageDe:
+		return true
+	case GetLegalDocumentChangesParamsLanguageEn:
 		return true
 	default:
 		return false
@@ -2943,6 +3057,12 @@ type AdminConfig struct {
 
 	// GoVersion Example: go1.23.0
 	GoVersion string `json:"goVersion"`
+
+	// LegalAcceptancePending Accounts that have not accepted every current legal document. Absent when none is published or it could not be counted.
+	LegalAcceptancePending *int `json:"legalAcceptancePending,omitempty"`
+
+	// LegalDocuments Current legal documents users must accept (LEGAL_DOCS_PATH); empty when none is published
+	LegalDocuments *[]LegalDocumentRef `json:"legalDocuments,omitempty"`
 
 	// MaxSessionsPerUser Concurrent sessions kept per user (MAX_SESSIONS_PER_USER) before the least recently used is evicted
 	//
@@ -5855,6 +5975,29 @@ type CustomReportWindow struct {
 // CustomReportWindowKind defines model for CustomReportWindow.Kind.
 type CustomReportWindowKind string
 
+// DataRetention Periods after which the server deletes records from its database on its own. Server logs, mail server logs and database backups are outside the server's control and not covered.
+type DataRetention struct {
+	// DeletionMarkerDays How long the ID of a deleted flight, aircraft, contact, credential or licence is kept so other devices can remove it too
+	//
+	// Example: 90
+	DeletionMarkerDays int `json:"deletionMarkerDays"`
+
+	// EmailEventHours How long the record of a sent email is kept
+	//
+	// Example: 24
+	EmailEventHours int `json:"emailEventHours"`
+
+	// EndedSessionHours How long an ended sign-in session, with its IP address and browser, is kept
+	//
+	// Example: 24
+	EndedSessionHours int `json:"endedSessionHours"`
+
+	// UnverifiedAccountDays Age at which an account whose email address was never confirmed is deleted. Absent when the server does not do this.
+	//
+	// Example: 30
+	UnverifiedAccountDays *int `json:"unverifiedAccountDays,omitempty"`
+}
+
 // Deletion defines model for Deletion.
 type Deletion struct {
 	// DeletedAt When the record was deleted
@@ -6064,6 +6207,12 @@ type Error struct {
 	//
 	// `POST /auth/register` adds `registration_disabled` (403) — the operator
 	// switched self-service registration off.
+	//
+	// Any authenticated operation can answer `legal_acceptance_required` (403)
+	// until the user has accepted the current legal documents; see
+	// `GET /users/me/legal`. The session stays valid. `POST /auth/register`
+	// answers it when `acceptedDocuments` is missing or outdated, and
+	// `POST /users/me/legal` answers `legal_version_outdated` (409).
 	//
 	//
 	// Example: email_not_verified
@@ -7921,6 +8070,121 @@ type LaunchMethodCurrency struct {
 	Required int `json:"required"`
 }
 
+// LegalChange defines model for LegalChange.
+type LegalChange struct {
+	// Kind Whether the block is new, gone, or reworded
+	Kind LegalChangeKind `json:"kind"`
+
+	// Section Heading the block stands under; may be empty
+	Section string `json:"section"`
+
+	// Segments The block as plain text, in runs. Concatenate them without separators.
+	Segments []LegalChangeSegment `json:"segments"`
+}
+
+// LegalChangeKind Whether the block is new, gone, or reworded
+type LegalChangeKind string
+
+// LegalChangeSegment defines model for LegalChangeSegment.
+type LegalChangeSegment struct {
+	Kind LegalChangeSegmentKind `json:"kind"`
+	Text string                 `json:"text"`
+}
+
+// LegalChangeSegmentKind defines model for LegalChangeSegment.Kind.
+type LegalChangeSegmentKind string
+
+// LegalDocument defines model for LegalDocument.
+type LegalDocument struct {
+	// Language Language of the returned text
+	//
+	// Example: en
+	Language string `json:"language"`
+	Markdown string `json:"markdown"`
+
+	// Title Example: Privacy Policy
+	Title string `json:"title"`
+
+	// Type Terms of service or privacy policy
+	Type LegalDocumentType `json:"type"`
+
+	// Version Example: 2027-01-31
+	Version string `json:"version"`
+
+	// Versions Every version published so far, oldest first
+	Versions []string `json:"versions"`
+}
+
+// LegalDocumentChanges defines model for LegalDocumentChanges.
+type LegalDocumentChanges struct {
+	// Changes Empty when the texts differ in layout only
+	Changes []LegalChange `json:"changes"`
+
+	// From Example: 2027-01-31
+	From string `json:"from"`
+
+	// Language Language of the compared texts
+	//
+	// Example: en
+	Language string `json:"language"`
+
+	// To Example: 2027-06-01
+	To string `json:"to"`
+
+	// Type Terms of service or privacy policy
+	Type LegalDocumentType `json:"type"`
+}
+
+// LegalDocumentRef defines model for LegalDocumentRef.
+type LegalDocumentRef struct {
+	// Type Terms of service or privacy policy
+	Type LegalDocumentType `json:"type"`
+
+	// Version Example: 2027-01-31
+	Version string `json:"version"`
+}
+
+// LegalDocumentStatus defines model for LegalDocumentStatus.
+type LegalDocumentStatus struct {
+	// Accepted Whether the user accepted the current version
+	Accepted bool `json:"accepted"`
+
+	// AcceptedAt When the current version was accepted; absent until then
+	AcceptedAt *time.Time `json:"acceptedAt,omitempty"`
+
+	// PreviousVersion The version the user accepted last, when it is not the current one. Pass it as `from` to `GET /legal/{documentType}/changes`.
+	//
+	// Example: 2027-01-31
+	PreviousVersion *string `json:"previousVersion,omitempty"`
+
+	// Type Terms of service or privacy policy
+	Type LegalDocumentType `json:"type"`
+
+	// Version The current version
+	//
+	// Example: 2027-06-01
+	Version string `json:"version"`
+}
+
+// LegalDocumentType Terms of service or privacy policy
+type LegalDocumentType string
+
+// LegalOverview defines model for LegalOverview.
+type LegalOverview struct {
+	// Documents Current version of each published document; empty when there is none
+	Documents []LegalDocumentRef `json:"documents"`
+
+	// Retention Periods after which the server deletes records from its database on its own. Server logs, mail server logs and database backups are outside the server's control and not covered.
+	Retention DataRetention `json:"retention"`
+}
+
+// LegalStatus defines model for LegalStatus.
+type LegalStatus struct {
+	// AcceptanceRequired Whether a current document is not accepted yet
+	AcceptanceRequired bool                  `json:"acceptanceRequired"`
+	Documents          []LegalDocumentStatus `json:"documents"`
+}
+
 // LicencePrivilege defines model for LicencePrivilege.
 type LicencePrivilege struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -9012,6 +9276,12 @@ type FlightId = openapi_types.UUID
 // ImportId Example: 990e8400-e29b-41d4-a716-446655440004
 type ImportId = openapi_types.UUID
 
+// LegalDocumentTypeParam Terms of service or privacy policy
+type LegalDocumentTypeParam = LegalDocumentType
+
+// LegalLanguageParam defines model for LegalLanguageParam.
+type LegalLanguageParam string
+
 // LicenseId Example: 550e8400-e29b-41d4-a716-446655440000
 type LicenseId = openapi_types.UUID
 
@@ -9254,6 +9524,9 @@ type RefreshTokenJSONBody struct {
 
 // RegisterUserJSONBody defines parameters for RegisterUser.
 type RegisterUserJSONBody struct {
+	// AcceptedDocuments The legal documents the user accepted on the form. Must name the current version of every document listed by `GET /legal`; not needed when that list is empty.
+	AcceptedDocuments *[]LegalDocumentRef `json:"acceptedDocuments,omitempty"`
+
 	// Email Example: pilot@example.com
 	Email openapi_types.Email `json:"email"`
 
@@ -9564,6 +9837,33 @@ type UploadImportFileMultipartBody struct {
 	File openapi_types.File `json:"file"`
 }
 
+// GetLegalDocumentParams defines parameters for GetLegalDocument.
+type GetLegalDocumentParams struct {
+	// Version The version to read; the current one when omitted
+	Version *string `form:"version,omitempty" json:"version,omitempty"`
+
+	// Language Preferred language of the text; English when omitted
+	Language *GetLegalDocumentParamsLanguage `form:"language,omitempty" json:"language,omitempty"`
+}
+
+// GetLegalDocumentParamsLanguage defines parameters for GetLegalDocument.
+type GetLegalDocumentParamsLanguage string
+
+// GetLegalDocumentChangesParams defines parameters for GetLegalDocumentChanges.
+type GetLegalDocumentChangesParams struct {
+	// From The older version
+	From string `form:"from" json:"from"`
+
+	// To The newer version; the current one when omitted
+	To *string `form:"to,omitempty" json:"to,omitempty"`
+
+	// Language Preferred language of the text; English when omitted
+	Language *GetLegalDocumentChangesParamsLanguage `form:"language,omitempty" json:"language,omitempty"`
+}
+
+// GetLegalDocumentChangesParamsLanguage defines parameters for GetLegalDocumentChanges.
+type GetLegalDocumentChangesParamsLanguage string
+
 // ListLicensesParams defines parameters for ListLicenses.
 type ListLicensesParams struct {
 	// UpdatedSince Delta sync: return only records whose `updatedAt` is **strictly after** this instant. The value is an RFC 3339 date-time and is compared with full timestamp precision, so a client can pass back the highest `updatedAt` it has seen and receive exactly what changed since. Combines with the endpoint's other filters (ANDed) and pages as usual; on paginated endpoints `pagination.total` counts the delta.
@@ -9734,6 +10034,11 @@ type RestoreUserDataParams struct {
 
 // RestoreUserDataParamsMode defines parameters for RestoreUserData.
 type RestoreUserDataParamsMode string
+
+// AcceptLegalDocumentsJSONBody defines parameters for AcceptLegalDocuments.
+type AcceptLegalDocumentsJSONBody struct {
+	Documents []LegalDocumentRef `json:"documents"`
+}
 
 // GetNotificationHistoryParams defines parameters for GetNotificationHistory.
 type GetNotificationHistoryParams struct {
@@ -9940,6 +10245,9 @@ type PutMyBaselineJSONRequestBody = FlightBaselineInput
 
 // RestoreUserDataJSONRequestBody defines body for RestoreUserData for application/json ContentType.
 type RestoreUserDataJSONRequestBody = BackupPayload
+
+// AcceptLegalDocumentsJSONRequestBody defines body for AcceptLegalDocuments for application/json ContentType.
+type AcceptLegalDocumentsJSONRequestBody AcceptLegalDocumentsJSONBody
 
 // UpdateNotificationPreferencesJSONRequestBody defines body for UpdateNotificationPreferences for application/json ContentType.
 type UpdateNotificationPreferencesJSONRequestBody = NotificationPreferencesUpdate

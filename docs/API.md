@@ -945,6 +945,14 @@ disclosed on the document itself — a footer line on every page ("Totals includ
 A `logbookLicenseId`-filtered export covers only part of the logbook, so the
 career-wide snapshot is deliberately left out of it.
 
+### Legal
+`GET /legal`, `GET /legal/{documentType}` and `GET /legal/{documentType}/changes` are public;
+`GET/POST /users/me/legal` reads and records the caller's acceptance. When the operator
+publishes documents, `POST /auth/register` needs `acceptedDocuments`, and authenticated
+requests of accounts that have not accepted the current versions answer `403` with
+`code: legal_acceptance_required`, except for signing in and out, export and deletion. See
+[LEGAL_DOCUMENTS.md](./LEGAL_DOCUMENTS.md).
+
 ### Admin
 User management (list, disable/enable, unlock, reset 2FA, delete), platform stats,
 audit log, config, maintenance (token cleanup, SMTP test, trigger notifications,

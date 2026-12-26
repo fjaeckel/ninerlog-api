@@ -98,6 +98,10 @@ refresh 401s) handles all of them. When the session state cannot be read at all,
 `503`, not `401`: an unreadable state is not a revocation, and a database blip must not sign
 every client out.
 
+A `403` never ends the session either. In particular `legal_acceptance_required` means the
+account has to accept the operator's current [terms or privacy policy](./LEGAL_DOCUMENTS.md) first:
+keep the credentials, show the acceptance, and repeat the request afterwards.
+
 **Not every 401 refuses the session.** Some requests carry a credential of their own — the
 current password on change password, change email, delete account, disable 2FA and add a passkey; a passkey;
 an OIDC sign-in code; a backup provider's keys — and a wrong one answers `401` too. Every 401

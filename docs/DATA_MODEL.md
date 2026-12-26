@@ -496,6 +496,10 @@ See [FEATURES.md](./FEATURES.md#cloud-backups).
 | SystemAnnouncement | 29 | Platform-wide banners shown to users |
 | IdempotencyRecord (`idempotency.go`) | 52 | Replay records for mutating requests carrying an `Idempotency-Key`; see below |
 
+`legal_acceptances` (migration 88) records which version of the operator's terms and privacy
+policy an account accepted, and when: `(user_id, document, version, accepted_at)`, keyed by the
+first three, cascade-deleted with the user. See [LEGAL_DOCUMENTS.md](./LEGAL_DOCUMENTS.md).
+
 `idempotency_keys` is keyed by `(user_id, idempotency_key)` and is deliberately
 disposable — no UUID primary key, no `updated_at`, cascade-deleted with the user, and
 swept once everything older than `IDEMPOTENCY_TTL` (24 h) has expired. A row is claimed

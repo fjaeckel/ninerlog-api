@@ -410,6 +410,15 @@ type ServerInterface interface {
 	// GetImport Get import details
 	// (GET /imports/{importId})
 	GetImport(c *gin.Context, importId ImportId)
+	// GetLegalOverview Legal documents in effect and how long the server keeps data
+	// (GET /legal)
+	GetLegalOverview(c *gin.Context)
+	// GetLegalDocument Read one legal document
+	// (GET /legal/{documentType})
+	GetLegalDocument(c *gin.Context, documentType LegalDocumentTypeParam, params GetLegalDocumentParams)
+	// GetLegalDocumentChanges What changed between two versions of a legal document
+	// (GET /legal/{documentType}/changes)
+	GetLegalDocumentChanges(c *gin.Context, documentType LegalDocumentTypeParam, params GetLegalDocumentChangesParams)
 	// ListLicenses List user's licenses
 	// (GET /licenses)
 	ListLicenses(c *gin.Context, params ListLicensesParams)
@@ -557,6 +566,12 @@ type ServerInterface interface {
 	// RestoreUserData Restore a NinerLog JSON backup
 	// (POST /users/me/data)
 	RestoreUserData(c *gin.Context, params RestoreUserDataParams)
+	// GetMyLegalStatus Which current legal documents the user has accepted
+	// (GET /users/me/legal)
+	GetMyLegalStatus(c *gin.Context)
+	// AcceptLegalDocuments Accept current legal documents
+	// (POST /users/me/legal)
+	AcceptLegalDocuments(c *gin.Context)
 	// GetNotificationPreferences Get notification preferences
 	// (GET /users/me/notifications)
 	GetNotificationPreferences(c *gin.Context)
@@ -3613,6 +3628,115 @@ func (siw *ServerInterfaceWrapper) GetImport(c *gin.Context) {
 	siw.Handler.GetImport(c, importId)
 }
 
+// GetLegalOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetLegalOverview(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetLegalOverview(c)
+}
+
+// GetLegalDocument operation middleware
+func (siw *ServerInterfaceWrapper) GetLegalDocument(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentType" -------------
+	var documentType LegalDocumentTypeParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentType", c.Param("documentType"), &documentType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter documentType: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetLegalDocumentParams
+
+	// ------------- Optional query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "version", c.Request.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter version: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "language" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "language", c.Request.URL.Query(), &params.Language, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter language: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetLegalDocument(c, documentType, params)
+}
+
+// GetLegalDocumentChanges operation middleware
+func (siw *ServerInterfaceWrapper) GetLegalDocumentChanges(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentType" -------------
+	var documentType LegalDocumentTypeParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentType", c.Param("documentType"), &documentType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter documentType: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetLegalDocumentChangesParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", c.Request.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter from: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", c.Request.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter to: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "language" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "language", c.Request.URL.Query(), &params.Language, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter language: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetLegalDocumentChanges(c, documentType, params)
+}
+
 // ListLicenses operation middleware
 func (siw *ServerInterfaceWrapper) ListLicenses(c *gin.Context) {
 
@@ -4752,6 +4876,32 @@ func (siw *ServerInterfaceWrapper) RestoreUserData(c *gin.Context) {
 	siw.Handler.RestoreUserData(c, params)
 }
 
+// GetMyLegalStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetMyLegalStatus(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetMyLegalStatus(c)
+}
+
+// AcceptLegalDocuments operation middleware
+func (siw *ServerInterfaceWrapper) AcceptLegalDocuments(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AcceptLegalDocuments(c)
+}
+
 // GetNotificationPreferences operation middleware
 func (siw *ServerInterfaceWrapper) GetNotificationPreferences(c *gin.Context) {
 
@@ -4901,6 +5051,11 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/auth/2fa/verify", wrapper.Verify2FA)
 	router.POST(options.BaseURL+"/auth/2fa/disable", wrapper.Disable2FA)
 	router.POST(options.BaseURL+"/auth/2fa/login", wrapper.Login2FA)
+	router.GET(options.BaseURL+"/legal", wrapper.GetLegalOverview)
+	router.GET(options.BaseURL+"/legal/:documentType", wrapper.GetLegalDocument)
+	router.GET(options.BaseURL+"/legal/:documentType/changes", wrapper.GetLegalDocumentChanges)
+	router.GET(options.BaseURL+"/users/me/legal", wrapper.GetMyLegalStatus)
+	router.POST(options.BaseURL+"/users/me/legal", wrapper.AcceptLegalDocuments)
 	router.DELETE(options.BaseURL+"/users/me", wrapper.DeleteCurrentUser)
 	router.GET(options.BaseURL+"/users/me", wrapper.GetCurrentUser)
 	router.PATCH(options.BaseURL+"/users/me", wrapper.UpdateCurrentUser)
