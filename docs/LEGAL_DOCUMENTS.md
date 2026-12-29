@@ -62,6 +62,8 @@ and leave:
 - `GET` and `DELETE /users/me`
 - `GET` and `DELETE /users/me/data`
 - `GET /exports/*`
+- `GET /licenses`, `GET /credentials` and the `GET` operations on their attached files, because
+  files are not part of any export
 
 ## Endpoints
 

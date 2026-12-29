@@ -5992,9 +5992,9 @@ type DataRetention struct {
 	// Example: 24
 	EndedSessionHours int `json:"endedSessionHours"`
 
-	// UnverifiedAccountDays Age at which an account whose email address was never confirmed is deleted. Absent when the server does not do this.
+	// UnverifiedAccountDays Age, in days from sign-up, from which an account whose email address was never confirmed is deleted. It includes the wait before the reminder email. Absent when the server does not do this.
 	//
-	// Example: 30
+	// Example: 31
 	UnverifiedAccountDays *int `json:"unverifiedAccountDays,omitempty"`
 }
 

@@ -2,6 +2,7 @@ package legal
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -42,7 +43,8 @@ type block struct {
 
 var (
 	headingRe  = regexp.MustCompile(`^#{1,6}\s+(.*)$`)
-	listItemRe = regexp.MustCompile(`^\s*(?:[-*+]|\d+\.)\s+(.*)$`)
+	bulletRe   = regexp.MustCompile(`^\s*[-*+]\s+(.*)$`)
+	orderedRe  = regexp.MustCompile(`^\s*(\d{1,9})[.)]\s+(.*)$`)
 	tableRowRe = regexp.MustCompile(`^\s*\|(.*)\|\s*$`)
 	tableSepRe = regexp.MustCompile(`^[\s|:-]+$`)
 	linkRe     = regexp.MustCompile(`\[([^\]]+)\]\(([^)\s]+)\)`)
@@ -65,15 +67,29 @@ func plainText(s string) string {
 }
 
 // blocks splits Markdown into headings, paragraphs, list items and table rows.
+// A number counts as text where it does not continue its list, and only "1."
+// starts a list inside a paragraph, as in CommonMark.
 func blocks(markdown string) []block {
 	var out []block
 	var pending []string
+	inItem, nextNumber := false, 1
 	section := ""
 	flush := func() {
 		if text := plainText(strings.Join(pending, " ")); text != "" {
 			out = append(out, block{text: text, section: section, words: wordRe.FindAllString(text, -1)})
 		}
-		pending = nil
+		pending, inItem = nil, false
+	}
+	ordered := func(line string) (int, string, bool) {
+		m := orderedRe.FindStringSubmatch(line)
+		if m == nil {
+			return 0, "", false
+		}
+		number, err := strconv.Atoi(m[1])
+		if err != nil || (len(pending) > 0 && !inItem && number != 1) {
+			return 0, "", false
+		}
+		return number, m[2], true
 	}
 	for line := range strings.SplitSeq(markdown, "\n") {
 		switch {
@@ -81,6 +97,7 @@ func blocks(markdown string) []block {
 			flush()
 		case headingRe.MatchString(line):
 			flush()
+			nextNumber = 1
 			section = plainText(headingRe.FindStringSubmatch(line)[1])
 			pending = []string{section}
 			flush()
@@ -94,11 +111,23 @@ func blocks(markdown string) []block {
 				pending = []string{strings.Join(cells, " – ")}
 				flush()
 			}
-		case listItemRe.MatchString(line):
+		case bulletRe.MatchString(line):
 			flush()
-			pending = []string{listItemRe.FindStringSubmatch(line)[1]}
+			pending, inItem = []string{bulletRe.FindStringSubmatch(line)[1]}, true
 		default:
-			pending = append(pending, line)
+			number, text, ok := ordered(line)
+			if !ok {
+				if len(pending) == 0 && line == strings.TrimLeft(line, " \t") {
+					nextNumber = 1
+				}
+				pending = append(pending, line)
+				continue
+			}
+			flush()
+			if number != 1 && number != nextNumber {
+				text = strings.TrimSpace(line)
+			}
+			pending, inItem, nextNumber = []string{text}, true, number+1
 		}
 	}
 	flush()

@@ -62,7 +62,8 @@ func (h *APIHandler) GetLegalOverview(c *gin.Context) {
 		resp.Retention.DeletionMarkerDays = wholeDays(h.deletionService.Retention())
 	}
 	if h.unverifiedAccountService != nil {
-		days := wholeDays(h.unverifiedAccountService.Config().Retention)
+		cfg := h.unverifiedAccountService.Config()
+		days := wholeDays(cfg.ReminderAfter + cfg.Retention)
 		resp.Retention.UnverifiedAccountDays = &days
 	}
 	c.JSON(http.StatusOK, resp)

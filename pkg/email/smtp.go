@@ -124,7 +124,7 @@ func (s *Sender) SendMessage(ctx context.Context, msg Message) error {
 	encodedSubject := mime.QEncoding.Encode("utf-8", msg.Subject)
 
 	if !s.config.IsConfigured() {
-		slog.Info("[DRY-RUN] Email not sent (SMTP not configured)", "subject", msg.Subject)
+		slog.Info("[DRY-RUN] Email not sent (SMTP not configured)", "type", msgType)
 		EmailSendTotal.WithLabelValues("dry_run").Inc()
 		s.record(ctx, Attempt{Recipient: toAddr.Address, Type: msgType, Status: StatusDryRun, Detail: "SMTP not configured"})
 		return nil
@@ -158,7 +158,7 @@ func (s *Sender) SendMessage(ctx context.Context, msg Message) error {
 
 	EmailSendTotal.WithLabelValues("success").Inc()
 	s.record(ctx, Attempt{Recipient: toAddr.Address, Type: msgType, Status: StatusDelivered, Code: smtpOKCode})
-	slog.Info("Email sent", "subject", msg.Subject)
+	slog.Info("Email sent", "type", msgType)
 	return nil
 }
 
@@ -254,7 +254,8 @@ func replyCode(err error) int {
 	return 0
 }
 
-// fail records a failed attempt and returns the error to the caller unchanged.
+// fail records a failed attempt and returns the error with the recipient
+// removed from its text.
 func (s *Sender) fail(ctx context.Context, recipient, msgType string, e *SendError) error {
 	s.record(ctx, Attempt{
 		Recipient: recipient,
@@ -263,10 +264,20 @@ func (s *Sender) fail(ctx context.Context, recipient, msgType string, e *SendErr
 		Code:      e.Code,
 		Detail:    e.Err.Error(),
 	})
+	redacted := &SendError{Status: e.Status, Code: e.Code, Err: redactedError{redactAddress(e.Err.Error(), recipient), e.Err}}
 	slog.Warn("Email send failed", "type", msgType, "status", string(e.Status), "smtpCode", e.Code,
-		"error", redactAddress(e.Err.Error(), recipient))
-	return e
+		"error", redacted.Err)
+	return redacted
 }
+
+// redactedError replaces the text of an error and keeps its chain.
+type redactedError struct {
+	text string
+	err  error
+}
+
+func (e redactedError) Error() string { return e.text }
+func (e redactedError) Unwrap() error { return e.err }
 
 // redactAddress replaces the address in a server reply.
 func redactAddress(text, address string) string {

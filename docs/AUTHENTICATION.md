@@ -942,7 +942,7 @@ than a conflict.
 
 The `delete_user` entry (and `revoke_admin`, when the account was an admin) is written in the
 same transaction as the delete, before the row goes; the target reference becomes `NULL` with
-the account, and `details.email` names it. Admin delete runs its own `DELETE FROM users`; like
+the account, and `details` keeps only its former id as `deletedUserId`. Admin delete runs its own `DELETE FROM users`; like
 self-deletion it relies on the `ON DELETE CASCADE` foreign keys for tokens and content, and the
 integration test asserts both delete paths leave no tokens behind. The `ADMIN_EMAIL` account is matched only when
 its address is verified; an unverified account holding that address is an ordinary account.

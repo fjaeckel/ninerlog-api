@@ -17,14 +17,16 @@ type LegalAcceptanceCheck func(ctx context.Context, userID uuid.UUID) (bool, err
 
 // legalExempt reports whether an operation stays open before acceptance:
 // signing in and out, the acceptance itself, and reading, exporting and
-// deleting one's own account and data.
+// deleting one's own account and data, attached files included.
 func legalExempt(method, path string) bool {
 	switch {
 	case strings.HasPrefix(path, "/auth/"), path == "/users/me/legal":
 		return true
 	case path == "/users/me", path == "/users/me/data":
 		return method == http.MethodGet || method == http.MethodDelete
-	case strings.HasPrefix(path, "/exports/"):
+	case strings.HasPrefix(path, "/exports/"),
+		path == "/licenses", strings.HasPrefix(path, "/licenses/:licenseId/files"),
+		path == "/credentials", strings.HasPrefix(path, "/credentials/:credentialId/files"):
 		return method == http.MethodGet
 	}
 	return false

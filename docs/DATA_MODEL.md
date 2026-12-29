@@ -466,6 +466,11 @@ logged-out token a working grace window. The rules are binding across both repos
 The `delete_user_email_records` trigger (migration 87) removes an account's delivery events and
 its suppression entry when the `users` row is deleted, whichever code path deletes it.
 
+The `redact_audit_log_of_deleted_account` trigger (migration 89) removes `email` and `name`
+from `admin_audit_log.details` for entries about that account and adds `deletedUserId`, its
+former id. The entries themselves stay. The migration removes both fields from entries whose
+account was already gone; its down migration cannot bring them back.
+
 `users.verification_reminder_sent_at` (migration 56) records when the follow-up
 verification email went out. It is the clock the unverified-account reaper counts
 from — not `created_at` — and is written and read only by the reaper's own

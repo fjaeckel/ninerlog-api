@@ -142,3 +142,31 @@ func TestDiff_IdenticalAndRemoved(t *testing.T) {
 		t.Errorf("removed block: %+v", got)
 	}
 }
+
+func TestDiff_NumberAtLineStart(t *testing.T) {
+	got := Diff("Valid until\n31. December 2027 for all.\n", "Valid until\n30. December 2027 for all.\n")
+	if len(got) != 1 || render(got[0]) != "changed@:Valid until{- 31.-}{+ 30.+} December 2027 for all." {
+		t.Errorf("wrapped date: %+v", got)
+	}
+	if got := Diff("Valid until 31. December 2027.", "Valid until\n31. December 2027."); len(got) != 0 {
+		t.Errorf("re-wrapped date: %+v", got)
+	}
+	if got := Diff("31. December applies.\n", "30. December applies.\n"); len(got) != 1 {
+		t.Errorf("block starting with a date: %+v", got)
+	}
+	got = Diff("1. one\n2. three\n", "1. one\n2. two\n3. three\n")
+	if len(got) != 1 || render(got[0]) != "added@:{+two+}" {
+		t.Errorf("inserted item: %+v", got)
+	}
+}
+
+func TestLibrary_ChangesInAnySharedLanguage(t *testing.T) {
+	lib := &Library{texts: map[DocumentType]map[string]map[string]string{Terms: {
+		"2026-01-01": {"de": "# AGB\n\nAlt."},
+		"2026-02-01": {"de": "# AGB\n\nNeu.", "en": "# Terms\n\nNew."},
+	}}}
+	changes, language, err := lib.Changes(Terms, "2026-01-01", "2026-02-01", "en")
+	if err != nil || language != "de" || len(changes) != 2 {
+		t.Errorf("changes = %+v, %q, %v", changes, language, err)
+	}
+}

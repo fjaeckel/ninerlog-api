@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -181,8 +183,8 @@ func (l *Library) Document(ref Ref, language string) (*Document, error) {
 }
 
 // Changes compares two versions of a document in the requested language, or in
-// DefaultLanguage, and returns the language compared. Versions that share
-// neither language answer ErrNotFound.
+// DefaultLanguage, or in the first language both have, and returns the language
+// compared. Versions without a common language answer ErrNotFound.
 func (l *Library) Changes(docType DocumentType, from, to, language string) ([]Change, string, error) {
 	older, newer, err := l.sameLanguage(docType, from, to, language)
 	if err != nil {
@@ -198,16 +200,18 @@ func (l *Library) Changes(docType DocumentType, from, to, language string) ([]Ch
 }
 
 func (l *Library) sameLanguage(docType DocumentType, from, to, language string) (older, newer *Document, err error) {
-	for _, lang := range []string{language, DefaultLanguage} {
-		if newer, err = l.Document(Ref{docType, to}, lang); err != nil {
+	olderTexts, newerTexts := l.texts[docType][from], l.texts[docType][to]
+	shared := func(lang string) bool { return olderTexts[lang] != "" && newerTexts[lang] != "" }
+	candidates := []string{language, DefaultLanguage}
+	for _, lang := range append(candidates, slices.Sorted(maps.Keys(newerTexts))...) {
+		if !shared(lang) {
+			continue
+		}
+		if older, err = l.Document(Ref{docType, from}, lang); err != nil {
 			return nil, nil, err
 		}
-		if older, err = l.Document(Ref{docType, from}, newer.Language); err != nil {
-			return nil, nil, err
-		}
-		if older.Language == newer.Language {
-			return older, newer, nil
-		}
+		newer, err = l.Document(Ref{docType, to}, lang)
+		return older, newer, err
 	}
 	return nil, nil, ErrNotFound
 }

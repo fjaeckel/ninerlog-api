@@ -1,7 +1,11 @@
 package email
 
 import (
+	"context"
+	"errors"
+	"net/textproto"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -143,5 +147,17 @@ func TestRedactAddress(t *testing.T) {
 	got := redactAddress("550 5.1.1 <Pilot+x@Example.com>: user unknown", "pilot+x@example.com")
 	if want := "550 5.1.1 <[recipient]>: user unknown"; got != want {
 		t.Errorf("redactAddress() = %q, want %q", got, want)
+	}
+}
+
+func TestFail_ReturnsErrorWithoutRecipient(t *testing.T) {
+	cause := &textproto.Error{Code: 450, Msg: "<pilot@example.com>: greylisted"}
+	err := (&Sender{}).fail(context.Background(), "pilot@example.com", "test", &SendError{Status: StatusSoftBounce, Code: 450, Err: cause})
+	if strings.Contains(err.Error(), "pilot@example.com") {
+		t.Errorf("error names the recipient: %v", err)
+	}
+	var reply *textproto.Error
+	if !errors.As(err, &reply) {
+		t.Error("the cause is no longer in the chain")
 	}
 }

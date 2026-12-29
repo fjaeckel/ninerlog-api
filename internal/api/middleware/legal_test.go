@@ -21,7 +21,9 @@ func legalRouter(check LegalAcceptanceCheck) *gin.Engine {
 	api.Use(RequireLegalAcceptance(check))
 	ok := func(c *gin.Context) { c.Status(http.StatusOK) }
 	for _, path := range []string{"/legal", "/auth/logout", "/auth/sessions", "/users/me", "/users/me/data",
-		"/users/me/legal", "/exports/csv", "/flights", "/flights/:flightId", "/users/me/baseline", "/admin/stats"} {
+		"/users/me/legal", "/exports/csv", "/flights", "/flights/:flightId", "/users/me/baseline", "/admin/stats",
+		"/licenses", "/licenses/:licenseId", "/licenses/:licenseId/files", "/licenses/:licenseId/files/:fileId",
+		"/credentials", "/credentials/:credentialId", "/credentials/:credentialId/files", "/credentials/:credentialId/files/:fileId"} {
 		api.Any(path, ok)
 	}
 	return r
@@ -56,6 +58,16 @@ func TestRequireLegalAcceptance(t *testing.T) {
 		{"DELETE", "/users/me/data", 200},
 		{"POST", "/users/me/data", 403},
 		{"GET", "/exports/csv", 200},
+		{"GET", "/licenses", 200},
+		{"POST", "/licenses", 403},
+		{"GET", "/licenses/1", 403},
+		{"GET", "/licenses/1/files", 200},
+		{"GET", "/licenses/1/files/2", 200},
+		{"POST", "/licenses/1/files", 403},
+		{"DELETE", "/licenses/1/files/2", 403},
+		{"GET", "/credentials", 200},
+		{"GET", "/credentials/1/files/2", 200},
+		{"PUT", "/credentials/1", 403},
 		{"GET", "/flights", 403},
 		{"POST", "/flights", 403},
 		{"GET", "/flights/exports", 403},

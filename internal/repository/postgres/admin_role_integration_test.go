@@ -326,7 +326,7 @@ func TestAdminRoleIntegration(t *testing.T) {
 			seen = flagCleared
 			return []*repository.AdminAuditLogEntry{{
 				ID: uuid.New(), AdminUserID: actor, Action: "delete_user", TargetUserID: &target,
-				Details: []byte(`{}`), CreatedAt: time.Now(),
+				Details: []byte(`{"email":"victim@example.com","name":"Victim","reason":"test"}`), CreatedAt: time.Now(),
 			}}
 		}
 		ch, err := adminRepo.DeleteUser(ctx, target, "", audit)
@@ -339,6 +339,12 @@ func TestAdminRoleIntegration(t *testing.T) {
 		_ = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM password_reset_tokens WHERE user_id = $1", target).Scan(&resets)
 		if entries != 1 || tokens != 0 || resets != 0 {
 			t.Errorf("audit entries %d, refresh tokens %d, reset tokens %d", entries, tokens, resets)
+		}
+		var redacted bool
+		_ = db.QueryRowContext(ctx, `SELECT details = jsonb_build_object('reason', 'test', 'deletedUserId', $2::text)
+			FROM admin_audit_log WHERE admin_user_id = $1 AND action = 'delete_user'`, actor, target.String()).Scan(&redacted)
+		if !redacted {
+			t.Error("the audit entry still names the deleted account")
 		}
 
 		// A refused delete writes nothing.

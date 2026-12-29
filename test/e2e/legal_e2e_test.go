@@ -167,6 +167,21 @@ func TestLegal_ExistingAccountIsAskedAfterLogin(t *testing.T) {
 		}
 	}
 
+	// Attached files are in no export, so they stay readable.
+	licID := createFileTestLicense(t, c, "LEGAL-001")
+	base := "/licenses/" + licID + "/files"
+	upload := uploadDocumentFile(t, c, base, "scan.png", "image/png", "", e2ePNG(t, 60, 40))
+	requireStatus(t, upload, http.StatusCreated)
+	var file struct {
+		ID string `json:"id"`
+	}
+	upload.MustJSON(t, &file)
+	for _, path := range []string{"/licenses", "/credentials", base, base + "/" + file.ID} {
+		assertStatus(t, legalRequest(t, c, "GET", path, nil), http.StatusOK)
+	}
+	assertRefused(t, legalRequest(t, c, "DELETE", base+"/"+file.ID, nil), http.StatusForbidden, "legal_acceptance_required")
+	assertRefused(t, legalRequest(t, c, "GET", "/licenses/"+licID, nil), http.StatusForbidden, "legal_acceptance_required")
+
 	outdated := map[string]interface{}{"documents": []legalRefBody{{Type: "terms", Version: "2026-01-01"}}}
 	assertRefused(t, legalRequest(t, c, "POST", "/users/me/legal", outdated), http.StatusConflict, "legal_version_outdated")
 
