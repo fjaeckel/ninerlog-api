@@ -836,7 +836,7 @@ and the restore transaction sets `statement_timeout` to 4 minutes. `GET` and `PO
 Flights and crew are written with multi-row `INSERT`s of at most 500 and 1,000 rows.
 
 **Delete scopes.** `scope=all` removes flights, aircraft, licences, class ratings, licence privileges, contacts,
-credentials, import history and notification logs, as it always has; it does not remove
+credentials, import history, Quick Log sessions and notification logs; it does not remove
 custom currency rules or custom reports. `scope=flights` removes flights, their crew and
 the import history, and reports the count as `deletedFlights`. Each runs in one transaction.
 
@@ -944,6 +944,14 @@ disclosed on the document itself — a footer line on every page ("Totals includ
 
 A `logbookLicenseId`-filtered export covers only part of the logbook, so the
 career-wide snapshot is deliberately left out of it.
+
+### Legal
+`GET /legal`, `GET /legal/{documentType}` and `GET /legal/{documentType}/changes` are public;
+`GET/POST /users/me/legal` reads and records the caller's acceptance. When the operator
+publishes documents, `POST /auth/register` needs `acceptedDocuments`, and authenticated
+requests of accounts that have not accepted the current versions answer `403` with
+`code: legal_acceptance_required`, except for signing in and out, export and deletion. See
+[LEGAL_DOCUMENTS.md](./LEGAL_DOCUMENTS.md).
 
 ### Admin
 User management (list, disable/enable, unlock, reset 2FA, delete), platform stats,

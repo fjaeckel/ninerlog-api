@@ -112,6 +112,8 @@ answering 503.
 - Email — required, ≤255 characters, valid format
 - Password — required, must satisfy the [password policy](#password-policy)
 - Name — required
+- `acceptedDocuments` — required when the server publishes [legal documents](./LEGAL_DOCUMENTS.md):
+  the type and version of each current one
 
 **201 Created:**
 ```json
@@ -129,7 +131,8 @@ answering 503.
 }
 ```
 
-**Errors:** `400` validation failure, `409` email already registered.
+**Errors:** `400` validation failure, `403` `legal_acceptance_required` when a current legal
+document is not accepted, `409` email already registered.
 
 ---
 
@@ -776,6 +779,7 @@ All endpoints except the following require a valid access token in the `Authoriz
 | `GET /api/v1/auth/oidc/authorize` | Start an OIDC login (503 in local mode) |
 | `GET /api/v1/auth/oidc/callback` | OIDC provider redirect target (503 in local mode) |
 | `POST /api/v1/auth/oidc/exchange` | Redeem the OIDC handoff code (503 in local mode) |
+| `GET /api/v1/legal` and below | [Legal documents](./LEGAL_DOCUMENTS.md) and their changes |
 | `GET /api/v1/airports/search` | Airport search |
 | `GET /api/v1/airports/:icaoCode` | Airport lookup |
 
@@ -938,7 +942,7 @@ than a conflict.
 
 The `delete_user` entry (and `revoke_admin`, when the account was an admin) is written in the
 same transaction as the delete, before the row goes; the target reference becomes `NULL` with
-the account, and `details.email` names it. Admin delete runs its own `DELETE FROM users`; like
+the account, and `details` keeps only its former id as `deletedUserId`. Admin delete runs its own `DELETE FROM users`; like
 self-deletion it relies on the `ON DELETE CASCADE` foreign keys for tokens and content, and the
 integration test asserts both delete paths leave no tokens behind. The `ADMIN_EMAIL` account is matched only when
 its address is verified; an unverified account holding that address is an ordinary account.

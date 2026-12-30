@@ -40,6 +40,7 @@ var logbookWipeQueries = []string{
 
 func (r *userContentRepository) DeleteAllContent(ctx context.Context, userID uuid.UUID) error {
 	queries := append(append([]string{}, logbookWipeQueries...),
+		`DELETE FROM flight_sessions WHERE user_id = $1`,
 		`DELETE FROM notification_log WHERE user_id = $1`)
 
 	tx, err := r.db.BeginTx(ctx, nil)

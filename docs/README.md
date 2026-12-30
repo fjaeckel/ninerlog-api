@@ -24,6 +24,7 @@ Developer documentation for the NinerLog API backend. Start with the
 | [AIRCRAFT_REGISTRATIONS.md](./AIRCRAFT_REGISTRATIONS.md) | Canonical registration notation and the vendored nationality-mark table |
 | [AUTHENTICATION.md](./AUTHENTICATION.md) | Tokens, 2FA, WebAuthn, lockout, rate limiting |
 | [OIDC.md](./OIDC.md) | Optional single sign-on: configuration, provider recipes, provisioning, migration |
+| [LEGAL_DOCUMENTS.md](./LEGAL_DOCUMENTS.md) | Publishing terms and a privacy policy, acceptance, versions and changes |
 | [METRICS.md](./METRICS.md) | Prometheus metrics and observability |
 | [PERFORMANCE.md](./PERFORMANCE.md) | Performance budgets, benchmarks, profiling |
 | [RUNNING_TESTS.md](./RUNNING_TESTS.md) | Running unit/integration/e2e tests |

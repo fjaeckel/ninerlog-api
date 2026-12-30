@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/fjaeckel/ninerlog-api/internal/api/handlers"
+	"github.com/fjaeckel/ninerlog-api/internal/legal"
 	"github.com/fjaeckel/ninerlog-api/internal/repository"
 	"github.com/fjaeckel/ninerlog-api/internal/repository/postgres"
 	"github.com/fjaeckel/ninerlog-api/internal/service"
@@ -41,6 +42,7 @@ type app struct {
 	retentionService     *service.RetentionService
 	oidcService          *service.OIDCService
 	webauthnService      *service.WebAuthnService
+	legalService         *service.LegalService
 	updateChecker        *updatecheck.Checker
 	backupScheduler      *cloudbackup.Scheduler
 	startedAt            time.Time
@@ -165,6 +167,9 @@ func wireServices(cfg config, db *sql.DB) *app {
 		postgres.NewDocumentFileRepository(db), licenseRepo, credentialRepo, documentFilesEnabled)
 	apiHandler.SetDocumentFileService(documentFileService)
 
+	legalService := newLegalService(db)
+	apiHandler.SetLegalService(legalService)
+
 	startedAt := time.Now()
 	apiHandler.SetStartedAt(startedAt)
 	apiHandler.SetCORSOrigins(cfg.corsOrigins)
@@ -184,10 +189,34 @@ func wireServices(cfg config, db *sql.DB) *app {
 		retentionService:     service.NewRetentionService(postgres.NewRetentionRepository(db)),
 		oidcService:          oidcService,
 		webauthnService:      webauthnService,
+		legalService:         legalService,
 		updateChecker:        updateChecker,
 		backupScheduler:      newBackupScheduler(db, apiHandler),
 		startedAt:            startedAt,
 	}
+}
+
+// newLegalService loads the documents under LEGAL_DOCS_PATH, or returns nil
+// when it is unset or holds none. An unreadable or misnamed file is fatal.
+func newLegalService(db *sql.DB) *service.LegalService {
+	path := os.Getenv("LEGAL_DOCS_PATH")
+	if path == "" {
+		slog.Info("No legal documents published (set LEGAL_DOCS_PATH to require acceptance)")
+		return nil
+	}
+	library, err := legal.Load(path)
+	if err != nil {
+		fatal("invalid LEGAL_DOCS_PATH", "error", err)
+	}
+	if library.Empty() {
+		slog.Info("No legal documents published (LEGAL_DOCS_PATH holds none)", "path", path)
+		return nil
+	}
+	legalService := service.NewLegalService(library, postgres.NewLegalAcceptanceRepository(db))
+	for _, ref := range legalService.Current() {
+		slog.Info("Legal document in effect", "document", ref.Type, "version", ref.Version)
+	}
+	return legalService
 }
 
 // loadTOTPKey returns the AEAD for TOTP secrets at rest; see totpKeyFromEnv.

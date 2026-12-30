@@ -57,6 +57,7 @@ var exempt = map[string]string{
 	"flight_revision_pending":   "transient pre-images held within a single transaction and emptied at commit",
 	"flight_signatures":         "instructor attestations bound to this installation's signing links and keys",
 	"idempotency_keys":          "short-lived request bookkeeping",
+	"legal_acceptances":         "acceptance of this installation's legal documents; another operator has its own",
 	"notification_log":          "record of mail already sent",
 	"oidc_handoff_codes":        "short-lived credential",
 	"oidc_identities":           "binding to this installation's identity provider",

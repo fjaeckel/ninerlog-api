@@ -79,6 +79,9 @@ type APIHandler struct {
 	// licencePrivilegeService is wired in cmd/api/main.go via
 	// SetLicencePrivilegeService.
 	licencePrivilegeService *service.LicencePrivilegeService
+	// legalService is wired in cmd/api via SetLegalService; nil publishes no
+	// legal documents.
+	legalService *service.LegalService
 }
 
 // NewAPIHandler creates a new unified API handler that implements the OpenAPI ServerInterface

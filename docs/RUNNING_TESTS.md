@@ -31,6 +31,7 @@ This spins up `docker-compose.e2e.yaml` which includes:
 - **postgres-e2e** — Ephemeral Postgres on port 5434 (tmpfs, no persistence)
 - **mailpit** — SMTP test server (web UI at http://localhost:8025)
 - **api** — Built from Dockerfile, connected to both services, port 3333
+- **api-legal** — The same image with `test/e2e/testdata/legal` published, port 3334 (`E2E_LEGAL_API_URL`)
 
 The script waits for health checks, runs `go test -tags=e2e ./test/e2e/...`, and tears everything down.
 

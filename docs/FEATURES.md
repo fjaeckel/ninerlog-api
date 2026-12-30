@@ -30,6 +30,10 @@ token/2FA/WebAuthn deep-dive.
 - **Security notices** — the owner is mailed when the password or email address changes, 2FA is
   turned off or a passkey is added. See
   [AUTHENTICATION.md](./AUTHENTICATION.md#security-notices).
+- **Terms and privacy policy** — an operator can publish its own documents with
+  `LEGAL_DOCS_PATH`. They are accepted at registration, or on the next request of an existing
+  account, and every new version is presented as its changes. Off by default. See
+  [LEGAL_DOCUMENTS.md](./LEGAL_DOCUMENTS.md).
 - **Display preferences** — `PATCH /users/me` stores how a client should present the
   logbook: time format, date format, clock format, decimal separator, interface language,
   whether logbook terms (flight-time columns, pilot functions, crew roles) stay in English
@@ -697,7 +701,8 @@ Admin-only endpoints (caller must be an admin — the `users.is_admin` flag or t
   and when it was last checked against upstream, since the table is vendored rather than
   fetched (see [AIRCRAFT_REGISTRATIONS.md](./AIRCRAFT_REGISTRATIONS.md)).
   `registrationEnabled` reports whether self-service sign-up is open
-  (`REGISTRATION_ENABLED`, and off in OIDC mode).
+  (`REGISTRATION_ENABLED`, and off in OIDC mode). `legalDocuments` lists the document
+  versions in effect and `legalAcceptancePending` counts the accounts still to accept them.
 - **Maintenance** — cleanup expired tokens, SMTP test, manually trigger the notification
   check.
 - **Update availability** — `GET /admin/update` reports what each component is running

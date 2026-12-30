@@ -466,6 +466,11 @@ logged-out token a working grace window. The rules are binding across both repos
 The `delete_user_email_records` trigger (migration 87) removes an account's delivery events and
 its suppression entry when the `users` row is deleted, whichever code path deletes it.
 
+The `redact_audit_log_of_deleted_account` trigger (migration 89) removes `email` and `name`
+from `admin_audit_log.details` for entries about that account and adds `deletedUserId`, its
+former id. The entries themselves stay. The migration removes both fields from entries whose
+account was already gone; its down migration cannot bring them back.
+
 `users.verification_reminder_sent_at` (migration 56) records when the follow-up
 verification email went out. It is the clock the unverified-account reaper counts
 from — not `created_at` — and is written and read only by the reaper's own
@@ -495,6 +500,10 @@ See [FEATURES.md](./FEATURES.md#cloud-backups).
 | AdminAuditLog | 27 | Records admin actions for accountability |
 | SystemAnnouncement | 29 | Platform-wide banners shown to users |
 | IdempotencyRecord (`idempotency.go`) | 52 | Replay records for mutating requests carrying an `Idempotency-Key`; see below |
+
+`legal_acceptances` (migration 88) records which version of the operator's terms and privacy
+policy an account accepted, and when: `(user_id, document, version, accepted_at)`, keyed by the
+first three, cascade-deleted with the user. See [LEGAL_DOCUMENTS.md](./LEGAL_DOCUMENTS.md).
 
 `idempotency_keys` is keyed by `(user_id, idempotency_key)` and is deliberately
 disposable — no UUID primary key, no `updated_at`, cascade-deleted with the user, and

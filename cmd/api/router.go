@@ -129,6 +129,10 @@ func registerAPI(router *gin.Engine, db *sql.DB, a *app) {
 		"/auth/webauthn/login/options",
 		"/auth/webauthn/login/verify",
 		"/airports/search",
+		// Legal documents are read before signing up.
+		"/legal",
+		"/legal/:documentType",
+		"/legal/:documentType/changes",
 		// Unauthenticated instructor signing links; a gin route *pattern*
 		// matched via c.FullPath(), unlike the literal paths above.
 		"/sign/:token",
@@ -139,6 +143,10 @@ func registerAPI(router *gin.Engine, db *sql.DB, a *app) {
 
 	if os.Getenv("DISABLE_RATE_LIMIT") != "true" {
 		applyRateLimits(api)
+	}
+
+	if a.legalService != nil {
+		api.Use(middleware.RequireLegalAcceptance(a.legalService.AcceptanceRequired))
 	}
 
 	// Idempotent writes; a no-op for requests without an Idempotency-Key

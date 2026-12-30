@@ -114,12 +114,18 @@ func (c *E2EClient) DELETEWithBody(path string, body interface{}) *Response {
 
 func (c *E2EClient) DoRaw(method, url string, body interface{}) *Response {
 	c.t.Helper()
+	return c.doURL(method, baseURL+url, body)
+}
+
+// doURL sends a request to an absolute URL.
+func (c *E2EClient) doURL(method, url string, body interface{}) *Response {
+	c.t.Helper()
 	var bodyReader io.Reader
 	if body != nil {
 		data, _ := json.Marshal(body)
 		bodyReader = bytes.NewReader(data)
 	}
-	req, _ := http.NewRequest(method, baseURL+url, bodyReader)
+	req, _ := http.NewRequest(method, url, bodyReader)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}

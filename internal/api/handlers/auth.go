@@ -37,6 +37,13 @@ func (h *APIHandler) RegisterUser(c *gin.Context) {
 		return
 	}
 
+	accepted := legalRefs(req.AcceptedDocuments)
+	if !h.legalService.CoversCurrent(accepted) {
+		h.sendCodedError(c, http.StatusForbidden, errcode.LegalAcceptanceRequired,
+			"Accept the current terms and privacy policy to create an account")
+		return
+	}
+
 	user, verificationToken, err := h.authService.Register(c.Request.Context(), service.RegisterInput{
 		Email:           string(req.Email),
 		Password:        req.Password,
@@ -58,6 +65,11 @@ func (h *APIHandler) RegisterUser(c *gin.Context) {
 		}
 		h.sendError(c, http.StatusInternalServerError, "Registration failed")
 		return
+	}
+
+	// A failure here leaves the acceptance step to the first sign-in.
+	if err := h.legalService.Accept(c.Request.Context(), user.ID, accepted); err != nil {
+		slog.Error("failed to record legal acceptance at registration", "user_id", user.ID, "error", err)
 	}
 
 	verificationRequired := h.emailSender != nil && h.emailSender.IsConfigured()

@@ -43,7 +43,7 @@ flowchart TD
     C[Client] -->|HTTP request| GR
     GR["Gin router (cmd/api/router.go)<br/>global middleware chain:<br/>Metrics → Recovery(+metrics) → gin.Logger → CORS → SecurityHeaders"]
     GR --> G
-    G["/api/v1 group<br/>AuthMiddleware (validates JWT and session state, sets userID; allow-list for public paths)<br/>RecordActivity (throttled users.last_active_at stamp)<br/>Rate limiters: coarse per-user limit on every route,<br/>tighter budgets on /auth, /admin, exports, imports, flight search"]
+    G["/api/v1 group<br/>AuthMiddleware (validates JWT and session state, sets userID; allow-list for public paths)<br/>RecordActivity (throttled users.last_active_at stamp)<br/>Rate limiters: coarse per-user limit on every route,<br/>tighter budgets on /auth, /admin, exports, imports, flight search<br/>RequireLegalAcceptance (403 until the current documents are accepted)"]
     G --> D["Generated route dispatch<br/>(internal/api/generated, registered against APIHandler)"]
     D --> HM["Handler method (internal/api/handlers/flight.go)<br/>requireUserID · bind & validate body · call service"]
     HM --> SV["Service (internal/service/flight.go)<br/>ownership & business-rule validation<br/>auto-calculations (flightrules / flightcalc) · call repository"]
@@ -140,6 +140,7 @@ lifecycle in `server.go`. The startup sequence is:
 | Airport DB refresh | `AIRPORT_REFRESH_INTERVAL` ≠ `off`/`0` | Refetches and re-merges both airport datasets on a timer |
 | Release update check | `UPDATE_CHECK_ENABLED` not `false` | Reads the newest published GitHub release per component on a timer and serves `GET /admin/update`; the only outbound call the API makes on its own behalf besides the airport datasets |
 | Self-service registration | `REGISTRATION_ENABLED` not `false` and OIDC off | Off makes `POST /auth/register` answer 403 `registration_disabled`; `GET /auth/providers` and `GET /admin/config` report `registrationEnabled`. Existing accounts are untouched |
+| Legal documents | `LEGAL_DOCS_PATH` holds documents | Terms and privacy policy of the operator, accepted before the logbook can be used. Read at startup; a misnamed file is fatal. See [LEGAL_DOCUMENTS.md](./LEGAL_DOCUMENTS.md) |
 | Licence/credential files | `DOCUMENT_FILES_ENABLED` not `false` (legacy `DOCUMENT_IMAGES_ENABLED` still honoured) | Reference photos, scans and PDFs on licences and credentials. Off closes every `/files` endpoint (reads included) with 403 and is reported by `GET /features`; stored rows are untouched |
 
 ## Cross-cutting concerns

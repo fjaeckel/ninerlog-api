@@ -293,7 +293,13 @@ func TestUserData_DeleteScopes(t *testing.T) {
 		registerAndLogin(t, c, uniqueEmail("udata-del-scope"), "SecurePass123!", "DelScope")
 		populateAccount(t, c, "ds1")
 
+		requireStatus(t, c.POST("/flight-sessions/current/events", map[string]interface{}{
+			"type": "offblock", "aircraftReg": "D-EDATA", "icao": "EDDB",
+		}), http.StatusCreated)
 		requireStatus(t, c.DELETE("/users/me/data?scope=all"), http.StatusOK)
+		if r := c.GET("/flight-sessions/current"); r.StatusCode == http.StatusOK && strings.Contains(string(r.Body), "D-EDATA") {
+			t.Errorf("scope=all kept the Quick Log session: %s", r.Body)
+		}
 
 		after, _ := exportBackup(t, c, "/users/me/data")
 		assertInt(t, "customCurrencyRules", sectionLen(after, "customCurrencyRules"), 1)

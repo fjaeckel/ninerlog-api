@@ -96,3 +96,13 @@ const (
 	// (REGISTRATION_ENABLED=false).
 	RegistrationDisabled = "registration_disabled"
 )
+
+const (
+	// LegalAcceptanceRequired — the user has not accepted the current version of
+	// every legal document, or registered without naming them.
+	LegalAcceptanceRequired = "legal_acceptance_required"
+
+	// LegalVersionOutdated — an acceptance named a version that is not the
+	// current one. Nothing was recorded.
+	LegalVersionOutdated = "legal_version_outdated"
+)
